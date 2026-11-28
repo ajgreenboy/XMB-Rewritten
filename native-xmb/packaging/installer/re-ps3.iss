@@ -64,6 +64,9 @@ Name: "shortcuts"; Description: "Add ""XMB"" and ""Return to XMB"" to the Start 
 ; Controller Mode needs the ViGEmBus driver. Offered (and ticked) only when the ViGEmBus service is missing: an existing
 ; ViGEmBus, whatever its version, is left alone. The vendor documents no silent switch, so its own window shows.
 Name: "controllerdriver"; Description: "Install the controller driver (needed for Controller Mode)"; Check: ViGEmBusMissing
+; Game Bar uninstalled leaves a dead ms-gamebar link that pops "You'll need a new app" on the Guide button. The script
+; is a no-op when Game Bar is installed and writes only under HKCU, so the task is ticked by default and needs no elevation.
+Name: "gamebarpopup"; Description: "Stop the Windows Game Bar popup for controller buttons"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; \
@@ -88,6 +91,10 @@ Filename: "powershell.exe"; \
 Filename: "{app}\drivers\ViGEmBus_1.22.0_x64_x86_arm64.exe"; Verb: runas; \
   Flags: shellexec waituntilterminated skipifsilent; Tasks: controllerdriver; Check: ViGEmBusMissing and BundledDriverPresent; \
   StatusMsg: "Installing the controller driver..."
+; Per user (HKCU). Does nothing when the Xbox Game Bar app is installed. Uninstall runs it with -Undo.
+Filename: "powershell.exe"; \
+  Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\silence-gamebar-popup.ps1"""; \
+  Flags: runhidden waituntilterminated; Tasks: gamebarpopup; StatusMsg: "Silencing the Game Bar popup..."
 ; Start it now the way the logon task would (without firmware it opens the XMB's own first-run setup). Through
 ; kiosk-launch.vbs, like the task: Windows 11's default terminal would otherwise open an empty terminal window.
 Filename: "{sys}\wscript.exe"; \
@@ -98,6 +105,9 @@ Filename: "{sys}\wscript.exe"; \
 Filename: "powershell.exe"; \
   Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-autostart.ps1"" -Uninstall"; \
   Flags: runhidden waituntilterminated; RunOnceId: "RemoveAutostart"
+Filename: "powershell.exe"; \
+  Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\silence-gamebar-popup.ps1"" -Undo"; \
+  Flags: runhidden waituntilterminated; RunOnceId: "UndoGameBarPopup"
 
 [UninstallDelete]
 ; The previous copy the in-app updater keeps after an update.
