@@ -37,6 +37,9 @@ namespace xmb {
 
 struct SteamAppInfoEntry {
     QString title; // appinfo.common.name; empty when the entry has none
+    // appinfo > depots > branches > public > buildid: the latest public build Steam's cached app info knows (a string
+    // of digits); empty when the entry has none. As fresh as the client's last app-info refresh, never newer.
+    QString publicBuildId;
     QString type;  // appinfo.common.type as Steam spells it ("Game", "Tool", "DLC", "Music", ...); empty when absent
 };
 

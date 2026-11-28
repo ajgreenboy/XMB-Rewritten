@@ -38,6 +38,7 @@
 #include "steam_collections.h"
 #include "steam_overrides.h"
 #include "steam_downloads.h"
+#include "steam_sort.h"
 #include "steamcmd.h"
 #include "steam_quit.h"
 #include "web_adopt.h"
@@ -909,7 +910,30 @@ bool Shell::startSteamTracked(const QString& appId,const QString& title) {
     return true;
 #endif
 }
+// Steam's health (steam_health.h) from the cheap read-only facts: steam.exe present, the registered client process alive,
+// the account it reports, and whether the XMB's own client start is still waiting. Offline mode has no verified source
+// yet, so it is passed as unknown and never reported.
+SteamHealth Shell::steamHealthNow() const {
+    SteamHealthFacts facts;
+    facts.exeFound=!steamRoot_.isEmpty() && QFileInfo(QDir(steamRoot_).filePath("steam.exe")).isFile();
+    facts.startInProgress=steamStarter_.running();
+#ifdef Q_OS_WIN
+    const auto client=steamhide::readClientState(steamRegistryKeyPath());
+    facts.clientAlive=client.alive;
+    facts.activeUser=client.alive?client.activeUser:0;
+#endif
+    return steamHealth(facts);
+}
 bool Shell::startSteamNow(const QString& appId,const QString& title) {
+#ifdef Q_OS_WIN
+    // R-A4: a launch is refused while Steam is signed in as another account than the library on screen (a switch is in
+    // flight or was made in Steam): the title may not belong to that account. Only an observed difference blocks it.
+    if(!steamFake() && steamAccountGuard(steamId_,steamActiveAccountFromRegistry(steamRoot_))==SteamAccountGuard::DifferentAccount) {
+        qWarning().noquote()<<"launch: refused for"<<title<<"- Steam is signed in as a different account than the library on screen";
+        showMessage(title,steamAccountGuardText(),MessageKind::Page);
+        return false;
+    }
+#endif
     // Behind the launch cover: Steam may start a launcher, apply an update or switch modes before the game shows.
     coverLaunch(title,true,[this,appId,title]{return launchSteamApp(appId,title);});
     return true;
@@ -936,7 +960,7 @@ bool Shell::launchSteamApp(const QString& appId,const QString& title) {
     // only changes the row's status, the launch goes ahead either way, and a launch that fails removes the pad again.
     const bool started=controllerLaunch(appId,[&]{return QFileInfo(exe).isFile() && QProcess::startDetached(exe,launchArguments,launchDirectory);});
     if(!started) {
-        showMessage(title,"Steam could not be started. Refresh the game library and check the Steam installation.",MessageKind::Page);
+        showMessage(title,steamStartFailureText(QFileInfo(exe).isFile(),steamHealthNow()),MessageKind::Page);
         return false;
     }
     steamGameId_=appId;gameTitle_=title;gameCategory_=QStringLiteral("game");gameIsRpcs3_=false;steamTrack_={};
@@ -1188,6 +1212,31 @@ QString Shell::collectionLabel(const QString& appId) const {
     for(const auto& collection:collections_)if(collection.appIds.contains(appId))names.push_back(collection.name);
     return names.join(QStringLiteral(", "));
 }
+// The one state of a Steam title (steam_title_state.h), built from what the shell already holds: the installed
+// manifest (StateFlags, buildid, BetaKey), the account's owned list, Steam's download queue as the background poll last
+// saw it, and the latest public buildid from the client's cached app info. Launch tracking is deliberately not fed in
+// here: the launch and quit paths own those states and the rows do not redraw on them.
+SteamTitleView Shell::steamTitleView(const QString& appId) const {
+    SteamTitleFacts facts;
+    for(const auto& game:steamInstalled_.games)if(game.appId==appId) {
+        facts.installed=true;facts.stateFlags=game.stateFlags;facts.installedBuildId=game.buildId;facts.betaKey=game.betaKey;
+        break;
+    }
+    facts.latestBuildId=steamLatestBuilds_.value(appId);
+    facts.owned=facts.installed || std::any_of(ownedGames_.cbegin(),ownedGames_.cend(),[&](const OwnedGame& g){return g.appId==appId;});
+    const auto download=watchedSteamDownloads_.constFind(appId);
+    if(download!=watchedSteamDownloads_.cend()) {
+        if(download->active)facts.queue=SteamQueueState::Active;
+        else if(download->paused)facts.queue=SteamQueueState::Paused;
+        else if(download->queued)facts.queue=SteamQueueState::Queued;
+        const bool counters=(download->state==QLatin1String("staging")?download->bytesToStage:download->bytesToDownload)>0;
+        if(facts.queue!=SteamQueueState::None && counters)facts.queueFraction=download->fraction();
+    }
+    return steamTitleState(facts);
+}
+QString Shell::steamTitleRowDetail(const QString& appId,const QString& label) const {
+    return xmb::steamTitleRowDetail(steamTitleView(appId),label);
+}
 bool Shell::stageOwnedForRefresh() const {
     // Only ask Valve when a key exists and no request is already running; the loaded
     // handler compares a signature so a rescan does not loop.
@@ -1218,6 +1267,15 @@ int Shell::steamTitleCount() const {
     QSet<QString> ids;
     for(const auto& game:steamInstalled_.games)ids.insert(game.appId);
     for(const auto& game:ownedGames_)ids.insert(game.appId);
+    return ids.size();
+}
+// The distinct titles the All Titles folder lists: installed and owned, without Steam's own hidden games (R-L5). The
+// hub's "N owned" figure stays steamTitleCount(): hiding a game does not un-own it.
+int Shell::steamVisibleTitleCount() const {
+    const QSet<QString> hidden=steamHiddenAppIds(baseCollections_);
+    QSet<QString> ids;
+    for(const auto& game:steamInstalled_.games)if(!hidden.contains(game.appId))ids.insert(game.appId);
+    for(const auto& game:ownedGames_)if(!hidden.contains(game.appId))ids.insert(game.appId);
     return ids.size();
 }
 // A Steam title's transparent logo for PS3-style tiles (logo_tiles.h): the Steam client's own cached logo first, then
@@ -1276,6 +1334,16 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
         }
         rows.push_back(std::move(e));
     };
+    // The detail line of an installed or not-installed row, from the title's one state (steam_title_state.h): a collection
+    // label, "Update required", "Installing 43%" and so on. Installed with no label keeps its old "Installed" text here.
+    const auto installedDetail=[&](const QString& appId)->QString {
+        const QString text=steamTitleRowDetail(appId,collectionLabel(appId));
+        return text.isEmpty()?QObject::tr("Installed"):text;
+    };
+    const auto notInstalledDetail=[&](const QString& appId)->QString {
+        const QString text=steamTitleRowDetail(appId,collectionLabel(appId));
+        return text.isEmpty()?QObject::tr("Not installed"):text;
+    };
     // Folder rows only: no artwork decode and no app-id artwork request, because the value
     // is a folder mode string rather than an app id.
     // A folder wears an icon of what it holds: Steam's own icon for All Titles, a 2x2 mosaic of its first four
@@ -1317,6 +1385,8 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
     for(const auto& game:steamInstalled_.games)installedTitles.insert(game.appId,game.title);
     for(const auto& game:ownedGames_)ownedTitles.insert(game.appId,game.title);
     for(const auto& app:contentApps_)if(app.kind=="game")customGameIds.insert(QStringLiteral("custom:")+app.id);
+    // Steam's own hidden games (R-L5): out of every list here except the Hidden folder itself.
+    const QSet<QString> hiddenIds=steamHiddenAppIds(baseCollections_);
     const auto isKnown=[&](const QString& appId) {
         return installedTitles.contains(appId) || ownedTitles.contains(appId) || customGameIds.contains(appId);
     };
@@ -1331,33 +1401,34 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
     };
     if(mode=="installed") {
         for(const auto& game:steamInstalled_.games) {
-            const QString label=collectionLabel(game.appId);
-            add(game.appId,game.title,label.isEmpty()?QObject::tr("Installed"):label,Action::LaunchSteam);
+            if(hiddenIds.contains(game.appId))continue;
+            add(game.appId,game.title,installedDetail(game.appId),Action::LaunchSteam);
         }
     } else if(mode=="library") {
         // Everything that is not installed.
         for(const auto& game:ownedGames_) {
-            if(game.installed)continue;
-            const QString label=collectionLabel(game.appId);
-            add(game.appId,game.title,label.isEmpty()?QObject::tr("Not installed"):label+" - Not installed",Action::InstallSteam);
+            if(game.installed || hiddenIds.contains(game.appId))continue;
+            add(game.appId,game.title,notInstalledDetail(game.appId),Action::InstallSteam);
         }
     } else if(mode=="all") {
         // The All Games folder page: an All Titles folder, then one folder per Steam
         // collection that has at least one known title (collections are already in
         // collection-name order), then the Not Installed folder.
-        addFolder("steam-folder-all-titles",QObject::tr("All Titles"),QString::number(steamTitleCount()),"all-titles",
+        addFolder("steam-folder-all-titles",QObject::tr("All Titles"),QString::number(steamVisibleTitleCount()),"all-titles",
                   serviceIcons::steam(steamRoot_));
         for(const auto& collection:collections_) {
+            const bool hiddenFolder=steamIsHiddenCollection(collection);
+            const auto listed=[&](const QString& appId){return isKnown(appId) && (hiddenFolder || !hiddenIds.contains(appId));};
             int known=0;
-            for(const auto& appId:collection.appIds)if(isKnown(appId))++known;
+            for(const auto& appId:collection.appIds)if(listed(appId))++known;
             if(known<=0)continue;
             QStringList known4;
-            for(const auto& appId:collection.appIds){if(isKnown(appId))known4<<appId;if(known4.size()>=8)break;}
+            for(const auto& appId:collection.appIds){if(listed(appId))known4<<appId;if(known4.size()>=8)break;}
             addFolder("steam-folder-collection:"+collection.id,collection.name,QString::number(known),
                 "collection:"+collection.id,mosaic(known4));
         }
         const int ownedNotInstalled=int(std::count_if(ownedGames_.cbegin(),ownedGames_.cend(),
-            [](const OwnedGame& game){return !game.installed;}));
+            [&](const OwnedGame& game){return !game.installed && !hiddenIds.contains(game.appId);}));
         if(ownedNotInstalled>0)
             addFolder("steam-folder-library",QObject::tr("Not Installed"),QString::number(ownedNotInstalled),"library",glyphs::download());
     } else if(mode=="all-titles") {
@@ -1365,15 +1436,14 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
         // can be installed and owned at once, so a seen set keeps each app id once.
         QSet<QString> listed;
         for(const auto& game:steamInstalled_.games) {
+            if(hiddenIds.contains(game.appId))continue;
             listed.insert(game.appId);
-            const QString label=collectionLabel(game.appId);
-            add(game.appId,game.title,label.isEmpty()?QObject::tr("Installed"):label,Action::LaunchSteam);
+            add(game.appId,game.title,installedDetail(game.appId),Action::LaunchSteam);
         }
         for(const auto& game:ownedGames_) {
-            if(game.installed || listed.contains(game.appId))continue;
+            if(game.installed || listed.contains(game.appId) || hiddenIds.contains(game.appId))continue;
             listed.insert(game.appId);
-            const QString label=collectionLabel(game.appId);
-            add(game.appId,game.title,label.isEmpty()?QObject::tr("Not installed"):label+" - Not installed",Action::InstallSteam);
+            add(game.appId,game.title,notInstalledDetail(game.appId),Action::InstallSteam);
         }
     } else if(mode.startsWith("collection:")) {
         // A collection page keeps the collection's own app order; titles can belong to
@@ -1382,8 +1452,9 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
         const auto found=std::find_if(collections_.cbegin(),collections_.cend(),
             [&](const SteamCollection& collection){return collection.id==collectionId;});
         if(found==collections_.cend())return rows;
+        const bool hiddenFolder=steamIsHiddenCollection(*found);
         for(const auto& appId:found->appIds) {
-            if(!isKnown(appId))continue;
+            if(!isKnown(appId) || (!hiddenFolder && hiddenIds.contains(appId)))continue;
             if(appId.startsWith(QLatin1String("custom:"))) {
                 const QString customId=appId.mid(7);
                 const QString label=collectionLabel(appId);
@@ -1393,11 +1464,9 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
                 continue;
             }
             if(installedTitles.contains(appId)) {
-                const QString label=collectionLabel(appId);
-                add(appId,titleFor(appId),label.isEmpty()?QObject::tr("Installed"):label,Action::LaunchSteam);
+                add(appId,titleFor(appId),installedDetail(appId),Action::LaunchSteam);
             } else if(ownedTitles.contains(appId)) {
-                const QString label=collectionLabel(appId);
-                add(appId,titleFor(appId),label.isEmpty()?QObject::tr("Not installed"):label+" - Not installed",Action::InstallSteam);
+                add(appId,titleFor(appId),notInstalledDetail(appId),Action::InstallSteam);
             }
         }
     }
@@ -1686,8 +1755,12 @@ void Shell::pollSteamDownloadsBackground() {
         if(!e.id.startsWith(QLatin1String("steam:")))return;
         const QString appId=e.value;
         if(watchedSteamDownloads_.contains(appId)) {
-            const QString dlText=downloadRowDetail(watchedSteamDownloads_.value(appId));
-            if(e.detail!=dlText){e.detail=dlText;touchedUi=true;}
+            // A running, paused or queued transfer keeps the queue's own richer text ("Downloading 43% (410 MB of 953 MB)");
+            // a title that only has an update pending takes the state model's line, the same one the other rows use.
+            const SteamDownload& transfer=watchedSteamDownloads_[appId];
+            const QString dlText=(transfer.active || transfer.paused || transfer.queued)
+                ?downloadRowDetail(transfer):steamTitleRowDetail(appId,collectionLabel(appId));
+            if(!dlText.isEmpty() && e.detail!=dlText){e.detail=dlText;touchedUi=true;}
         }
     };
     if(changedSet) {
@@ -1758,7 +1831,7 @@ void Shell::applySteamOverlayAndRebuild() {
         if(cat.id!=QLatin1String("game"))continue;
         for(auto& e:cat.entries) {
             if(e.id.startsWith(QLatin1String("steam:"))) {
-                e.detail=collectionLabel(e.value);
+                e.detail=steamTitleRowDetail(e.value,collectionLabel(e.value));
             } else if(e.id.startsWith(QLatin1String("custom:")) && e.action==Action::LaunchApp) {
                 e.detail=collectionLabel(e.id);
             }
@@ -1767,10 +1840,9 @@ void Shell::applySteamOverlayAndRebuild() {
     for(auto& page:pages_) {
         for(auto& e:page.entries) {
             if(e.id.startsWith(QLatin1String("steam:"))) {
-                const QString label=collectionLabel(e.value);
-                if(e.action==Action::LaunchSteam)e.detail=label.isEmpty()?QObject::tr("Installed"):label;
-                else if(e.action==Action::InstallSteam)
-                    e.detail=label.isEmpty()?QObject::tr("Not installed"):label+QStringLiteral(" - Not installed");
+                const QString text=steamTitleRowDetail(e.value,collectionLabel(e.value));
+                if(e.action==Action::LaunchSteam)e.detail=text.isEmpty()?QObject::tr("Installed"):text;
+                else if(e.action==Action::InstallSteam)e.detail=text.isEmpty()?QObject::tr("Not installed"):text;
             } else if(e.id.startsWith(QLatin1String("custom:")) && e.action==Action::LaunchApp) {
                 e.detail=collectionLabel(e.id);
             }
@@ -1782,6 +1854,7 @@ void Shell::sortGameEntries(int mode) {
     //       2 = updated asc (lastPlayed asc),  3 = updated desc (lastPlayed desc),
     //       4 = playtime desc,                 5 = size on disk desc,
     //       6 = title A-Z
+    // The ordering rule itself is steam_sort.h (unit-tested); this builds each row's key from what the shell knows.
     QHash<QString,qint64> sizeMap,updatedMap;
     for(const auto& g:steamInstalled_.games) {
         sizeMap.insert(g.appId,g.sizeOnDisk);
@@ -1793,29 +1866,18 @@ void Shell::sortGameEntries(int mode) {
         return e.id.startsWith(QLatin1String("steam:")) || e.id.startsWith(QLatin1String("steam-shortcut:")) ||
                (e.id.startsWith(QLatin1String("custom:")) && e.action==Action::LaunchApp);
     };
-    const auto keyMetric=[&](const Entry& e)->qint64 {
-        const QString appId=e.id.startsWith(QLatin1String("steam:"))?e.value:QString{};
-        switch(mode) {
-        case 0:
-        case 1: return updatedMap.value(appId,0);
-        case 2:
-        case 3: return steamActivity_.value(appId).lastPlayed;
-        case 4: return std::max(steamActivity_.value(appId).playtimeMinutes,ownedPlaytime.value(appId,0));
-        case 5: return sizeMap.value(appId,0);
-        default: return 0;
-        }
+    const auto keyFor=[&](const Entry& e)->SteamSortKey {
+        SteamSortKey key;
+        key.title=e.title;
+        if(!e.id.startsWith(QLatin1String("steam:")))return key;   // shortcuts and imported games have no Steam metrics
+        const QString appId=e.value;
+        key.lastUpdated=updatedMap.value(appId,0);
+        key.lastPlayed=steamActivity_.value(appId).lastPlayed;
+        key.playtimeMinutes=std::max(steamActivity_.value(appId).playtimeMinutes,ownedPlaytime.value(appId,0));
+        key.sizeOnDisk=sizeMap.value(appId,0);
+        return key;
     };
-    const auto cmp=[&](const Entry& a,const Entry& b)->bool {
-        if(mode==6)return a.title.localeAwareCompare(b.title)<0;
-        const qint64 ma=keyMetric(a),mb=keyMetric(b);
-        const bool aKnown=ma>0,bKnown=mb>0;
-        if(aKnown!=bKnown)return aKnown;
-        if(aKnown && ma!=mb) {
-            const bool asc=(mode==0 || mode==2);
-            return asc?(ma<mb):(ma>mb);
-        }
-        return a.title.localeAwareCompare(b.title)<0;
-    };
+    const auto cmp=[&](const Entry& a,const Entry& b)->bool {return steamSortLess(mode,keyFor(a),keyFor(b));};
     if(!pages_.isEmpty()) {
         auto& page=pages_.last();
         if(page.entries.size()<2)return;
@@ -1878,7 +1940,9 @@ void Shell::refreshContent() {
                 // lists its installed games at the top of Game (user direction 2026-11-02; the RPCS3 corpus has
                 // only one installed title, Corrupted Data, so it cannot show the order). Then Steam Store and
                 // one All Games folder carrying the whole library (collections, Not Installed).
+                const QSet<QString> hiddenIds=steamHiddenAppIds(baseCollections_);   // Steam's own hidden games stay out of the column (R-L5)
                 for(const auto& game:result.steam.games) {
+                    if(hiddenIds.contains(game.appId))continue;
                     auto e=item("steam:"+game.appId,game.title,"game_tex_default_ps3","explore_plugin_full",
                         Action::LaunchSteam,game.appId);
                     e.artwork=result.art.value("steam:"+game.appId);e.gameTile=true;
@@ -1887,9 +1951,7 @@ void Shell::refreshContent() {
                     // The row's line under the title carries only the collection label (owner direction 2026-11-23): no
                     // last-played date and no play time. Steam's recorded activity still orders the column and is still
                     // shown in the game's Triangle panel ("Open in Steam Library").
-                    QStringList detail;
-                    const QString label=collectionLabel(game.appId);if(!label.isEmpty())detail<<label;
-                    e.detail=detail.join(QStringLiteral(" - "));installed.push_back(std::move(e));
+                    e.detail=steamTitleRowDetail(game.appId,collectionLabel(game.appId));installed.push_back(std::move(e));
                 }
                 // The account's non-Steam shortcuts (steam_shortcuts.h) are game rows like the installed ones and are
                 // ordered with them; they are never part of the owned-games numbers. They launch through Steam.
@@ -2058,6 +2120,8 @@ void Shell::refreshContent() {
             const auto bytes=QJsonDocument(QJsonObject{{"categories",categories},{"owned",ownedGames_.size()},
                 {"collections",collections_.size()},{"installedSteam",result.steam.games.size()},{"steamShortcuts",steamShortcuts_.size()},
                 {"steamId",steamId_},{"steamPersona",steamPersona_},{"ownedSource",ownedGames_.isEmpty()?QStringLiteral("none"):ownedFromKeyless_?QStringLiteral("keyless"):QStringLiteral("valve")},
+                {"hiddenOwned",[this]{const auto hidden=steamHiddenAppIds(baseCollections_);int n=0;for(const auto& game:ownedGames_)if(hidden.contains(game.appId))++n;return n;}()},
+                {"hiddenInstalled",[this]{const auto hidden=steamHiddenAppIds(baseCollections_);int n=0;for(const auto& game:steamInstalled_.games)if(hidden.contains(game.appId))++n;return n;}()},
                 {"ownedIds",[this]{QJsonArray ids;for(const auto& game:ownedGames_)ids.push_back(game.appId);return ids;}()},
                 {"allTitles",[this]{QJsonArray rows;for(const auto& row:steamFolderEntries(QStringLiteral("all-titles")))rows.push_back(QJsonObject{{"id",row.id},{"title",row.title},{"detail",row.detail}});return rows;}()},
                 {"collectionNames",[this]{QJsonArray names;for(const auto& c:collections_)names.push_back(c.name);return names;}()},
@@ -3514,10 +3578,13 @@ void Shell::activate() {
             if(const QString source=steamLibrarySourceText();!source.isEmpty())e.detail=source;
             page.entries.push_back(std::move(e));
         }
-        if(!steamInstalled_.games.isEmpty()) {
+        const QSet<QString> hiddenIds=steamHiddenAppIds(baseCollections_);
+        const int visibleInstalled=int(std::count_if(steamInstalled_.games.cbegin(),steamInstalled_.games.cend(),
+            [&](const SteamGame& game){return !hiddenIds.contains(game.appId);}));
+        if(visibleInstalled>0) {
             auto e=item("steam-folder-installed",QObject::tr("Installed Games"),"item_tex_plain_folder",
                 "explore_plugin_full",Action::SteamFolder,"installed");
-            e.detail=QString::number(steamInstalled_.games.size());e.artwork=serviceIcons::steam(steamRoot_);e.iconSized=true;
+            e.detail=QString::number(visibleInstalled);e.artwork=serviceIcons::steam(steamRoot_);e.iconSized=true;
             page.entries.push_back(std::move(e));
         }
         {
@@ -3532,6 +3599,14 @@ void Shell::activate() {
             const int activeDl=int(watchedSteamDownloads_.size());
             e.detail=activeDl>0?QObject::tr("%1 active or queued").arg(activeDl):QObject::tr("Steam and SteamCMD download queue");
             e.artwork=glyphs::download();e.iconSized=!e.artwork.isNull();
+            page.entries.push_back(std::move(e));
+        }
+        // Steam's health, once, here (R-D1). Left out where the live Steam records are switched off for captures.
+        if(qEnvironmentVariable("XMB_STEAM_ACTIVITY")!=QLatin1String("0") && !steamFake()) {
+            const QString health=steamHealthText(steamHealthNow(),steamPersona_);
+            auto e=item("steam-health",QObject::tr("Steam Status"),"item_tex_plain_folder","explore_plugin_full",
+                Action::Information,QObject::tr("Steam Status")+QStringLiteral("\n\n")+QObject::tr("Status: %1").arg(health));
+            e.detail=health;e.artwork=serviceIcons::steam(steamRoot_);e.iconSized=true;
             page.entries.push_back(std::move(e));
         }
         pages_.push_back(std::move(page));
@@ -6168,6 +6243,13 @@ void Shell::showEntryInformation(const Entry& entry) {
         const QString launchArgs=steamOverlay_.launchOptions.value(appId).trimmed();
         if(!launchArgs.isEmpty())rows<<QObject::tr("Launch Options: %1").arg(launchArgs);
         if(installed && !installed->buildId.isEmpty())rows<<QObject::tr("Build ID: %1").arg(installed->buildId);
+        {
+            // Only a title with something going on says so: an update to run, or a transfer in Steam's queue.
+            const SteamTitleView view=steamTitleView(appId);
+            if(!view.detail.isEmpty() && (view.state==SteamTitleState::UpdateAvailable || view.state==SteamTitleState::Updating ||
+                                          view.state==SteamTitleState::Installing || view.state==SteamTitleState::Queued))
+                rows<<QObject::tr("Status: %1").arg(view.detail);
+        }
         rows<<QObject::tr("Steam App ID: %1").arg(appId);
         if(installed && !installed->installDirectory.isEmpty())
             rows<<QStringLiteral("Path: ")+QDir::toNativeSeparators(installed->installDirectory);

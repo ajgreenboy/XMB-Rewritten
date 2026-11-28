@@ -159,7 +159,7 @@
         "folderMode": "all",
         "folderTitle": "All Games",
         "folderRows": [
-          { "idPrefix": "steam-folder-all-titles", "title": "All Titles", "detailFormula": "ownedGames" },
+          { "idPrefix": "steam-folder-all-titles", "title": "All Titles", "detailFormula": "visibleTitles" },
           { "idPrefix": "steam-folder-collection:", "title": "Couch", "detail": "3" },
           { "idPrefix": "steam-folder-collection:", "title": "Favorites", "detail": "2" },
           { "idPrefix": "steam-folder-collection:", "title": "Puzzle", "detail": "1" },

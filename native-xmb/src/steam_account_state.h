@@ -27,6 +27,9 @@ struct SteamAccountSnapshot {
     QString shortcutsError;                  // why shortcuts.vdf was only partly read; empty when it read cleanly
     SteamKeylessLibrary keyless;             // the keyless library (steam_keyless.h)
     QVector<SteamAccount> accounts;          // the accounts the client remembers (active marks follow the registry)
+    // Installed app id -> the public buildid in the client's cached appcache/appinfo.vdf (steam_appinfo.h). Not
+    // account-specific; read with the snapshot so the UI thread never touches the file. Empty entries are absent.
+    QHash<QString, QString> latestBuilds;
 };
 
 // Reads the snapshot for `steam.steamId` from the installation `steam` describes. Pure file reads, safe off the UI

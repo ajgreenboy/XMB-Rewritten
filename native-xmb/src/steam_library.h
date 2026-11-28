@@ -16,6 +16,11 @@ struct SteamGame {
     qint64 sizeOnDisk = 0;
     qint64 lastUpdated = 0;
     QString buildId;
+    // The manifest's StateFlags bitmask (steam_downloads.h lists the bits): 4 is always set for an installed title and
+    // 2 means "Update Required". 0 when the manifest carried no readable value.
+    qulonglong stateFlags = 0;
+    // AppState > UserConfig > BetaKey: the beta branch the install follows; empty for the public branch.
+    QString betaKey;
     QString libraryPath;
 };
 
