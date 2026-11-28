@@ -39,6 +39,8 @@
 #include "steam_library.h"
 #include "steam_quit.h"
 #include "steam_hidden.h"
+#include "steam_stall.h"
+#include "steam_stall_win.h"
 #include "subtitles.h"
 #include "release_source.h"
 #include "hydra_library.h"
@@ -1442,6 +1444,21 @@ private:
     QElapsedTimer steamSweepClock_;
     qint64 steamSweepUntil_=0;
     qint64 steamRaisedAt_=-100000;
+    // ---- Steam launch stall (steam_stall.h, audit/STEAM-LAUNCH-STALL.md) ----
+    void steamStallBegin(const QString& appId);
+    void steamStallTick(bool registryRunning,bool updating);
+    void steamStallEnd();
+    void steamStallApply(const steamstall::Step& step,const QString& appId);
+    QList<quint32> steamStallOwnerPids() const;
+    quintptr xmbWindowHandle() const;
+    steamstall::Machine steamStall_;
+    QElapsedTimer steamStallClock_;
+    steamstall::XmbState steamStallXmb_;
+    bool steamStallXmbLowered_=false;
+    QList<quint64> steamStallRaised_;          // Steam windows already brought forward in this launch
+    QList<quint64> steamStallCandidates_;      // the windows to raise, from the last tick while stalled
+    QStringList steamStallCandidateNames_;
+    QList<quintptr> steamHiddenWindows_;       // windows the sweep hid since this launch began (a last resort when stalled)
     void pollSteamGame();
     void restoreFocus();
     int steamTitleCount() const;

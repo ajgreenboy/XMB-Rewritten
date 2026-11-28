@@ -111,6 +111,7 @@ bool titleLooksLikeMessage(const QString& title);  // error, warning, failed win
 struct SweepResult {
     int hidden = 0;
     QStringList hiddenTitles;
+    QList<quintptr> hiddenWindows;  // the handles, so a stalled launch can bring them back
     quintptr keepWindow = 0;       // a window to bring forward (sign-in first, then message), 0 = none
     bool keepIsSignIn = false;
     QString keepTitle;

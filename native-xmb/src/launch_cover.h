@@ -43,6 +43,8 @@ public:
     void titleEnded(const QString& why);
     void press(const QString& why);
     void withdraw(const QString& why);
+    // Off at once, no fade: a window behind the cover (Steam waiting on a dialog) has to be seen and answered now.
+    void dismiss(const QString& why);
 
 protected:
     void paintEvent(QPaintEvent*) override;

@@ -161,6 +161,14 @@ void LaunchCover::withdraw(const QString& why) {
     tick();
 }
 
+void LaunchCover::dismiss(const QString& why) {
+    if(!machine_.active() && !isVisible())return;
+    qInfo().noquote()<<QStringLiteral("launch-cover: dismissed (%1) at=%2").arg(why).arg(epochMs());
+    if(start_){auto start=std::move(start_);start_=nullptr;start();}   // never lose a launch
+    machine_=launchfade::Machine(machine_.timing());
+    finish();
+}
+
 void LaunchCover::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.fillRect(rect(),Qt::black);

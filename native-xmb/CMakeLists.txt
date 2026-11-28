@@ -160,6 +160,7 @@ qt_add_executable(re-ps3-native
     src/interaction_audio.cpp src/interaction_audio.h
     src/notify_overlay.cpp src/notify_overlay.h
     src/launch_cover.cpp src/launch_cover.h src/launch_fade.h
+    src/steam_stall.h src/steam_stall_win.cpp src/steam_stall_win.h
     src/live_overlay.cpp src/live_overlay.h
     src/text_renderer.cpp src/text_renderer.h
     src/font_raster.cpp src/font_raster.h
@@ -939,5 +940,22 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND XMB_STEAMWORKS_HEADERS)
     target_link_libraries(xmb-steam-client PRIVATE Qt6::Core)
     if(MSVC)
         target_compile_options(xmb-steam-client PRIVATE /W4 /permissive- /utf-8)
+    endif()
+endif()
+option(XMB_STEAM_STALL_BUILD_TESTS "Build the Steam launch stall tests (state machine, window selection, and with the stand-in a window of another process raised over a fullscreen topmost one)" OFF)
+if(XMB_STEAM_STALL_BUILD_TESTS)
+    add_executable(xmb-steam-stall-tests tests/steam_stall_tests.cpp src/steam_stall.h src/steam_stall_win.cpp src/steam_stall_win.h)
+    target_include_directories(xmb-steam-stall-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    if(WIN32)
+        target_link_libraries(xmb-steam-stall-tests PRIVATE user32 gdi32 dwmapi)
+        add_executable(xmb-steam-stall-standin WIN32 tests/steam_stall_standin.cpp)
+        target_link_libraries(xmb-steam-stall-standin PRIVATE user32 gdi32 shell32)
+    endif()
+    if(MSVC)
+        target_compile_options(xmb-steam-stall-tests PRIVATE /W4 /permissive- /utf-8)
+        if(WIN32)
+            target_compile_options(xmb-steam-stall-standin PRIVATE /W4 /permissive- /utf-8)
+            target_compile_definitions(xmb-steam-stall-standin PRIVATE UNICODE _UNICODE)
+        endif()
     endif()
 endif()
