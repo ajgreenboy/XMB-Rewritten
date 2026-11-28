@@ -8,7 +8,7 @@
 // Shape (the same one native-xmb/tests/steam_owned_tests.cpp writes):
 //   config/loginusers.vdf                                       one account, SteamID64 = 76561197960265728 + ACCOUNT_ID
 //   steamapps/appmanifest_<id>.acf + steamapps/common/<dir>/    the installed titles (StateFlags 4)
-//   userdata/<ACCOUNT_ID>/config/cloudstorage/cloud-storage-namespace-1.json   the collections
+//   userdata/<ACCOUNT_ID>/config/cloudstorage/cloud-storage-namespace-1.json   the collections, including Steam's Hidden one
 // The installed appids are a subset of the owned-games fixture the Game-root states already use
 // (XMB_STEAM_OWNED_FILE), so "Not Installed" is that list minus these rows.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -29,6 +29,11 @@ export const SYNTHETIC_STEAM_COLLECTIONS = [
   { id: 'gate-favorites', name: 'Favorites', added: [206610, 251570] },
   { id: 'gate-couch', name: 'Couch', added: [226840, 1172470, 251570] },
   { id: 'gate-puzzle', name: 'Puzzle', added: [278360] },
+  // Steam's own Hidden collection (cloud-storage key `user-collections.hidden`, so id `hidden`, which is what
+  // steamIsHiddenCollection reads): one installed game (also in Favorites and Couch, so both lose it) and one owned game that is
+  // not installed. They stay out of the Game column, All Titles, Not Installed and the other folders; only the Hidden folder lists
+  // them. Both ids are in the owned-games fixture, so the gate's hidden-count arithmetic runs with hiddenOwned 2, hiddenInstalled 1.
+  { id: 'hidden', name: 'Hidden', added: [251570, 427410] },
 ];
 
 export function writeSyntheticSteamRoot(root: string): string {

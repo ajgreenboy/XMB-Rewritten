@@ -931,9 +931,10 @@ function checkStateExpect(recipe: StateRecipe, sidecar: any, dump: any, folder: 
         if (got[expected.length + run].startsWith('steam-shortcut:')) shortcuts++;
         run++;
       }
-      const installedCount = Number(dump.installedSteam);
+      // Steam's own hidden games stay out of the column (R-L5), so the run holds installedSteam minus the hidden installed ones.
+      const installedCount = Number(dump.installedSteam) - hiddenCounts(dump).hiddenInstalled;
       if (Number.isFinite(installedCount) && run - shortcuts !== installedCount)
-        problems.push(`catalogue Game column: ${run - shortcuts} installed Steam row(s) where the dump reports ${installedCount}`);
+        problems.push(`catalogue Game column: ${run - shortcuts} installed Steam row(s) where the dump reports ${installedCount} (installedSteam ${dump.installedSteam} minus hidden installed)`);
       const shortcutCount = Number(dump.steamShortcuts ?? 0);
       if (Number.isFinite(shortcutCount) && shortcuts !== shortcutCount)
         problems.push(`catalogue Game column: ${shortcuts} non-Steam shortcut row(s) where the dump reports ${shortcutCount}`);
