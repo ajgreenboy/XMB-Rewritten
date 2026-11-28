@@ -114,6 +114,26 @@ Licences: `THIRD-PARTY.md` carries the MIT text (ViGEmClient) and the BSD-3-Clau
 `THIRD-PARTY-NOTICES.md`. Both upstream projects are archived, so there will be no upstream fixes; the pins are what is
 shipped.
 
+## Game Bar popup
+
+Cause: when the Xbox Game Bar app (`Microsoft.XboxGamingOverlay`) is uninstalled, Windows keeps an empty `ms-gamebar` URL
+protocol key with no handler. A controller's Guide/Xbox button (or Win+G) then opens the "You'll need a new app to open this
+ms-gamebar link" dialog over the XMB.
+
+Fix: `silence-gamebar-popup.ps1` (shipped in the install folder next to `install-autostart.ps1`) registers a no-op handler
+(`rundll32.exe` with no arguments) for `ms-gamebar` and `ms-gamebarservices` under `HKCUSoftwareClasses`. It writes HKCU
+only (no administrator rights), is idempotent, prints what it did, and does nothing when the Game Bar package is installed.
+
+- The installer offers it as the task "Stop the Windows Game Bar popup for controller buttons" (ticked by default; harmless
+  when Game Bar is present) and runs it with `-Undo` on uninstall.
+- The in-app updater does not run it: nothing in `apply-update.ps1` calls it, so an update never changes the registry.
+- Manually, from the install folder (`%LOCALAPPDATA%ProgramsRE-PS3` for an installed copy):
+  `powershell -NoProfile -ExecutionPolicy Bypass -File .silence-gamebar-popup.ps1`
+- Undo: the same command with `-Undo`. It removes only protocol keys whose open command is exactly this script's own; a key
+  with any other handler is left alone.
+- Test switches: `-RegistryRoot HKCU:SoftwareXmbTestClasses` writes under another HKCU root; `-SkipPackageCheck` (test
+  root only) applies even when Game Bar is installed.
+
 ## Verification (what was and was not observed)
 
 Verified here (dev PC, 2026-11-27):
