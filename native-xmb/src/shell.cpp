@@ -38,6 +38,7 @@
 #include "steam_collections.h"
 #include "steam_overrides.h"
 #include "steam_downloads.h"
+#include "steam_sort.h"
 #include "steamcmd.h"
 #include "steam_quit.h"
 #include "web_adopt.h"
@@ -1853,6 +1854,7 @@ void Shell::sortGameEntries(int mode) {
     //       2 = updated asc (lastPlayed asc),  3 = updated desc (lastPlayed desc),
     //       4 = playtime desc,                 5 = size on disk desc,
     //       6 = title A-Z
+    // The ordering rule itself is steam_sort.h (unit-tested); this builds each row's key from what the shell knows.
     QHash<QString,qint64> sizeMap,updatedMap;
     for(const auto& g:steamInstalled_.games) {
         sizeMap.insert(g.appId,g.sizeOnDisk);
@@ -1864,29 +1866,18 @@ void Shell::sortGameEntries(int mode) {
         return e.id.startsWith(QLatin1String("steam:")) || e.id.startsWith(QLatin1String("steam-shortcut:")) ||
                (e.id.startsWith(QLatin1String("custom:")) && e.action==Action::LaunchApp);
     };
-    const auto keyMetric=[&](const Entry& e)->qint64 {
-        const QString appId=e.id.startsWith(QLatin1String("steam:"))?e.value:QString{};
-        switch(mode) {
-        case 0:
-        case 1: return updatedMap.value(appId,0);
-        case 2:
-        case 3: return steamActivity_.value(appId).lastPlayed;
-        case 4: return std::max(steamActivity_.value(appId).playtimeMinutes,ownedPlaytime.value(appId,0));
-        case 5: return sizeMap.value(appId,0);
-        default: return 0;
-        }
+    const auto keyFor=[&](const Entry& e)->SteamSortKey {
+        SteamSortKey key;
+        key.title=e.title;
+        if(!e.id.startsWith(QLatin1String("steam:")))return key;   // shortcuts and imported games have no Steam metrics
+        const QString appId=e.value;
+        key.lastUpdated=updatedMap.value(appId,0);
+        key.lastPlayed=steamActivity_.value(appId).lastPlayed;
+        key.playtimeMinutes=std::max(steamActivity_.value(appId).playtimeMinutes,ownedPlaytime.value(appId,0));
+        key.sizeOnDisk=sizeMap.value(appId,0);
+        return key;
     };
-    const auto cmp=[&](const Entry& a,const Entry& b)->bool {
-        if(mode==6)return a.title.localeAwareCompare(b.title)<0;
-        const qint64 ma=keyMetric(a),mb=keyMetric(b);
-        const bool aKnown=ma>0,bKnown=mb>0;
-        if(aKnown!=bKnown)return aKnown;
-        if(aKnown && ma!=mb) {
-            const bool asc=(mode==0 || mode==2);
-            return asc?(ma<mb):(ma>mb);
-        }
-        return a.title.localeAwareCompare(b.title)<0;
-    };
+    const auto cmp=[&](const Entry& a,const Entry& b)->bool {return steamSortLess(mode,keyFor(a),keyFor(b));};
     if(!pages_.isEmpty()) {
         auto& page=pages_.last();
         if(page.entries.size()<2)return;
