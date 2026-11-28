@@ -113,6 +113,18 @@ SteamCollectionList scanSteamCollectionsIn(const QString& steamRoot, const QStri
     return {};
 }
 
+bool steamIsHiddenCollection(const SteamCollection& collection) {
+    return collection.id.compare(QLatin1String("hidden"), Qt::CaseInsensitive) == 0;
+}
+
+QSet<QString> steamHiddenAppIds(const SteamCollectionList& collections) {
+    QSet<QString> hidden;
+    for (const auto& collection : collections)
+        if (steamIsHiddenCollection(collection))
+            for (const auto& appId : collection.appIds) hidden.insert(appId);
+    return hidden;
+}
+
 SteamCollectionList scanSteamCollections(const QString& steamId64, QString* error) {
     return scanSteamCollectionsIn({}, steamId64, error);
 }

@@ -52,6 +52,15 @@ SteamCollectionList scanSteamCollections(const QString& steamId64 = {}, QString*
 // be given. Used by the keyless library and its worker thread, which already know both.
 SteamCollectionList scanSteamCollectionsIn(const QString& steamRoot, const QString& steamId64, QString* error = nullptr);
 
+// Steam's own Hidden collection is the cloud-storage entry "user-collections.hidden" (id "hidden", name "Hidden"; read
+// against a real account's file on 2026-11-28, audit/STEAM-WORKFLOW-SPEC-2026-11-27.md R-L4). A game in it is a
+// hidden game: the Game column and the library folders leave it out, and only the Hidden folder lists it (R-L5). A
+// collection the user named "Hidden" has an id of its own ("uc-..."), so only the id counts.
+bool steamIsHiddenCollection(const SteamCollection& collection);
+// The app ids of Steam's own Hidden collection in `collections` (Steam's raw list, not the XMB overlay merge); empty when
+// the account has hidden nothing.
+QSet<QString> steamHiddenAppIds(const SteamCollectionList& collections);
+
 // SteamID64 -> the 32-bit account id used in userdata/ directory names.
 bool steamAccountId(const QString& steamId64, QString* accountId);
 

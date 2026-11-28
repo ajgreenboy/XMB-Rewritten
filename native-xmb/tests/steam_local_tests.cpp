@@ -208,6 +208,43 @@ const SteamCollection* byName(const SteamCollectionList& list, const QString& na
     return nullptr;
 }
 
+// A cloud-storage file in the shape a real Steam writes: [[key, {key, value (a JSON string), is_deleted, ...}], ...].
+QByteArray cloudEntry(const QString& key, const QString& name, const QList<int>& added, bool deleted = false) {
+    QJsonArray apps;
+    for (const int id : added) apps.append(id);
+    QJsonObject payload{{"id", key.mid(key.indexOf('.') + 1)}, {"name", name}, {"added", apps}, {"removed", QJsonArray()}};
+    QJsonObject record{{"key", key}, {"timestamp", 1}, {"value", QString::fromUtf8(QJsonDocument(payload).toJson(QJsonDocument::Compact))},
+                       {"version", "1"}, {"is_deleted", deleted}};
+    return QJsonDocument(QJsonArray{key, record}).toJson(QJsonDocument::Compact);
+}
+
+void hiddenTests() {
+    const QString root = scratchRoot + "/hidden-root";
+    QDir(root).removeRecursively();
+    const QString id64 = "76561198000000001";   // account id 39734273
+    const QByteArray file = "[" + cloudEntry("user-collections.favorite", "Favorites", {10, 20}) + "," +
+        cloudEntry("user-collections.hidden", "Hidden", {30, 40, 30}) + "," +
+        cloudEntry("user-collections.uc-AbCd", "Hidden", {50}) + "," +          // the user's own collection that happens to be named Hidden
+        cloudEntry("user-collections.uc-Gone", "Old", {60}, true) + "]";
+    QDir().mkpath(root + "/userdata/39734273/config/cloudstorage");
+    {
+        QFile f(root + "/userdata/39734273/config/cloudstorage/cloud-storage-namespace-1.json");
+        check(f.open(QIODevice::WriteOnly) && f.write(file) == file.size(), "hidden: write the cloud-storage fixture");
+    }
+    QString error;
+    const auto collections = scanSteamCollectionsIn(root, id64, &error);
+    check(error.isEmpty() && collections.size() == 3, "hidden: favorite, hidden and the user's collection are read; the deleted one is not");
+    const QSet<QString> hidden = steamHiddenAppIds(collections);
+    check(hidden == QSet<QString>({"30", "40"}), "hidden: only the collection with Steam's own id 'hidden' hides games");
+    check(!hidden.contains("50") && !hidden.contains("10"), "hidden: a user collection named Hidden and the favorites hide nothing");
+    int hiddenCollections = 0;
+    for (const auto& c : collections) hiddenCollections += steamIsHiddenCollection(c) ? 1 : 0;
+    check(hiddenCollections == 1, "hidden: exactly one collection is the Hidden one");
+    SteamCollection upper{"HIDDEN", "x", {"7"}};
+    check(steamIsHiddenCollection(upper) && steamHiddenAppIds({upper}) == QSet<QString>({"7"}), "hidden: the id match ignores case");
+    check(steamHiddenAppIds({}).isEmpty() && steamHiddenAppIds({SteamCollection{"favorite", "Favorites", {"1"}}}).isEmpty(), "hidden: no Hidden collection, nothing hidden");
+}
+
 void overlayFileTests() {
     const QString data = scratchRoot + "/overlay-data";
     QDir(data).removeRecursively();
@@ -319,6 +356,7 @@ int main(int argc, char** argv) {
     activityTextTests();
     overrideTests();
     artworkPathTests();
+    hiddenTests();
     overlayFileTests();
     mergeTests();
     QDir(scratchRoot).removeRecursively();

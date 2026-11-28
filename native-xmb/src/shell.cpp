@@ -1268,6 +1268,15 @@ int Shell::steamTitleCount() const {
     for(const auto& game:ownedGames_)ids.insert(game.appId);
     return ids.size();
 }
+// The distinct titles the All Titles folder lists: installed and owned, without Steam's own hidden games (R-L5). The
+// hub's "N owned" figure stays steamTitleCount(): hiding a game does not un-own it.
+int Shell::steamVisibleTitleCount() const {
+    const QSet<QString> hidden=steamHiddenAppIds(baseCollections_);
+    QSet<QString> ids;
+    for(const auto& game:steamInstalled_.games)if(!hidden.contains(game.appId))ids.insert(game.appId);
+    for(const auto& game:ownedGames_)if(!hidden.contains(game.appId))ids.insert(game.appId);
+    return ids.size();
+}
 // A Steam title's transparent logo for PS3-style tiles (logo_tiles.h): the Steam client's own cached logo first, then
 // this build's CDN copy. Null when the look is off or no logo is on disk; never touches the network.
 static QImage steamLogoFor(const QString& steamRoot,const QString& cacheDir,const QString& appId) {
@@ -1375,6 +1384,8 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
     for(const auto& game:steamInstalled_.games)installedTitles.insert(game.appId,game.title);
     for(const auto& game:ownedGames_)ownedTitles.insert(game.appId,game.title);
     for(const auto& app:contentApps_)if(app.kind=="game")customGameIds.insert(QStringLiteral("custom:")+app.id);
+    // Steam's own hidden games (R-L5): out of every list here except the Hidden folder itself.
+    const QSet<QString> hiddenIds=steamHiddenAppIds(baseCollections_);
     const auto isKnown=[&](const QString& appId) {
         return installedTitles.contains(appId) || ownedTitles.contains(appId) || customGameIds.contains(appId);
     };
@@ -1389,31 +1400,34 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
     };
     if(mode=="installed") {
         for(const auto& game:steamInstalled_.games) {
+            if(hiddenIds.contains(game.appId))continue;
             add(game.appId,game.title,installedDetail(game.appId),Action::LaunchSteam);
         }
     } else if(mode=="library") {
         // Everything that is not installed.
         for(const auto& game:ownedGames_) {
-            if(game.installed)continue;
+            if(game.installed || hiddenIds.contains(game.appId))continue;
             add(game.appId,game.title,notInstalledDetail(game.appId),Action::InstallSteam);
         }
     } else if(mode=="all") {
         // The All Games folder page: an All Titles folder, then one folder per Steam
         // collection that has at least one known title (collections are already in
         // collection-name order), then the Not Installed folder.
-        addFolder("steam-folder-all-titles",QObject::tr("All Titles"),QString::number(steamTitleCount()),"all-titles",
+        addFolder("steam-folder-all-titles",QObject::tr("All Titles"),QString::number(steamVisibleTitleCount()),"all-titles",
                   serviceIcons::steam(steamRoot_));
         for(const auto& collection:collections_) {
+            const bool hiddenFolder=steamIsHiddenCollection(collection);
+            const auto listed=[&](const QString& appId){return isKnown(appId) && (hiddenFolder || !hiddenIds.contains(appId));};
             int known=0;
-            for(const auto& appId:collection.appIds)if(isKnown(appId))++known;
+            for(const auto& appId:collection.appIds)if(listed(appId))++known;
             if(known<=0)continue;
             QStringList known4;
-            for(const auto& appId:collection.appIds){if(isKnown(appId))known4<<appId;if(known4.size()>=8)break;}
+            for(const auto& appId:collection.appIds){if(listed(appId))known4<<appId;if(known4.size()>=8)break;}
             addFolder("steam-folder-collection:"+collection.id,collection.name,QString::number(known),
                 "collection:"+collection.id,mosaic(known4));
         }
         const int ownedNotInstalled=int(std::count_if(ownedGames_.cbegin(),ownedGames_.cend(),
-            [](const OwnedGame& game){return !game.installed;}));
+            [&](const OwnedGame& game){return !game.installed && !hiddenIds.contains(game.appId);}));
         if(ownedNotInstalled>0)
             addFolder("steam-folder-library",QObject::tr("Not Installed"),QString::number(ownedNotInstalled),"library",glyphs::download());
     } else if(mode=="all-titles") {
@@ -1421,11 +1435,12 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
         // can be installed and owned at once, so a seen set keeps each app id once.
         QSet<QString> listed;
         for(const auto& game:steamInstalled_.games) {
+            if(hiddenIds.contains(game.appId))continue;
             listed.insert(game.appId);
             add(game.appId,game.title,installedDetail(game.appId),Action::LaunchSteam);
         }
         for(const auto& game:ownedGames_) {
-            if(game.installed || listed.contains(game.appId))continue;
+            if(game.installed || listed.contains(game.appId) || hiddenIds.contains(game.appId))continue;
             listed.insert(game.appId);
             add(game.appId,game.title,notInstalledDetail(game.appId),Action::InstallSteam);
         }
@@ -1436,8 +1451,9 @@ QVector<Entry> Shell::steamFolderEntries(const QString& mode) const {
         const auto found=std::find_if(collections_.cbegin(),collections_.cend(),
             [&](const SteamCollection& collection){return collection.id==collectionId;});
         if(found==collections_.cend())return rows;
+        const bool hiddenFolder=steamIsHiddenCollection(*found);
         for(const auto& appId:found->appIds) {
-            if(!isKnown(appId))continue;
+            if(!isKnown(appId) || (!hiddenFolder && hiddenIds.contains(appId)))continue;
             if(appId.startsWith(QLatin1String("custom:"))) {
                 const QString customId=appId.mid(7);
                 const QString label=collectionLabel(appId);
@@ -1933,7 +1949,9 @@ void Shell::refreshContent() {
                 // lists its installed games at the top of Game (user direction 2026-11-02; the RPCS3 corpus has
                 // only one installed title, Corrupted Data, so it cannot show the order). Then Steam Store and
                 // one All Games folder carrying the whole library (collections, Not Installed).
+                const QSet<QString> hiddenIds=steamHiddenAppIds(baseCollections_);   // Steam's own hidden games stay out of the column (R-L5)
                 for(const auto& game:result.steam.games) {
+                    if(hiddenIds.contains(game.appId))continue;
                     auto e=item("steam:"+game.appId,game.title,"game_tex_default_ps3","explore_plugin_full",
                         Action::LaunchSteam,game.appId);
                     e.artwork=result.art.value("steam:"+game.appId);e.gameTile=true;
@@ -3567,10 +3585,13 @@ void Shell::activate() {
             if(const QString source=steamLibrarySourceText();!source.isEmpty())e.detail=source;
             page.entries.push_back(std::move(e));
         }
-        if(!steamInstalled_.games.isEmpty()) {
+        const QSet<QString> hiddenIds=steamHiddenAppIds(baseCollections_);
+        const int visibleInstalled=int(std::count_if(steamInstalled_.games.cbegin(),steamInstalled_.games.cend(),
+            [&](const SteamGame& game){return !hiddenIds.contains(game.appId);}));
+        if(visibleInstalled>0) {
             auto e=item("steam-folder-installed",QObject::tr("Installed Games"),"item_tex_plain_folder",
                 "explore_plugin_full",Action::SteamFolder,"installed");
-            e.detail=QString::number(steamInstalled_.games.size());e.artwork=serviceIcons::steam(steamRoot_);e.iconSized=true;
+            e.detail=QString::number(visibleInstalled);e.artwork=serviceIcons::steam(steamRoot_);e.iconSized=true;
             page.entries.push_back(std::move(e));
         }
         {
