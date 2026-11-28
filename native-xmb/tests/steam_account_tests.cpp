@@ -207,6 +207,8 @@ struct AppSpec {
     const char* type;   // empty: the entry has no type
     bool noise = false; // objects and every value type before "common", and an unrelated nested "name"
     bool commonLast = false;
+    const char* build = "";    // non-empty: depots > branches > public > buildid (as a string), after a decoy "beta" branch
+    bool buildAsInt = false;   // write that buildid as an int32 instead
 };
 
 QByteArray appEntry(int version, const AppSpec& app, QVector<QByteArray>* table) {
@@ -230,6 +232,17 @@ QByteArray appEntry(int version, const AppSpec& app, QVector<QByteArray>* table)
         kv.out.append(char(4)); kv.key("ptr"); put32(kv.out, 7);
         kv.out.append(char(6)); kv.key("colour"); put32(kv.out, 0xff00ff00u);
         kv.end();
+    }
+    if (*app.build) {
+        kv.object("depots");
+        kv.object("branches");
+        kv.object("beta"); kv.str("buildid", "999999"); kv.str("description", "decoy"); kv.end();
+        kv.object("public");
+        if (app.buildAsInt) kv.i32("buildid", qint32(QByteArray(app.build).toInt())); else kv.str("buildid", app.build);
+        kv.str("timeupdated", "1700000000");
+        kv.end();
+        kv.end();   // branches
+        kv.end();   // depots
     }
     if (!app.commonLast) common();
     if (app.commonLast) {
@@ -304,6 +317,30 @@ void appInfoTests() {
         // Only the wanted ids are read.
         const auto some = readSteamAppInfo(path, idSet({"500"}), &error);
         check(some.size() == 1 && some.contains("500"), (label + ": only the wanted id").c_str());
+    }
+
+    // The public buildid (R-S2 "Update available"): read from depots > branches > public, never from another branch.
+    {
+        const QVector<AppSpec> built{
+            {900, "Fixture Built String", "Game", false, false, "12345"},
+            {910, "Fixture Built Int", "Game", false, false, "67890", true},
+            {920, "Fixture Built Noisy", "Game", true, true, "424242"},
+            {930, "Fixture No Branches", "Game"},
+        };
+        for (const int version : {0x27, 0x28, 0x29}) {
+            const QString path = scratchRoot + QStringLiteral("/appinfo-build-v%1.vdf").arg(version, 0, 16);
+            check(writeFile(path, makeAppInfo(version, built)), "write buildid fixture");
+            QString buildError;
+            const auto got = readSteamAppInfo(path, idSet({"900", "910", "920", "930"}), &buildError);
+            const std::string label = "buildid v" + std::to_string(version);
+            check(buildError.isEmpty() && got.size() == 4, (label + ": all four found").c_str());
+            check(got.value("900").publicBuildId == "12345" && got.value("900").title == "Fixture Built String" && got.value("900").type == "Game",
+                  (label + ": the public branch's string buildid, with name and type intact").c_str());
+            check(got.value("910").publicBuildId == "67890", (label + ": an int32 buildid").c_str());
+            check(got.value("920").publicBuildId == "424242" && got.value("920").title == "Fixture Built Noisy",
+                  (label + ": found behind noise and with common last").c_str());
+            check(got.value("930").publicBuildId.isEmpty(), (label + ": no depots means no build").c_str());
+        }
     }
 
     // Damage: each is refused or contained, never a crash, and what was read before the damage is kept.

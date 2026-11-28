@@ -479,6 +479,9 @@ void scanLibrary(const QString& steamRoot, const QString& steamId, const QString
         game.sizeOnDisk = stringValue(state->children, QStringLiteral("SizeOnDisk")).toLongLong();
         game.lastUpdated = stringValue(state->children, QStringLiteral("LastUpdated")).toLongLong();
         game.buildId = stringValue(state->children, QStringLiteral("buildid")).trimmed();
+        game.stateFlags = flags;
+        if (const auto* userConfig = findEntry(state->children, QStringLiteral("UserConfig")); userConfig && userConfig->block)
+            game.betaKey = stringValue(userConfig->children, QStringLiteral("BetaKey")).trimmed();
         game.libraryPath = normalizedPath(library);
         result.games.append(std::move(game));
         seenApps.insert(appId);

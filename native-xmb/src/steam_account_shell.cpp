@@ -53,6 +53,7 @@ void Shell::applySteamAccountSnapshot(SteamAccountSnapshot snapshot) {
     steamId_=snapshot.steamId;
     steamPersona_=snapshot.persona;
     steamActivity_=std::move(snapshot.activity);
+    steamLatestBuilds_=std::move(snapshot.latestBuilds);
     steamShortcuts_=std::move(snapshot.shortcuts);
     if(!snapshot.shortcutsError.isEmpty())qWarning().noquote()<<"steam shortcuts:"<<snapshot.shortcutsError;
     steamAccounts_=std::move(snapshot.accounts);

@@ -168,6 +168,7 @@ qt_add_executable(re-ps3-native
     src/steam_downloads.cpp src/steam_downloads.h src/steam_accounts.cpp src/steam_accounts.h src/steam_switch.cpp src/steam_switch.h src/steam_friends.cpp src/steam_friends.h
     src/steam_artwork.cpp src/steam_artwork.h src/steam_store.cpp src/steam_store.h src/steam_owned.cpp src/steam_owned.h src/steam_collections.cpp src/steam_collections.h src/steam_overrides.cpp src/steam_overrides.h src/steam_shortcuts.cpp src/steam_shortcuts.h
     src/steam_appinfo.cpp src/steam_appinfo.h src/steam_keyless.cpp src/steam_keyless.h src/steam_account_state.cpp src/steam_account_state.h src/steam_account_shell.cpp
+    src/steam_title_state.cpp src/steam_title_state.h
     src/content_registry.cpp src/content_registry.h src/web_launch.cpp src/web_launch.h src/app_editor.cpp src/app_editor.h
     src/rawg_client.cpp src/rawg_client.h src/rawg_artwork.cpp src/rawg_artwork.h
     src/imported_art_match.cpp src/imported_art_match.h src/imported_art.cpp src/imported_art.h
@@ -452,6 +453,16 @@ if(XMB_STEAM_ACCOUNT_BUILD_TESTS)
         src/steam_account_state.cpp src/steam_account_state.h src/steam_refresh.h src/steam_switch.h)
     target_include_directories(xmb-steam-account-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(xmb-steam-account-tests PRIVATE Qt6::Core)
+endif()
+option(XMB_STEAM_TITLE_BUILD_TESTS "Build the Steam title state model tests (state reducer, update available from StateFlags and appinfo buildid, row text)" OFF)
+if(XMB_STEAM_TITLE_BUILD_TESTS)
+    qt_add_executable(xmb-steam-title-tests tests/steam_title_state_tests.cpp src/steam_title_state.cpp src/steam_title_state.h
+        src/steam_library.cpp src/steam_library.h src/steam_vdf.cpp src/steam_vdf.h)
+    target_include_directories(xmb-steam-title-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(xmb-steam-title-tests PRIVATE Qt6::Core)
+    if(MSVC)
+        target_compile_options(xmb-steam-title-tests PRIVATE /W4 /permissive- /utf-8)
+    endif()
 endif()
 option(XMB_STEAM_DOWNLOADS_BUILD_TESTS "Build the Steam downloads tests (scanSteamDownloads over synthetic ACF manifests, state classification, row text)" OFF)
 if(XMB_STEAM_DOWNLOADS_BUILD_TESTS)

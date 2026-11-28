@@ -31,7 +31,8 @@ struct Walk {
     SteamAppInfoEntry out;
     bool haveName = false;
     bool haveType = false;
-    bool finished() const { return haveName && haveType; }
+    bool haveBuild = false;
+    bool finished() const { return haveName && haveType && haveBuild; }
 
     bool need(qsizetype count) const { return count >= 0 && pos + count <= data.size(); }
     bool readCString(QByteArray* value) {
@@ -63,6 +64,11 @@ struct Walk {
             pos += 2;
             if (terminator) return true;
         }
+    }
+
+    bool atPublicBranch() const {
+        return path.size() == 4 && path.at(0) == QLatin1String("appinfo") && path.at(1) == QLatin1String("depots") &&
+               path.at(2) == QLatin1String("branches") && path.at(3) == QLatin1String("public");
     }
 
     bool atCommon() const {
@@ -97,10 +103,23 @@ struct Walk {
                         out.type = QString::fromUtf8(value).trimmed();
                         haveType = true;
                     }
+                } else if (atPublicBranch() && name == QLatin1String("buildid") && !haveBuild) {
+                    out.publicBuildId = QString::fromUtf8(value).trimmed();
+                    haveBuild = true;
                 }
                 break;
             }
-            case 0x02: case 0x03: case 0x04: case 0x06:
+            case 0x02: {
+                if (!need(4)) return false;
+                const quint32 number = u32(data.constData() + pos);
+                pos += 4;
+                if (atPublicBranch() && name == QLatin1String("buildid") && !haveBuild && number != 0) {
+                    out.publicBuildId = QString::number(number);   // an entry may store the id as a number
+                    haveBuild = true;
+                }
+                break;
+            }
+            case 0x03: case 0x04: case 0x06:
                 if (!skip(4)) return false;
                 break;
             case 0x05:
@@ -202,8 +221,8 @@ QHash<QString, SteamAppInfoEntry> readSteamAppInfo(const QString& path, const QS
         walk.pos = qsizetype(fixedBytes);
         const bool good = walk.object(0);
         // An entry that names the app is useful even when something after the name is damaged.
-        if (walk.haveName || walk.haveType) result.insert(id, walk.out);
-        if (!good && !walk.finished()) {
+        if (walk.haveName || walk.haveType || walk.haveBuild) result.insert(id, walk.out);
+        if (!good && !(walk.haveName && walk.haveType)) {
             // One damaged entry must not hide the others: the size field already told us where the next one starts.
             if (error && error->isEmpty()) *error = QStringLiteral("Steam's appinfo.vdf has an entry that could not be read (app %1).").arg(id);
         }

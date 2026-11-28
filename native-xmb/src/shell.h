@@ -34,6 +34,7 @@
 #include "steam_account_state.h"
 #include "steam_store.h"
 #include "steam_downloads.h"
+#include "steam_title_state.h"
 #include "steam_library.h"
 #include "steam_quit.h"
 #include "steam_hidden.h"
@@ -1324,6 +1325,7 @@ private:
     QHash<QString,StoreItem> storeItemsById_; // last SteamStore response items by appId
     QString steamStoreSearchTerm_;
     QHash<QString,SteamDownload> watchedSteamDownloads_;
+    QHash<QString,QString> steamLatestBuilds_; // installed app id -> public buildid in the client's appinfo (steam_account_state.h)
     bool watchedSteamDownloadsSeeded_=false;
     SteamInstallation steamInstalled_; // last local Steam scan, for the library folders
     SteamStore steamStore_;          // public storefront browser (browse + install handoff)
@@ -1399,6 +1401,8 @@ private:
     void steamLibraryAccountChanged(const QString& name);
     bool stageOwnedForRefresh() const;
     QString collectionLabel(const QString& appId) const;
+    SteamTitleView steamTitleView(const QString& appId) const;        // the one state of a Steam title (steam_title_state.h)
+    QString steamTitleRowDetail(const QString& appId,const QString& label) const; // its row detail line
     bool startTracked(const QString& program,const QStringList& arguments,const QString& workingDirectory,const QString& title,const DisplaySpec& display={},
         std::function<bool(const std::function<void(const QString&)>&)> successor={});
     bool gameRunning() const;
