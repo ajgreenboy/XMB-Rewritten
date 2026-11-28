@@ -1,5 +1,6 @@
 import { decodePng, psnr, ssim, type Crop, type PngImage } from './ab-compare';
 import { writeSyntheticHdd } from './hdd-fixture';
+import { writeSyntheticSteamRoot } from './steam-fixture';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -748,6 +749,9 @@ async function runStateProcess(t: Thresholds, opts: ReturnType<typeof parseArgs>
     RAWG_API_KEY: '',
     SPOTIFY_CLIENT_ID: '',
   } as Record<string, string | undefined>;
+  // Unless the recipe or --steam-root names a root, the app gets a fixed synthetic Steam installation: the host's own
+  // library, account and collections must never reach a state frame (work/steam-fixture.ts).
+  env.XMB_STEAM_ROOT = writeSyntheticSteamRoot(join(captureDir, 'steam-root'));
   for (const [key, value] of Object.entries(recipe.env ?? {})) env[key] = value.replaceAll('${repo}', repo);
   if (recipe.hddFixture) env.XMB_HDD_PAGES = '1';
   if (opts.steamRoot) env.XMB_STEAM_ROOT = opts.steamRoot;
