@@ -41,11 +41,17 @@ if($info.sourceFingerprint -ne (Get-NativeSourceFingerprint -ProjectRoot $repoRo
 Write-Host "Packaging '$OutputDirectory' -> '$PackageDirectory'"
 New-Item -ItemType Directory -Path $PackageDirectory -Force | Out-Null
 
-# Copy the portable runtime (exes, Qt DLLs, plugin folders, pdb) but skip CMake build intermediates.
+# Copy the portable runtime (exes, Qt/FFmpeg DLLs, plugin folders, pdb) but none of the build leftovers: CMake/AutoMoc
+# intermediates, the Rust untrusted-edge workspace (rust-edge\: cargo's target dir; the staticlib is linked into
+# re-ps3-native.exe, so no Rust DLL is loaded at runtime), static libraries (ViGEmClient.lib and friends), the unit-test
+# binaries, their stand-in executables and the dev-only frame extractor. Runtime helpers that stay: re-ps3-native,
+# xmb-manager, xmb-updater and xmb-steam-client (found next to the app via applicationDirPath()).
 # robocopy exit codes 0-7 are success; 8+ are errors.
 robocopy $OutputDirectory $PackageDirectory /E `
-    /XD CMakeFiles re-ps3-native_autogen xmb-manager_autogen xmb-reference-frames_autogen `
-    /XF build.ninja .ninja_deps .ninja_log CMakeCache.txt cmake_install.cmake *.ilk | Out-Null
+    /XD CMakeFiles '*_autogen' rust-edge .cmake .qt `
+    /XF build.ninja .ninja_deps .ninja_log CMakeCache.txt cmake_install.cmake CTestTestfile.cmake '*.ilk' '*.lib' '*.exp' '*.obj' '*.a' '*.rsp' `
+        'xmb-*-tests.exe' 'xmb-*-tests.exe.manifest' 'xmb-*-standin.exe' 'xmb-*-standin.exe.manifest' `
+        xmb-reference-frames.exe xmb-reference-frames.exe.manifest | Out-Null
 if($LASTEXITCODE -ge 8) { throw "robocopy failed (exit code $LASTEXITCODE)." }
 # 1-7 mean files were copied; clear it so a caller that exits with $LASTEXITCODE (GitHub Actions' pwsh
 # steps do) doesn't report the copy as a failure.
