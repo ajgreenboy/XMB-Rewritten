@@ -966,6 +966,7 @@ bool Shell::launchSteamApp(const QString& appId,const QString& title) {
     steamGameId_=appId;gameTitle_=title;gameCategory_=QStringLiteral("game");gameIsRpcs3_=false;steamTrack_={};
     steamWatchAge_.start();steamWatch_.start();
     activity_.start();
+    steamStallBegin(appId);
     qInfo().noquote()<<"launch: steam"<<launchArguments.join(' ')<<(shortcut?"(non-Steam shortcut; watched through Steam's registry and the shortcut's own process)":"(watched through Steam's registry)");
     armSteamSweep(120000);   // keeps a Steam window (Big Picture, News, an update dialog) off the screen while the title starts
     emit changed();
@@ -1043,8 +1044,11 @@ void Shell::sweepSteamWindows() {
             steamLibraryAccountChanged(steamRefreshName({},persona,id));
         }
     }
-    const auto result=steamhide::sweepWindows(steamhide::clientProcesses(key),state.activeUser!=0,true);
-    if(result.hidden>0) {
+    // A launch stalled on a Steam window the owner has to answer: nothing is hidden until it is released.
+    const bool hold=steamStall_.holding();
+    const auto result=steamhide::sweepWindows(steamhide::clientProcesses(key),state.activeUser!=0,!hold);
+    for(const auto h:result.hiddenWindows)if(!steamHiddenWindows_.contains(h)){steamHiddenWindows_.push_back(h);if(steamHiddenWindows_.size()>64)steamHiddenWindows_.pop_front();}
+    if(!hold && result.hidden>0) {
         qInfo().noquote()<<QStringLiteral("steam hide: hid %1 Steam window(s): %2").arg(result.hidden).arg(result.hiddenTitles.join(QStringLiteral("; ")));
         steamReturnFocus();
     }
@@ -1066,6 +1070,118 @@ void Shell::steamReturnFocus() {
     }
     emit foregroundRequested(QStringLiteral("a Steam window was hidden"));
 }
+// ---- Steam launch stall (steam_stall.h, audit/STEAM-LAUNCH-STALL.md) ----------------------------------------------
+// Steam can answer `-applaunch` with a modal dialog of its own (Steam Cloud out of sync, an update prompt) and wait for
+// the owner, with the launch cover and the fullscreen XMB over it. The pure machine decides; this carries it out.
+quintptr Shell::xmbWindowHandle() const {
+    QWidget* anchor=coverAnchor_?coverAnchor_():nullptr;
+    return anchor?quintptr(anchor->window()->winId()):0;
+}
+QList<quint32> Shell::steamStallOwnerPids() const {
+    QList<quint32> pids;
+    if(steamFake()) {
+        // Test seam: the stand-in named by XMB_STEAM_STALL_FAKE_STEAM plays Steam's client.
+        const QString name=qEnvironmentVariable("XMB_STEAM_STALL_FAKE_STEAM");
+        if(!name.isEmpty())for(const auto& p:steamquit::snapshotProcesses())if(p.name.compare(name,Qt::CaseInsensitive)==0)pids.push_back(p.pid);
+        return pids;
+    }
+    const auto procs=steamhide::clientProcesses(steamRegistryKeyPath());
+    for(auto it=procs.cbegin();it!=procs.cend();++it)pids.push_back(it.key());
+    return pids;
+}
+void Shell::steamStallBegin(const QString& appId) {
+    steamStallEnd();
+    // Test runs against the fake Steam only watch when a stand-in plays Steam's client.
+    if(steamFake() && qEnvironmentVariable("XMB_STEAM_STALL_FAKE_STEAM").isEmpty()){steamStall_=steamstall::Machine(steamstall::Timing::fromText("0"));return;}
+    steamStall_=steamstall::Machine(steamstall::Timing::fromText(qEnvironmentVariable("XMB_STEAM_STALL_MS").toStdString()));
+    steamStallClock_.start();
+    steamStallRaised_.clear();steamStallCandidates_.clear();steamStallCandidateNames_.clear();steamHiddenWindows_.clear();
+    steamStallXmbLowered_=false;
+    steamStall_.begin(0);
+    if(steamStall_.active())qInfo().noquote()<<QStringLiteral("steam-stall: command sent app=%1 stallAfterMs=%2 at=%3")
+        .arg(appId).arg(steamStall_.timing().stallAfterMs).arg(QDateTime::currentMSecsSinceEpoch());
+}
+void Shell::steamStallTick(bool registryRunning,bool updating) {
+    const qint64 now=steamStallClock_.elapsed();
+    if(!steamStall_.wantsFacts(now))return;
+    steamstall::Facts f;
+    f.registryAppSeen=registryRunning;f.updating=updating;
+    QString dir;for(const auto& g:steamInstalled_.games)if(g.appId==steamGameId_){dir=g.installDirectory;break;}
+    if(!dir.isEmpty()) {
+        const QString standIn=steamFake()?qEnvironmentVariable("XMB_STEAM_STALL_FAKE_STEAM"):QString();
+        for(const auto& p:steamquit::selectGameProcesses(steamquit::snapshotProcesses(),dir,{quint32(QCoreApplication::applicationPid())})) {
+            if(!standIn.isEmpty() && p.name.compare(standIn,Qt::CaseInsensitive)==0)continue;
+            f.processSeen=true;
+            if(findMainWindow(p.pid)){f.windowSeen=true;break;}
+        }
+    }
+    if(steamStall_.wantsWindows()) {
+        std::vector<uint32_t> pids;for(const auto pid:steamStallOwnerPids())pids.push_back(pid);
+        std::vector<uint64_t> hidden;for(const auto h:steamHiddenWindows_)hidden.push_back(h);
+        const auto facts=steamstall::enumerateWindows(pids,hidden);
+        const auto selected=steamstall::selectWindows(facts,pids);
+        steamStallCandidates_.clear();steamStallCandidateNames_.clear();
+        bool fresh=false,primaryAlive=false;
+        for(const auto h:selected) {
+            steamStallCandidates_.push_back(h);
+            for(const auto& w:facts)if(w.hwnd==h){steamStallCandidateNames_.push_back(QStringLiteral("\"%1\" [%2]").arg(QString::fromStdString(w.title),QString::fromStdString(w.className)));break;}
+            if(!steamStallRaised_.contains(h))fresh=true;
+            if(!steamStallRaised_.isEmpty() && h==steamStallRaised_.first())primaryAlive=true;
+        }
+        f.newSteamWindow=fresh;
+        // Once raised, the first window raised (the dialog) is the one whose closing means the owner answered.
+        f.steamWindows=steamStall_.raised()?((primaryAlive||fresh)?1:0):int(selected.size());
+        f.xmbForeground=steamstall::isForeground(xmbWindowHandle());
+    }
+    steamStallApply(steamStall_.observe(now,f),steamGameId_);
+}
+void Shell::steamStallEnd() {
+    const bool wasHolding=steamStall_.holding();
+    steamStallApply(steamStall_.end(),QString());
+    if(wasHolding)qInfo().noquote()<<"steam-stall: ended";
+}
+void Shell::steamStallApply(const steamstall::Step& step,const QString& appId) {
+    using steamstall::Event;
+    const qint64 epoch=QDateTime::currentMSecsSinceEpoch();
+    if(step.has(Event::RegistrySeen))qInfo().noquote()<<QStringLiteral("steam-stall: Steam registry app id seen app=%1 after=%2 ms at=%3").arg(appId).arg(steamStall_.at(Event::RegistrySeen)).arg(epoch);
+    if(step.has(Event::ProcessSeen))qInfo().noquote()<<QStringLiteral("steam-stall: game process seen after=%1 ms at=%2").arg(steamStall_.at(Event::ProcessSeen)).arg(epoch);
+    if(step.has(Event::WindowSeen))qInfo().noquote()<<QStringLiteral("steam-stall: game window seen after=%1 ms at=%2").arg(steamStall_.at(Event::WindowSeen)).arg(epoch);
+    if(step.has(Event::Stalled))qInfo().noquote()<<QStringLiteral("steam-stall: stall detected app=%1 after=%2 ms (Steam has not started the title) at=%3").arg(appId).arg(steamStall_.at(Event::Stalled)).arg(epoch);
+    if(step.dropCover && launchCover_)launchCover_->dismiss(QStringLiteral("Steam is waiting for a response"));
+    if(step.raise && !steamStallCandidates_.isEmpty()) {
+        const quintptr xmb=xmbWindowHandle();
+        if(!steamStallXmbLowered_){steamStallXmb_=steamstall::lowerXmb(xmb);steamStallXmbLowered_=true;}
+        std::vector<uint64_t> order;
+        // Windows raised before stay where they are; the new ones go on top of them, best first.
+        for(const auto h:steamStallCandidates_)if(!steamStallRaised_.contains(h))order.push_back(h);
+        bool foreground=false;
+        const int n=steamstall::raiseWindows(order,&foreground);
+        for(const auto h:order)steamStallRaised_.push_back(h);
+        qInfo().noquote()<<QStringLiteral("steam-stall: Steam window raised count=%1 foreground=%2 xmbWasTopmost=%3 windows=%4 after=%5 ms at=%6")
+            .arg(n).arg(foreground?1:0).arg(steamStallXmb_.wasTopmost?1:0).arg(steamStallCandidateNames_.join(QStringLiteral(", "))).arg(steamStall_.at(Event::Raised)).arg(epoch);
+    }
+    if(step.toast) {
+        qInfo().noquote()<<QStringLiteral("steam-stall: no Steam window found to bring forward; telling the owner at=%1").arg(epoch);
+        notify(QObject::tr("Steam"),QObject::tr("Steam is waiting for a response"));
+    }
+    if(step.release) {
+        using steamstall::ReleaseReason;
+        const bool startedNow=step.releaseReason==ReleaseReason::TitleStarted;
+        qInfo().noquote()<<QStringLiteral("steam-stall: released (%1) at=%2").arg(QLatin1String(steamstall::releaseReasonName(step.releaseReason))).arg(epoch);
+        // The title is up: whatever the XMB does for a running title stays in charge. Otherwise the XMB gets its window
+        // state and the foreground (and with it the input focus) back.
+        if(!startedNow) {
+            if(steamStallXmbLowered_)steamstall::restoreXmb(xmbWindowHandle(),steamStallXmb_);
+            emit foregroundRequested(QStringLiteral("Steam's window was dealt with"));
+            QTimer::singleShot(400,this,[this]{
+                qInfo().noquote()<<QStringLiteral("steam-stall: XMB foreground=%1 after release at=%2")
+                    .arg(steamstall::isForeground(xmbWindowHandle())?1:0).arg(QDateTime::currentMSecsSinceEpoch());
+            });
+        }
+        steamStallXmbLowered_=false;
+        steamStallRaised_.clear();steamStallCandidates_.clear();steamStallCandidateNames_.clear();
+    }
+}
 void Shell::startSteamClientInBackground() {
     if(!contentLoaded_){steamBackgroundStartPending_=true;return;}
     steamBackgroundStartPending_=false;
@@ -1076,7 +1192,7 @@ void Shell::startSteamClientInBackground() {
     ensureSteamClient(QString(),std::function<void()>());
 }
 void Shell::pollSteamGame() {
-    if(steamGameId_.isEmpty()) { steamWatch_.stop(); return; }
+    if(steamGameId_.isEmpty()) { steamStallEnd(); steamWatch_.stop(); return; }
     auto state=steamAppState(steamStateKey(steamGameId_));
     // A non-Steam shortcut: when Steam's registry does not say Running, the shortcut's own executable (the same image
     // path, nothing else) running counts. Windows only; the snapshot is empty elsewhere.
@@ -1089,9 +1205,16 @@ void Shell::pollSteamGame() {
     // and the title counts as running while any process runs from its install folder.
     if(steamFake()) {
         QString dir;for(const auto& g:steamInstalled_.games)if(g.appId==steamGameId_){dir=g.installDirectory;break;}
-        state={};state.running=qEnvironmentVariable("XMB_STEAM_FAKE_FORCE_RUNNING")==QLatin1String("1") || (!dir.isEmpty() && !steamquit::selectGameProcesses(steamquit::snapshotProcesses(),dir,{quint32(QCoreApplication::applicationPid())}).isEmpty());
+        state={};
+        // XMB_STEAM_STALL_FAKE_STEAM names the stand-in that plays "Steam waiting on a dialog": it runs from the install folder but is not the title.
+        const QString standIn=qEnvironmentVariable("XMB_STEAM_STALL_FAKE_STEAM");
+        bool titleProcess=false;
+        if(!dir.isEmpty())for(const auto& p:steamquit::selectGameProcesses(steamquit::snapshotProcesses(),dir,{quint32(QCoreApplication::applicationPid())}))
+            if(standIn.isEmpty() || p.name.compare(standIn,Qt::CaseInsensitive)!=0){titleProcess=true;break;}
+        state.running=qEnvironmentVariable("XMB_STEAM_FAKE_FORCE_RUNNING")==QLatin1String("1") || titleProcess;
         state.status=state.running?SteamAppStatus::Running:SteamAppStatus::Stopped;
     }
+    steamStallTick(state.running,state.status==SteamAppStatus::Updating);
     constexpr qint64 startTimeoutMs=kSteamLaunchWaitMs;
     const bool wasSeen=steamTrack_.seenRunning;
     const auto t=steamTrackObservation(steamTrack_,state.status,steamWatchAge_.elapsed(),startTimeoutMs);
@@ -1115,6 +1238,7 @@ void Shell::pollSteamGame() {
     case SteamTrackAction::TimedOut: {
         // The launch wait expired without a confirmed run. The message names what was observed:
         // Steam's status could not be read, or Steam was readable but never reported the title running.
+        steamStallEnd();
         steamWatch_.stop();const QString title=gameTitle_;steamGameId_.clear();gameTitle_.clear();
         controllerEnd("launch wait expired");
         clearInGame();
@@ -1130,6 +1254,7 @@ void Shell::pollSteamGame() {
         return;
     }
     case SteamTrackAction::Returned: {
+        steamStallEnd();
         steamWatch_.stop();
         const QString title=gameTitle_;
         steamGameId_.clear();gameTitle_.clear();steamTrack_={};

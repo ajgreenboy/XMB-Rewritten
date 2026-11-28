@@ -273,6 +273,7 @@ SweepResult sweepWindows(const QHash<quint32, QString>& clientProcs, bool signed
             if (c->apply) ShowWindow(h, SW_HIDE);
             ++c->result.hidden;
             c->result.hiddenTitles << QStringLiteral("%1 [%2]").arg(f.title, f.className);
+            if (c->apply) c->result.hiddenWindows << reinterpret_cast<quintptr>(h);
             break;
         case WindowVerdict::KeepSignIn:
             if (!c->result.keepWindow || !c->result.keepIsSignIn) {
