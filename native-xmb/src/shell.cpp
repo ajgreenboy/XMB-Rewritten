@@ -909,7 +909,30 @@ bool Shell::startSteamTracked(const QString& appId,const QString& title) {
     return true;
 #endif
 }
+// Steam's health (steam_health.h) from the cheap read-only facts: steam.exe present, the registered client process alive,
+// the account it reports, and whether the XMB's own client start is still waiting. Offline mode has no verified source
+// yet, so it is passed as unknown and never reported.
+SteamHealth Shell::steamHealthNow() const {
+    SteamHealthFacts facts;
+    facts.exeFound=!steamRoot_.isEmpty() && QFileInfo(QDir(steamRoot_).filePath("steam.exe")).isFile();
+    facts.startInProgress=steamStarter_.running();
+#ifdef Q_OS_WIN
+    const auto client=steamhide::readClientState(steamRegistryKeyPath());
+    facts.clientAlive=client.alive;
+    facts.activeUser=client.alive?client.activeUser:0;
+#endif
+    return steamHealth(facts);
+}
 bool Shell::startSteamNow(const QString& appId,const QString& title) {
+#ifdef Q_OS_WIN
+    // R-A4: a launch is refused while Steam is signed in as another account than the library on screen (a switch is in
+    // flight or was made in Steam): the title may not belong to that account. Only an observed difference blocks it.
+    if(!steamFake() && steamAccountGuard(steamId_,steamActiveAccountFromRegistry(steamRoot_))==SteamAccountGuard::DifferentAccount) {
+        qWarning().noquote()<<"launch: refused for"<<title<<"- Steam is signed in as a different account than the library on screen";
+        showMessage(title,steamAccountGuardText(),MessageKind::Page);
+        return false;
+    }
+#endif
     // Behind the launch cover: Steam may start a launcher, apply an update or switch modes before the game shows.
     coverLaunch(title,true,[this,appId,title]{return launchSteamApp(appId,title);});
     return true;
@@ -936,7 +959,7 @@ bool Shell::launchSteamApp(const QString& appId,const QString& title) {
     // only changes the row's status, the launch goes ahead either way, and a launch that fails removes the pad again.
     const bool started=controllerLaunch(appId,[&]{return QFileInfo(exe).isFile() && QProcess::startDetached(exe,launchArguments,launchDirectory);});
     if(!started) {
-        showMessage(title,"Steam could not be started. Refresh the game library and check the Steam installation.",MessageKind::Page);
+        showMessage(title,steamStartFailureText(QFileInfo(exe).isFile(),steamHealthNow()),MessageKind::Page);
         return false;
     }
     steamGameId_=appId;gameTitle_=title;gameCategory_=QStringLiteral("game");gameIsRpcs3_=false;steamTrack_={};
@@ -3562,6 +3585,14 @@ void Shell::activate() {
             const int activeDl=int(watchedSteamDownloads_.size());
             e.detail=activeDl>0?QObject::tr("%1 active or queued").arg(activeDl):QObject::tr("Steam and SteamCMD download queue");
             e.artwork=glyphs::download();e.iconSized=!e.artwork.isNull();
+            page.entries.push_back(std::move(e));
+        }
+        // Steam's health, once, here (R-D1). Left out where the live Steam records are switched off for captures.
+        if(qEnvironmentVariable("XMB_STEAM_ACTIVITY")!=QLatin1String("0") && !steamFake()) {
+            const QString health=steamHealthText(steamHealthNow(),steamPersona_);
+            auto e=item("steam-health",QObject::tr("Steam Status"),"item_tex_plain_folder","explore_plugin_full",
+                Action::Information,QObject::tr("Steam Status")+QStringLiteral("\n\n")+QObject::tr("Status: %1").arg(health));
+            e.detail=health;e.artwork=serviceIcons::steam(steamRoot_);e.iconSized=true;
             page.entries.push_back(std::move(e));
         }
         pages_.push_back(std::move(page));
