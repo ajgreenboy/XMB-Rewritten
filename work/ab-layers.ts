@@ -824,13 +824,23 @@ function catalogueFromDump(dump: any): Catalogue {
   return { categories, rows };
 }
 
+// Steam's own hidden games (steam_collections.h) are left out of All Titles, Not Installed and the other folders; the
+// dump reports how many owned and installed titles are hidden (0 from an exe that predates the fields).
+function hiddenCounts(dump: any) {
+  const hiddenOwned = Number(dump.hiddenOwned ?? 0);
+  const hiddenInstalled = Number(dump.hiddenInstalled ?? 0);
+  return { hiddenOwned: Number.isFinite(hiddenOwned) ? hiddenOwned : 0, hiddenInstalled: Number.isFinite(hiddenInstalled) ? hiddenInstalled : 0 };
+}
+
 function expectedDetailFormula(recipe: StateRecipe, formula: string, dump: any) {
   const owned = Number(dump.owned);
   const installed = Number(dump.installedSteam);
+  const { hiddenOwned, hiddenInstalled } = hiddenCounts(dump);
   if (formula === 'ownedGames') return Number.isFinite(owned) ? String(owned) : undefined;
+  if (formula === 'visibleTitles') return Number.isFinite(owned) ? String(owned - hiddenOwned) : undefined;   // All Titles: owned, minus hidden
   if (formula === 'ownedGamesLabel') return Number.isFinite(owned) ? `${owned} owned` : undefined;   // the Steam hub row's detail
   if (formula === 'notInstalled')
-    return Number.isFinite(owned) && Number.isFinite(installed) ? String(owned - installed) : undefined;
+    return Number.isFinite(owned) && Number.isFinite(installed) ? String(owned - installed - (hiddenOwned - hiddenInstalled)) : undefined;
   return undefined;
 }
 
@@ -941,7 +951,8 @@ function checkStateExpect(recipe: StateRecipe, sidecar: any, dump: any, folder: 
   }
   const installed = Number(dump.installedSteam);
   const owned = Number(dump.owned);
-  const expectedFolderCount = Number.isFinite(owned) && Number.isFinite(installed) ? owned - installed : NaN;
+  const { hiddenOwned, hiddenInstalled } = hiddenCounts(dump);
+  const expectedFolderCount = Number.isFinite(owned) && Number.isFinite(installed) ? owned - installed - (hiddenOwned - hiddenInstalled) : NaN;
   if (expect.folderMode !== undefined) {
     if (!folder) problems.push('expected the folder-open dump <dump>.folder.json but no folder opened');
     else {
@@ -951,7 +962,7 @@ function checkStateExpect(recipe: StateRecipe, sidecar: any, dump: any, folder: 
         problems.push(`folder dump title: expected ${JSON.stringify(expect.folderTitle)}, got ${JSON.stringify(folder.title)}`);
       if (expect.folderCountFormula === 'owned-installed') {
         if (folder.count !== expectedFolderCount)
-          problems.push(`folder rows: expected ${expectedFolderCount} (owned - installed), got ${folder.count}`);
+          problems.push(`folder rows: expected ${expectedFolderCount} (owned - installed - hidden), got ${folder.count}`);
         if (Array.isArray(folder.rows) && folder.rows.length !== folder.count)
           problems.push(`folder rows array has ${folder.rows.length} entries but count says ${folder.count}`);
       }

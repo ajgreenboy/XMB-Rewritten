@@ -2120,6 +2120,8 @@ void Shell::refreshContent() {
             const auto bytes=QJsonDocument(QJsonObject{{"categories",categories},{"owned",ownedGames_.size()},
                 {"collections",collections_.size()},{"installedSteam",result.steam.games.size()},{"steamShortcuts",steamShortcuts_.size()},
                 {"steamId",steamId_},{"steamPersona",steamPersona_},{"ownedSource",ownedGames_.isEmpty()?QStringLiteral("none"):ownedFromKeyless_?QStringLiteral("keyless"):QStringLiteral("valve")},
+                {"hiddenOwned",[this]{const auto hidden=steamHiddenAppIds(baseCollections_);int n=0;for(const auto& game:ownedGames_)if(hidden.contains(game.appId))++n;return n;}()},
+                {"hiddenInstalled",[this]{const auto hidden=steamHiddenAppIds(baseCollections_);int n=0;for(const auto& game:steamInstalled_.games)if(hidden.contains(game.appId))++n;return n;}()},
                 {"ownedIds",[this]{QJsonArray ids;for(const auto& game:ownedGames_)ids.push_back(game.appId);return ids;}()},
                 {"allTitles",[this]{QJsonArray rows;for(const auto& row:steamFolderEntries(QStringLiteral("all-titles")))rows.push_back(QJsonObject{{"id",row.id},{"title",row.title},{"detail",row.detail}});return rows;}()},
                 {"collectionNames",[this]{QJsonArray names;for(const auto& c:collections_)names.push_back(c.name);return names;}()},
