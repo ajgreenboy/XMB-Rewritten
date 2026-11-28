@@ -161,6 +161,9 @@ type ReferenceDoc = {
   };
   rpcs3?: Record<string, unknown>;
   registered?: Array<{ cell: string; reference: string; kind: string; note?: string }>;
+  // Our own captures kept as regression baselines for cells that have no firmware reference. They are NOT firmware
+  // references: they never feed Tier B, a claim or a budget, and a match proves repeatability only.
+  selfBaselines?: { root: string; note?: string; minPsnrDb?: number; minSsim?: number };
   budgets: {
     updated: string;
     provisional?: boolean;
@@ -1124,6 +1127,10 @@ function referencePathFor(cell: string, refs: ReferenceDoc) {
   return { path: join(resolveRepo(refs.root), `${cell}.png`), kind: 'rpcs3', registered: false, note: undefined as string | undefined };
 }
 
+function selfBaselinePathFor(cell: string, refs: ReferenceDoc) {
+  return refs.selfBaselines ? join(resolveRepo(refs.selfBaselines.root), `${cell}.png`) : undefined;
+}
+
 function provenancePathFor(cell: string, refs: ReferenceDoc) {
   return join(resolveRepo(refs.root), `${cell}.state.json`);
 }
@@ -1149,6 +1156,8 @@ type CellScore = {
   referenceKind?: string;
   referenceNote?: string;
   provenance?: string;
+  // A repeatability check against our own earlier capture of this cell. Reported beside Tier B, never part of it.
+  selfBaseline?: { path: string; status: 'match' | 'drift' | 'dimension-mismatch' | 'unreadable'; psnr?: number | string; ssim?: number };
   regions: RegionScore[];
   // The whole-picture score's informative/gating split, so a state's summary can say why it is not a
   // bare FAIL and which regions would be gated under --strict.
@@ -1205,6 +1214,24 @@ function scoreCell(state: State, record: RunManifest['cells'][number], refs: Ref
   if (!existsSync(reference.path)) {
     score.tierB = 'no-reference';
     score.tierBProblems.push(`no reference for this cell (expected ${reference.path} or a registered entry)`);
+    const selfPath = selfBaselinePathFor(record.key, refs);
+    if (selfPath && existsSync(selfPath)) {
+      try {
+        const now = decodePng(record.png);
+        const then = decodePng(selfPath);
+        if (now.w !== then.w || now.h !== then.h) {
+          score.selfBaseline = { path: selfPath, status: 'dimension-mismatch' };
+        } else {
+          const whole: Crop = [0, 0, now.w, now.h];
+          const p = psnr(then, now, whole);
+          const q = ssim(then, now, whole);
+          const ok = p >= (refs.selfBaselines?.minPsnrDb ?? 60) && q >= (refs.selfBaselines?.minSsim ?? 0.999);
+          score.selfBaseline = { path: selfPath, status: ok ? 'match' : 'drift', psnr: Number.isFinite(p) ? +p.toFixed(4) : 'Infinity', ssim: +q.toFixed(4) };
+        }
+      } catch {
+        score.selfBaseline = { path: selfPath, status: 'unreadable' };
+      }
+    }
   } else if (!score.provenance) {
     score.tierB = 'provenance-missing';
     score.tierBProblems.push(`reference ${reference.path} has no provenance sidecar ${provenance}: the cell is scored but cannot pass`);
@@ -2084,6 +2111,9 @@ function reportReferencesMissing(catalogue: Catalogue, refs: ReferenceDoc, cells
   const missing: Array<{ key: string; state: string }> = [];
   const present: Array<{ key: string; reference: string; kind: string; provenance: boolean }> = [];
   const nativeCells: Array<{ key: string; state: string }> = [];
+  // Cells with no firmware reference but a self-captured regression baseline: counted as having a baseline, never as
+  // having a firmware reference.
+  const selfOnly: Array<{ key: string; state: string; baseline: string }> = [];
   for (const cell of cells) {
     const reference = referencePathFor(cell.key, refs);
     const exists = existsSync(reference.path);
@@ -2092,7 +2122,9 @@ function reportReferencesMissing(catalogue: Catalogue, refs: ReferenceDoc, cells
       continue;
     }
     if (!exists) {
-      missing.push({ key: cell.key, state: cell.state });
+      const selfPath = selfBaselinePathFor(cell.key, refs);
+      if (selfPath && existsSync(selfPath)) selfOnly.push({ key: cell.key, state: cell.state, baseline: selfPath });
+      else missing.push({ key: cell.key, state: cell.state });
       continue;
     }
     present.push({ key: cell.key, reference: reference.path, kind: reference.kind, provenance: existsSync(provenancePathFor(cell.key, refs)) });
@@ -2115,7 +2147,7 @@ function reportReferencesMissing(catalogue: Catalogue, refs: ReferenceDoc, cells
       referenceRoot: resolveRepo(refs.root),
       cells: cells.length,
       firmwareCells: owed.length,
-      present, missing,
+      present, missing, selfBaselineOnly: selfOnly,
       states: stateSummary,
       noFirmwareReference: { states: [...nativeOnly], cells: nativeCells.length },
       note: 'A cell with no reference is reported, never scored against another state. A state with '
@@ -2127,6 +2159,10 @@ function reportReferencesMissing(catalogue: Catalogue, refs: ReferenceDoc, cells
     console.log(`  states: ${statesWithReference}/${owedStates.size} firmware-referenced states have a reference somewhere; `
       + `${nativeOnly.size} native-only state(s) owe none (${catalogue.states.length} states in the catalogue)`);
     console.log(`  root ${resolveRepo(refs.root)}`);
+    if (selfOnly.length) {
+      console.log(`  ${selfOnly.length} of those cell(s) have only a native self-baseline (our own capture, root ${resolveRepo(refs.selfBaselines!.root)}):`);
+      console.log('  a repeatability baseline for regressions, NOT a firmware reference and NOT evidence of PS3 fidelity.');
+    }
     if (present.length) {
       console.log('');
       for (const entry of present)
@@ -2444,6 +2480,14 @@ function reportScorecard(card: ScoreCard, paths: { jsonPath: string; mdPath: str
         + `${region.pass ? 'PASS' : 'FAIL'}${region.contentDiffers
           ? ` (content differs${region.gating ? ', strict: gated' : ', informative'})`
           : region.required ? '' : ' (not gating)'}`);
+  }
+  const selfChecked = card.cells.filter(cell => cell.selfBaseline);
+  if (selfChecked.length) {
+    console.log('');
+    console.log('  Self-baseline repeatability (our own earlier capture, not a firmware reference; never part of Tier B):');
+    for (const cell of selfChecked)
+      console.log(`    ${pad(cell.key, 52, true)}  ${cell.selfBaseline!.status}`
+        + (cell.selfBaseline!.psnr !== undefined ? `  ${cell.selfBaseline!.psnr} dB / ${cell.selfBaseline!.ssim}` : ''));
   }
   const findings = card.cells.filter(cell => cell.tierAProblems.length || cell.tierCProblems.length);
   if (findings.length) {

@@ -2083,3 +2083,58 @@ Floor to clear for the next state that passes: the gating regions, not the frame
 documented rendering differences (background residue, item columns/rows where content is annotated as informative
 but the *frame* still misses), so the next wins have to come from the two open implementation items, not from
 scoring.
+
+## 20. Self-captured regression baselines for the cells without a firmware reference (2026-11-28)
+
+**What this is, plainly.** `work/parity.ts --references-missing` reported 31 cells with no reference. This pass captured
+this build's own output for those cells and kept it as *self-baselines*: private PNGs under
+`out/parity-self-baselines/` (never committed), each with a `.state.json` that says `"kind": "native-self-baseline"` and
+`"firmwareReference": false`. **They are not PS3 firmware references and are not evidence that any of these screens look
+like the console.** A match against a self-baseline proves only that the build repeats itself; it catches a later change
+that moves the picture. They never feed Tier B, a claim, a budget or the scorecard's coverage numbers, and a firmware
+reference for the same cell under `out/parity-references` always takes over (`work/parity-reference.json`,
+`selfBaselines`).
+
+**What changed in the tooling** (`work/parity.ts`, `work/parity-reference.json`):
+
+- `--references-missing` now separates three groups: firmware references present, cells that have only a self-baseline
+  (printed with the "NOT a firmware reference" warning), and cells with nothing. The line the release check greps for
+  (`N cell(s) have no reference yet`) counts only the third group; the first line still states the firmware count
+  (`0/31 firmware-reference cells present`), so the number cannot be mistaken for fidelity coverage.
+- `--score` reports a whole-frame repeatability check (PSNR >= 60 dB and SSIM >= 0.999, the same bar the harness uses
+  for two captures of one state) for cells that have a self-baseline and no firmware reference. It is printed in its own
+  block and stored as `selfBaseline` in the scorecard JSON; the cell's Tier B stays `no-reference`.
+- `work/parity-catalogue.json`: the `root` state's Tier A assertion named `steam-store` and `steam-folder-all-games`
+  as Game-column rows, which moved under the folded Steam hub row; it now asserts `steam-hub` (verified in the dump).
+
+**Capture recipe.** Build of `5809e04`, copied out of the Low-integrity worktree to a normal folder; synthetic Steam
+installation (`work/steam-fixture.ts`) as `--steam-root`; owned-games fixture; scratch API-key folder and blank key
+variables; the `out/native-reference/store/ui3-data` seed; the canonical cell (original theme, day background, 1080p) with
+the pinned clocks: `bun work/parity.ts --capture --score --state <ids> --steam-root <synthetic root>`.
+
+**Result.** 31 cells captured, 24 Tier A and 6 Tier C passes. Every frame was viewed before it was saved: 26 were saved;
+5 were withheld.
+
+| Withheld cell | Why |
+|---|---|
+| `page-settings-system` | System Name shows the host's own computer name |
+| `page-network-status-list` | live IP, router, DNS and MAC addresses |
+| `page-network-connection-settings` | live adapter names, IPv4/IPv6, DHCP lease, MAC addresses |
+| `page-network-test-error` | live connection test; it shows Connected, not an error state |
+| `media-player-panel` | wrong content: the player never opened (the Video Library page is shown; `mediaOpen` false, no subtitle cue) |
+
+The four network/system pages have no deterministic fixture today (the app has no override for the host name or the
+adapter data). `media-player-panel` is a real defect in the capture route or the fixture clip, not a stale expectation.
+
+Seven captured cells fail an assertion that is out of date against the current build, not a broken frame (the eighth failing cell is `media-player-panel`, above): the Network
+settings pages expect 5 rows and the page has 6 (the API Keys row), `theme-list` expects 2 entries and has 3 (Air Paint),
+`column-friends` expects Steam friends rows the stand-in setup does not show, and `options-panel` traces a row set
+(`Sort By|Open|Copy|Delete|Information`) the panel no longer opens with. Those frames were viewed and look right, so
+they are saved, but their catalogue expectations still need updating.
+
+**Real-PS3 sources.** `work/parity-references-map.json` records a real RPCS3 frame for 26 of the catalogue's cells
+(batches `rpcs3-ref-2026-10-28` and `rpcs3-ref2-2026-10-28`, imported into `out/parity-references`). Of this pass's 31
+cells, 26 are in that map; `column-tv`, `page-download-management`, `notification`, `volume-hud` and `media-player-panel`
+have none. Neither the capture folders nor `out/parity-references` exist on this machine, so those frames could not be
+used, copied or checked; if they are restored the firmware references supersede the self-baselines for those cells with
+no further change.

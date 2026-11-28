@@ -30,7 +30,7 @@
         "category": "game",
         "depth": 0,
         "pageKind": "root",
-        "catalogueHas": ["steam-store", "steam-folder-all-games"],
+        "catalogueHas": ["steam-hub"],
         "noStoreDump": true
       },
       "regions": [
