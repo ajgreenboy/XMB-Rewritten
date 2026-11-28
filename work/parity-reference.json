@@ -39,6 +39,12 @@
     "out/native-reference/phase7/* screenshots are harness probes.",
     "native-xmb/screenshots/* and docs/screenshots/* are documentation images."
   ],
+  "selfBaselines": {
+    "root": "out/parity-self-baselines",
+    "minPsnrDb": 60,
+    "minSsim": 0.999,
+    "note": "SELF-CAPTURED REGRESSION BASELINES, NOT FIRMWARE REFERENCES. For a cell with no firmware reference, a PNG here is this build's own output for that cell (deterministic fixtures: synthetic Steam installation, pinned clocks, the canonical day/original/1080p cell), kept so a later change that moves the picture is noticed. A match proves only that the build repeats itself. It is not evidence that the screen looks like the PS3's, it never feeds Tier B, a claim or a budget, and a firmware reference for the same cell (out/parity-references) always takes over from it. The images are private local files under out/ and are never committed; the capture date, build and fixtures are recorded in native-xmb/audit/PARITY-SCORECARD.md."
+  },
   "matrix": {
     "note": "States come from work/parity-catalogue.json. The theme axis is the three states appearance/background and appearance/theme actually produce in this build; the plan's 'Original + the four presets' background presets are the background axis, because one pinned background clock selects both the ICONS.mnu override (icons.cpp:50-65) and the LINE1/PARTICLES preset (ribbon.cpp:341-345) - capturing them as two axes would count the same pin twice. That is stated in PARITY-SCORECARD.md.",
     "themes": [
