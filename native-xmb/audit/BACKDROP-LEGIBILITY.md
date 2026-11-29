@@ -96,7 +96,37 @@ comfortable at Low; Low is a nudge, Medium is the one for genuinely bright art.
 
 ## Verification
 
-RESULTS_PLACEHOLDER
+Captured with the gate's own pinned recipe (`work/ab-layers.ts`, state `game-data-utility-bright-{off,low,medium}`: Game Data
+Utility on the synthetic dev_hdd0 with a near-white synthetic PIC1, `hddFixture: "synthetic-bright"`), the three frames side by side
+by `work/legibility-sheet.ts`. Mean luma (0..255, display-encoded) of a text-free strip just above the focused title
+(x 760..1140, y 430..470), inside the scrim:
+
+| Level | Mean luma | Of Off |
+|---|---|---|
+| Off | 240.2 | 100 % |
+| Low | 177.2 | 73.8 % |
+| Medium | 125.9 | 52.4 % |
+
+At Off the white title and info line are nearly invisible; at Low they read; at Medium they read clearly. The scrim has no visible
+edge (it is a soft vignette), the ICON0 tile, category icons, clock and the PS3 badge are unchanged, and the area outside the text
+region gets only the constant dim. Viewed as frames, not only measured. Sheets (not committed, they are captures):
+`C:devoutlegiblesheet-frames.png` (whole frame, 40 %) and `sheet-text.png` (text region, 60 %).
+
+Checks run on the final tree:
+
+- `xmb-backdrop-legibility-tests` and `xmb-raf-tests` (preference default, validation, old-file load and round trip) pass;
+  `bun work/ci-guard.ts` ok; `work/ci-config-build.ps1` builds all 69 CI targets and runs its runners (MSVC /W4 clean for the new
+  target; the only warnings in the log are the existing `steamcmd_standin.cpp` ones).
+- The gate, `bun work/ab-layers.ts --all`: 37 of 37 named states pass, including every pre-existing state at PSNR inf / SSIM 1.0
+  against its **unchanged** reference. No reference was rebaselined. The harness pins `appearance/backdropDimming` to 0 in every
+  capture's own copy of the seed (`pinBackdropDimming`), so the references keep measuring fidelity to the console and the app's
+  Low default does not leak in. That includes `game-data-utility` (a dark PIC1), the only existing state with a backdrop.
+- Three new self-baseline states (`game-data-utility-bright-off`, `-low`, `-medium`) have references written by
+  `--state <name> --save-reference` under `out/native-reference/layers/` (private, never committed; a checkout without them
+  reports "reference missing" for these three until the same command is run). `-off` matched its first capture exactly after the
+  scrim was retuned, which is the "Off reproduces the old pixels" proof at frame level.
+- `work/release-check.ps1 -GateExe <copied exe>`: RESULT PASS (7 passed, 0 failed).
+- Reference backup taken before any write: `C:devoutef-backup-legible`.
 
 ## Not verified
 
