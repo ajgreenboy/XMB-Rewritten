@@ -4,6 +4,7 @@
 #include "raf_effect.h"
 #include "vsmx_eval.h"
 #include <QCoreApplication>
+#include <QFile>
 #include <QImage>
 #include <QTemporaryDir>
 #include <QtEndian>
@@ -226,6 +227,27 @@ static void tvColumnPreferenceTests() {
           "appearance/tvColumn rejects non-boolean values");
 }
 
+static void backdropDimmingPreferenceTests() {
+    // Backdrop Dimming (audit/BACKDROP-LEGIBILITY.md): 0 Off, 1 Low, 2 Medium, default Low. A preferences file written before
+    // the setting has no key and must keep loading, with every other value intact, and read Low.
+    const QString key=QStringLiteral("appearance/backdropDimming");
+    QTemporaryDir dir;
+    check(dir.isValid(),"scratch directory for backdropDimming preference checks");
+    {
+        QFile old(dir.filePath(QStringLiteral("preferences.json")));
+        check(old.open(QIODevice::WriteOnly) && old.write(R"({"version":1,"values":{"audio/volume":40}})")>0,"wrote a pre-setting version 1 preferences file");
+    }
+    Preferences prefs(dir.path());
+    check(prefs.error().isEmpty() && prefs.value(QStringLiteral("audio/volume"))==QVariant(40),"a pre-setting preferences file still loads with its values");
+    check(!prefs.contains(key) && prefs.value(key)==QVariant(1),"appearance/backdropDimming defaults to Low (1) when the key is absent");
+    check(prefs.setValue(key,0) && prefs.value(key)==QVariant(0) && prefs.setValue(key,2) && prefs.value(key)==QVariant(2),
+          "appearance/backdropDimming accepts 0 (Off) and 2 (Medium)");
+    Preferences reloaded(dir.path());
+    check(reloaded.value(key)==QVariant(2) && reloaded.value(QStringLiteral("audio/volume"))==QVariant(40),"appearance/backdropDimming round-trips across a disk reload, other values kept");
+    check(!prefs.setValue(key,3) && !prefs.setValue(key,-1) && !prefs.setValue(key,QStringLiteral("low")) && !prefs.setValue(key,true),
+          "appearance/backdropDimming rejects out-of-range and non-integer values");
+}
+
 static void psArbitrationPreferenceTests() {
     // Game Settings > PS Button (decision D5) writes input/psArbitration: "xmb" = XMB handles it (default),
     // "launcher" = leave the PS tap to Steam / RPCS3. Shell::launcherOwnsPsTap() reads the same key.
@@ -286,6 +308,7 @@ int main(int argc,char** argv) {
     vsmxTests();
     vsmxAnimatedTests();
     tvColumnPreferenceTests();
+    backdropDimmingPreferenceTests();
     psArbitrationPreferenceTests();
     rafEffectMappingTests();
     std::printf("%s\n",failures?"FAILED":"all passed");

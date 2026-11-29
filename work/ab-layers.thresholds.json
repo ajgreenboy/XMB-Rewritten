@@ -1355,6 +1355,84 @@
       ]
     },
     {
+      "name": "game-data-utility-bright-off",
+      "description": "Backdrop Dimming off (appearance/backdropDimming = 0) over a near-white synthetic PIC1 (hddFixture synthetic-bright), the game-data row focused. The console draws PIC1 undimmed and these three frames are NOT fidelity references: they are this build's own legibility aid, a self-baseline (audit/BACKDROP-LEGIBILITY.md). Off must equal the old undimmed pixels; Low and Medium darken the art and add the scrim behind the column labels and the focused row. Compare the three side by side with work/legibility-sheet.ts.",
+      "reference": "out/native-reference/layers/game-data-utility-bright-off.png",
+      "dataSeed": "out/native-reference/v2/plain",
+      "seedPaths": ["preferences.json", "profiles.json", "settings.ini"],
+      "env": { "XMB_STEAM_ROOT": "C:/dev/out/v2/empty-steam", "XMB_SINGLE_INSTANCE": "0" },
+      "hddFixture": "synthetic-bright",
+      "backdropDimming": 0,
+      "waits": 10,
+      "settleWaits": 4,
+      "path": [{ "catalogueId": "data" }],
+      "expect": {
+        "category": "game",
+        "depth": 1,
+        "entryCount": 1,
+        "entryId": "gamedata:dir:XMBF00001DATA",
+        "entryTitle": "Render Gate Game Data",
+        "pageKind": "page",
+        "log": [{ "pattern": "hdd: page \".*\" filled with 1 row\\(s\\)", "count": 1 }]
+      },
+      "regions": [
+        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "text area", "crop": [200, 190, 1360, 540] }
+      ]
+    },
+    {
+      "name": "game-data-utility-bright-low",
+      "description": "Backdrop Dimming low (appearance/backdropDimming = 1) over a near-white synthetic PIC1 (hddFixture synthetic-bright), the game-data row focused. The console draws PIC1 undimmed and these three frames are NOT fidelity references: they are this build's own legibility aid, a self-baseline (audit/BACKDROP-LEGIBILITY.md). Off must equal the old undimmed pixels; Low and Medium darken the art and add the scrim behind the column labels and the focused row. Compare the three side by side with work/legibility-sheet.ts.",
+      "reference": "out/native-reference/layers/game-data-utility-bright-low.png",
+      "dataSeed": "out/native-reference/v2/plain",
+      "seedPaths": ["preferences.json", "profiles.json", "settings.ini"],
+      "env": { "XMB_STEAM_ROOT": "C:/dev/out/v2/empty-steam", "XMB_SINGLE_INSTANCE": "0" },
+      "hddFixture": "synthetic-bright",
+      "backdropDimming": 1,
+      "waits": 10,
+      "settleWaits": 4,
+      "path": [{ "catalogueId": "data" }],
+      "expect": {
+        "category": "game",
+        "depth": 1,
+        "entryCount": 1,
+        "entryId": "gamedata:dir:XMBF00001DATA",
+        "entryTitle": "Render Gate Game Data",
+        "pageKind": "page",
+        "log": [{ "pattern": "hdd: page \".*\" filled with 1 row\\(s\\)", "count": 1 }]
+      },
+      "regions": [
+        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "text area", "crop": [200, 190, 1360, 540] }
+      ]
+    },
+    {
+      "name": "game-data-utility-bright-medium",
+      "description": "Backdrop Dimming medium (appearance/backdropDimming = 2) over a near-white synthetic PIC1 (hddFixture synthetic-bright), the game-data row focused. The console draws PIC1 undimmed and these three frames are NOT fidelity references: they are this build's own legibility aid, a self-baseline (audit/BACKDROP-LEGIBILITY.md). Off must equal the old undimmed pixels; Low and Medium darken the art and add the scrim behind the column labels and the focused row. Compare the three side by side with work/legibility-sheet.ts.",
+      "reference": "out/native-reference/layers/game-data-utility-bright-medium.png",
+      "dataSeed": "out/native-reference/v2/plain",
+      "seedPaths": ["preferences.json", "profiles.json", "settings.ini"],
+      "env": { "XMB_STEAM_ROOT": "C:/dev/out/v2/empty-steam", "XMB_SINGLE_INSTANCE": "0" },
+      "hddFixture": "synthetic-bright",
+      "backdropDimming": 2,
+      "waits": 10,
+      "settleWaits": 4,
+      "path": [{ "catalogueId": "data" }],
+      "expect": {
+        "category": "game",
+        "depth": 1,
+        "entryCount": 1,
+        "entryId": "gamedata:dir:XMBF00001DATA",
+        "entryTitle": "Render Gate Game Data",
+        "pageKind": "page",
+        "log": [{ "pattern": "hdd: page \".*\" filled with 1 row\\(s\\)", "count": 1 }]
+      },
+      "regions": [
+        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "text area", "crop": [200, 190, 1360, 540] }
+      ]
+    },
+    {
       "name": "ps3-save-options",
       "description": "Saved Data Utility (PS3) on the synthetic dev_hdd0 with its one save focused and the Triangle menu open: Copy (a backup into the app's data folder), Delete (Recycle Bin, enabled because the save folder is strictly inside home/00000001/savedata) and Information.",
       "reference": "out/native-reference/layers/ps3-save-options.png",

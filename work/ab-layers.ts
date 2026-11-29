@@ -117,7 +117,11 @@ type StateRecipe = {
   pendingInstallerFixture?: boolean;
   // A synthetic dev_hdd0 (work/hdd-fixture.ts) written into the capture directory and passed as --dev-hdd0, with
   // XMB_HDD_PAGES=1 so the Trophy Collection / Game Data Utility pages open despite XMB_DUMP_ENTRIES.
-  hddFixture?: 'synthetic';
+  hddFixture?: 'synthetic' | 'synthetic-bright';
+  // Backdrop Dimming level for the capture (appearance/backdropDimming: 0 Off, 1 Low, 2 Medium). The references measure
+  // fidelity to the console, which draws backdrops undimmed, so every state is pinned to 0 unless it names a level
+  // (audit/BACKDROP-LEGIBILITY.md). The app's own default is Low; a capture must not depend on it.
+  backdropDimming?: 0 | 1 | 2;
   waits: number;
   settleWaits?: number;
   path?: PathStage[];
@@ -345,8 +349,10 @@ function parseThresholds(path: string): Thresholds {
       }
       if (state.appArgs !== undefined && (!Array.isArray(state.appArgs) || state.appArgs.some(a => typeof a !== 'string' || !a.startsWith('--'))))
         fail(`${path}: ${state.name}: appArgs must be an array of --options`);
-      if (state.hddFixture !== undefined && state.hddFixture !== 'synthetic')
-        fail(`${path}: ${state.name}: hddFixture must be "synthetic" when present`);
+      if (state.hddFixture !== undefined && state.hddFixture !== 'synthetic' && state.hddFixture !== 'synthetic-bright')
+        fail(`${path}: ${state.name}: hddFixture must be "synthetic" or "synthetic-bright" when present`);
+      if (state.backdropDimming !== undefined && ![0, 1, 2].includes(state.backdropDimming))
+        fail(`${path}: ${state.name}: backdropDimming must be 0, 1 or 2 when present`);
       if (state.stubLog !== undefined && (typeof state.stubLog !== 'string' || !isAbsolute(state.stubLog)))
         fail(`${path}: ${state.name}: stubLog must be an absolute path`);
       for (const listKey of ['preGrab', 'postGrab'] as const) {
@@ -670,6 +676,15 @@ function readJsonFile(path: string): any {
   }
 }
 
+// Writes appearance/backdropDimming into the capture's own preferences.json (the seed is copied, never touched). A file
+// that is absent is created with only this key; the version and every other value are kept as they were.
+function pinBackdropDimming(dataDir: string, level: number) {
+  const file = join(dataDir, 'preferences.json');
+  const prefs = existsSync(file) ? readJsonFile(file) : { version: 1, values: {} };
+  prefs.values = { ...(prefs.values ?? {}), 'appearance/backdropDimming': level };
+  writeFileSync(file, JSON.stringify(prefs, null, 2) + '\n');
+}
+
 function seedDataDir(recipe: StateRecipe, captureDir: string) {
   const dataDir = join(captureDir, 'data');
   mkdirSync(dataDir, { recursive: true });
@@ -700,6 +715,7 @@ function seedDataDir(recipe: StateRecipe, captureDir: string) {
     }));
     mkdirSync(join(dataDir, 'library'), { recursive: true });
   }
+  pinBackdropDimming(dataDir, recipe.backdropDimming ?? 0);
   return dataDir;
 }
 
@@ -730,7 +746,7 @@ async function runStateProcess(t: Thresholds, opts: ReturnType<typeof parseArgs>
   if (bgClock) args.push('--background-clock', bgClock);
   if (uiClock) args.push('--ui-clock', uiClock);
   args.push('--focus-time', focusTime, '--script', finalTokens.join(','));
-  if (recipe.hddFixture) args.push('--dev-hdd0', writeSyntheticHdd(captureDir));
+  if (recipe.hddFixture) args.push('--dev-hdd0', writeSyntheticHdd(captureDir, recipe.hddFixture === 'synthetic-bright'));
   if (recipe.appArgs) args.push(...recipe.appArgs);
   const env = {
     ...process.env,

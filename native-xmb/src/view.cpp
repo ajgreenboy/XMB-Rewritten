@@ -1,5 +1,6 @@
 #include "view.h"
 #include "artwork_backdrop.h"
+#include "backdrop_legibility.h"
 #include <QPainterPath>
 #include "psn_pages.h"
 #include "notification_toast.h"
@@ -853,6 +854,27 @@ void View::loadWallpaper() {
         return reader.read();
     }));
 }
+// Backdrop Dimming (backdrop_legibility.h, audit/BACKDROP-LEGIBILITY.md): an optional aid that is NOT in the console, which draws
+// this art at full brightness. While a game backdrop shows, black is laid over it at the level's constant factor and a
+// soft scrim (a small texture of legibility::scrimAlpha) sits behind the column labels and the focused row's text. Both
+// follow the backdrop's own fade (the larger of the focused and departing opacities), so nothing pops. Off returns
+// before touching the painter; a Jellyfin page backdrop is not touched here because it carries its own 0.4 veil.
+void View::drawLegibilityAid(QPainter& p,const QRectF& window) {
+    const int level=legibility::clampLevel(shell_.backdropDimming());
+    const double shown=std::max(focusedBackgroundOpacity_,departingBackgroundOpacity_);
+    if(level==legibility::levelOff || focusedBackgroundIsPage_ || shown<=0.)return;
+    p.fillRect(window,QColor(0,0,0,int(std::lround(255.*legibility::dimFactor(level)*shown))));
+    if(legibilityScrimLevel_!=level) {
+        constexpr int cell=10,columns=1920/cell,rows=1080/cell;
+        QImage scrim(columns,rows,QImage::Format_ARGB32_Premultiplied);
+        for(int y=0;y<rows;++y)for(int x=0;x<columns;++x) {
+            const int alpha=int(std::lround(255.*legibility::scrimAlpha(level,(x+.5)*cell,(y+.5)*cell)));
+            scrim.setPixel(x,y,qRgba(0,0,0,alpha));
+        }
+        legibilityScrim_=scrim;legibilityScrimLevel_=level;
+    }
+    p.save();p.setOpacity(shown);p.drawImage(QRectF(0,0,1920,1080),legibilityScrim_);p.restore();
+}
 void View::drawBackdrops(QPainter& p) {
     const QRectF window=p.transform().inverted().mapRect(QRectF(0,0,p.device()->width(),p.device()->height())).united(QRectF(0,0,1920,1080));
     const auto draw=[&](const QImage& image,double opacity) {
@@ -866,6 +888,7 @@ void View::drawBackdrops(QPainter& p) {
     }
     draw(departingBackground_,departingBackgroundOpacity_);
     draw(focusedBackground_,focusedBackgroundOpacity_);
+    drawLegibilityAid(p,window);
     // A Jellyfin page backdrop is a film still behind readable rows, so it is veiled (black 0.4, following its fade), as
     // Jellyfin's own clients dim theirs. Game hero art (PIC1, Steam heroes) is drawn as the console draws it.
     if(focusedBackgroundIsPage_ && focusedBackgroundOpacity_>0.)p.fillRect(window,QColor(0,0,0,int(255*.4*focusedBackgroundOpacity_)));
