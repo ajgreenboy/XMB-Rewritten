@@ -172,7 +172,11 @@ Output runSet(const Args& args) {
     if(args.target==Target::On) {
         // An unreadable record is not overwritten: it may be the only note of what was there before.
         if(recordState==RecordRead::Unreadable){fail(status,ExitCode::RecordError,"The restore record exists but cannot be read ("+path.string()+"). Nothing was changed; move it aside to continue.");return report(args,status);}
-        const ApplyPlan plan=planApply(record,reading.userSet,reading.value);
+        // A value the driver does not define could not be put back (a record naming it is refused), so it is never overwritten.
+        if(reading.userSet && !isKnownVsyncValue(reading.value)) {
+            fail(status,ExitCode::DriverError,"VSync holds a value this tool does not recognise ("+valueHex(reading.value)+"), and could not put it back. Nothing was changed.");
+            return report(args,status);
+        }        const ApplyPlan plan=planApply(record,reading.userSet,reading.value);
         if(plan.kind==ApplyPlan::Kind::AlreadyOn) {
             status.message=plan.keepRecord?"VSync was already forced on by this tool. Nothing changed.":
                 "VSync is already forced on, and not by this tool, so there is nothing to restore. Nothing changed.";
