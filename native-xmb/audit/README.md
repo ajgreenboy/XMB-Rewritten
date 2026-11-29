@@ -192,6 +192,7 @@ native diff.
 | [TRANSITION-HARNESS.md](TRANSITION-HARNESS.md) | The frame-by-frame transition instrument |
 | [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md) | The HTPC evidence run (runbook) |
 | [HTPC-ACCEPTANCE.md](HTPC-ACCEPTANCE.md) | The short tickable acceptance checklist the owner runs at the TV: Controller Mode, BD remote and DualSense, Steam accounts, settings recovery, soak, updater, display, boot timing |
+| [STEAM-CONTROLLER-INSTALL-DESIGN-2026-11-29.md](STEAM-CONTROLLER-INSTALL-DESIGN-2026-11-29.md) | Design for controller-first Steam install, update and uninstall: the running client does the work (`+app_install` and friends), SteamCMD only as a fallback because it signs the client out; flow, failure handling, spikes still needed |
 | [HTPC-RUN-GUIDE.md](HTPC-RUN-GUIDE.md) | The guided HTPC run: what to have on hand, twelve sittings, and `packaging/htpc-run.ps1` (preflight, auto-checks, soak, log scrub, report) |
 | [KIOSK-INTRO.md](KIOSK-INTRO.md) | `kioskIntro`: opt-in cold-boot intro on a kiosk start |
 | [DIAGNOSE.md](DIAGNOSE.md) | Design for the diagnostic bundle, including the **log redaction rules** |
