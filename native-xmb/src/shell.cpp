@@ -1291,7 +1291,7 @@ void Shell::coverLaunch(const QString& title,bool steam,std::function<bool()> st
         launchCover_=new LaunchCover();
         launchCover_->setAnchor(coverAnchor_);
         connect(launchCover_,&LaunchCover::opaque,this,[this]{launchTimelineMark(launchplan::Timeline::Event::CoverOpaque);});
-        connect(launchCover_,&LaunchCover::windowSeen,this,[this]{launchTimelineMark(launchplan::Timeline::Event::WindowSeen);});
+        connect(launchCover_,&LaunchCover::windowSeen,this,[this](quint32 pid){launchTimelineMark(launchplan::Timeline::Event::WindowSeen);gameActivationNotice(pid);});
         connect(qApp,&QCoreApplication::aboutToQuit,launchCover_,&QObject::deleteLater);
     }
     std::function<LaunchCover::Watch()> watch;
@@ -1358,7 +1358,7 @@ void Shell::gameActivationTick() {
     }
 }
 void Shell::launchTimelineMark(launchplan::Timeline::Event event) {
-    if(!launchTimeline_.has(launchplan::Timeline::Event::Press))return;
+    if(event!=launchplan::Timeline::Event::Press && !launchTimeline_.has(launchplan::Timeline::Event::Press))return;
     if(launchTimeline_.mark(event,launchTimelineClock_.elapsed()))
         qInfo().noquote()<<QString::fromStdString(launchTimeline_.line())+QStringLiteral(" at=%1").arg(QDateTime::currentMSecsSinceEpoch());
 }
@@ -3748,6 +3748,8 @@ void Shell::activate() {
         else GameBoot::begin([this,entry]{coverLaunch(entry.title,false,[this,entry]{launch(entry);return runningTitlePid()!=0;});});
         break;
     case Action::LaunchSteam:
+        // Open again on the title that is already launching or running (a held or repeated key after the game boot): not a second launch.
+        if(!steamGameId_.isEmpty() && steamGameId_==entry.value){qInfo().noquote()<<"launch: ignored Open on"<<entry.title<<"- it is already launching or running";break;}
         if(gameRunning())startSteamTracked(entry.value,entry.title);
         else commitSteamLaunch(entry);
         break;

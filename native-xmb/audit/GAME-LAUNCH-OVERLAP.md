@@ -84,3 +84,25 @@ in Overlap `launchCommand` precedes `coverOpaque` and the guarantee is "opaque b
   `stall` (Steam dialog: stall measured from the command).
 - Not verified: a real `steam -applaunch` on the HTPC (the e2e uses the fake Steam seam), a real display-mode switch, Steam's
   background-mode sign-in wait followed by an overlapped start.
+
+## Activating the game window
+
+HTPC evidence: Black Ops 3 opened windowed although its config says fullscreen, and went fullscreen only once it had focus; the XMB
+log showed Windows Search as the foreground window just before `steam-stall: game window seen`. Nothing activated the game after the
+XMB / cover yielded. Now, when the launched title's own top-level window is first seen (the cover's window sampler, every 50-100 ms,
+or the stall watcher's 1 s poll, whichever sees it first) the shell activates it:
+
+- `launchplan::Activation` (pure, unit-tested) decides: an attempt at once, then every 500 ms, at most 10 attempts / 5 s from the
+  first sighting; it stops when the game's process owns the foreground (success), when the in-game XMB is up (the owner returned on
+  purpose), when the window or the title is gone, or when it gave up.
+- It never takes the foreground from a Steam dialog the stall logic raised: while `steamStall_.holding()` nothing is attempted and
+  the held time does not count against the 5 s.
+- An attempt is `steamstall::activateWindow`: restore if minimised, `SetWindowPos(HWND_TOP)`, `SetForegroundWindow` through the
+  `AttachThreadInput` workaround (the same code the stall raise uses). A topmost launch cover stays over the window until it fades,
+  so activation never shows the window early; it only gives it the foreground (and so its fullscreen switch).
+- Each attempt logs `launch-timing: activate game window attempt=N hwnd=... pid=... foregroundBefore=<pid> "<title>" foregroundAfter=<pid>
+  "<title>" ok=<0|1>` and the end logs `... done (<why>) attempts=N foreground=<pid> "<title>"`.
+- Steam titles only (the watcher is the Steam one). `XMB_ACTIVATE_GAME_WINDOW=0` turns it off.
+
+A repeated Open on the title that is already launching or running (a key held past the game boot) is now ignored with a log line
+instead of issuing a second `steam -applaunch`.

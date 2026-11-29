@@ -55,7 +55,7 @@ public:
 signals:
     // Milestones for the launch-timing log (shell.cpp): the cover is opaque; the title's window was first seen.
     void opaque();
-    void windowSeen();
+    void windowSeen(quint32 pid);
 
 protected:
     void paintEvent(QPaintEvent*) override;

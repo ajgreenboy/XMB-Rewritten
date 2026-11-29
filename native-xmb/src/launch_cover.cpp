@@ -259,7 +259,7 @@ void LaunchCover::tick() {
                 seenWindow_=s.id;
                 qInfo().noquote()<<QStringLiteral("launch-cover: window seen hwnd=0x%1 pid=%2 mode=%3 rect=%4,%5 %6x%7 covers=%8 at=%9")
                     .arg(s.id,0,16).arg(pid).arg(QLatin1String(modeName(s.mode))).arg(s.x).arg(s.y).arg(s.w).arg(s.h).arg(s.coversMonitor?1:0).arg(epochMs());
-                emit windowSeen();
+                emit windowSeen(quint32(pid));
             }
             if(armed_ && launchplan::revealEarly(true,s.usable()))reveal(QStringLiteral("a title window showed before the animation ended"));
             if(!armed_)machine_.sample(now(),s);
