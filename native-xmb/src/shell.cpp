@@ -2187,6 +2187,15 @@ void Shell::refreshContent() {
                 }
             }
             for(const auto& app:contentApps_)if(app.category==category.id) {
+                // A registered game that is also one of the account's non-Steam shortcuts (same executable) is already
+                // in the column as the shortcut's row; listing it again showed every such game twice.
+                if(app.kind=="game" && !app.executable.isEmpty()) {
+                    const QString appExe=QDir::cleanPath(app.executable).toLower();
+                    const bool shortcutted=std::any_of(steamShortcuts_.cbegin(),steamShortcuts_.cend(),[&](const SteamShortcut& s){
+                        return QDir::cleanPath(s.exePath()).toLower()==appExe;
+                    });
+                    if(shortcutted)continue;
+                }
                 auto e=item("custom:"+app.id,app.title,app.kind=="game"?"game_tex_default_ps3":"tex_video","explore_plugin_full",
                     app.kind=="game"?Action::LaunchApp:app.kind=="jellyfin"?Action::JellyfinApp:Action::OpenUrl,app.kind=="web"?app.url:app.id);
                 // The separator is the console's U+00B7. It was double-encoded here (U+00C2 U+00B7, rendered
