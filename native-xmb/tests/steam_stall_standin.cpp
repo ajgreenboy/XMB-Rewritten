@@ -16,6 +16,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
+#include <tlhelp32.h>
 
 #include <cstdio>
 #include <string>
@@ -66,6 +67,35 @@ bool hasFlag(int argc, wchar_t** argv, const wchar_t* name) {
     for (int i = 1; i < argc; ++i) if (std::wstring(argv[i]) == name) return true;
     return false;
 }
+// The monitor the launching XMB is on: the one its largest visible window (the parent process's) mostly covers. The XMB's
+// launch cover spans that monitor, so that is where this dialog opens and what the probe looks at. Primary when there is no
+// parent window (the unit tests run it bare), which is also the whole answer on a one-monitor machine.
+RECT targetMonitor() {
+    DWORD parent = 0;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W e{};
+        e.dwSize = sizeof(e);
+        for (BOOL ok = Process32FirstW(snap, &e); ok; ok = Process32NextW(snap, &e))
+            if (e.th32ProcessID == GetCurrentProcessId()) { parent = e.th32ParentProcessID; break; }
+        CloseHandle(snap);
+    }
+    struct Best { DWORD pid; HWND hwnd; long long area; } best{parent, nullptr, 0};
+    if (parent) EnumWindows([](HWND h, LPARAM lp) -> BOOL {
+        auto* b = reinterpret_cast<Best*>(lp);
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        RECT r{};
+        if (pid != b->pid || !IsWindowVisible(h) || !GetWindowRect(h, &r)) return TRUE;
+        const long long area = static_cast<long long>(r.right - r.left) * (r.bottom - r.top);
+        if (area > b->area) { b->area = area; b->hwnd = h; }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&best));
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(best.hwnd ? MonitorFromWindow(best.hwnd, MONITOR_DEFAULTTOPRIMARY) : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
+    return mi.rcMonitor;
+}
 // The topmost visible window whose rectangle holds the point: what the owner would see there.
 void probeTop(int x, int y) {
     if (g_log.empty()) return;
@@ -113,13 +143,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     CreateWindowExW(0, L"XmbStallStandin", L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     CreateWindowExW(WS_EX_TOOLWINDOW, L"XmbStallStandin", L"", WS_POPUP | WS_VISIBLE, 0, 0, 24, 24, nullptr, nullptr, inst, nullptr);
 
-    const int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
+    const RECT mon = targetMonitor();
+    const int cx = (mon.left + mon.right) / 2, cy = (mon.top + mon.bottom) / 2;
     const int w = 640, h = 300;
     // Not topmost and not activated by the app itself, as a real Steam dialog: whoever is in front stays in front.
     const bool noDialog = hasFlag(argc, argv, L"--no-dialog");
     const bool probe = hasFlag(argc, argv, L"--probe");
     g_dialog = noDialog ? nullptr : CreateWindowExW(0, L"XmbStallStandin", title.c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-                               (sw - w) / 2, (sh - h) / 2, w, h, nullptr, nullptr, inst, nullptr);
+                               cx - w / 2, cy - h / 2, w, h, nullptr, nullptr, inst, nullptr);
     if (!g_dialog && !noDialog) return 2;
     if (g_dialog) {
         ShowWindow(g_dialog, SW_SHOWNOACTIVATE);
@@ -144,7 +175,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             DispatchMessageW(&msg);
         }
         const ULONGLONG now = GetTickCount64();
-        if (probe && now - lastProbe >= 100) { lastProbe = now; probeTop(sw / 2, sh / 2); }
+        if (probe && now - lastProbe >= 100) { lastProbe = now; probeTop(cx, cy); }
         if (closeAfter > 0 && now - shownAt >= static_cast<ULONGLONG>(closeAfter) && g_dialog && IsWindow(g_dialog)) DestroyWindow(g_dialog);
         if (noDialog && closeAfter > 0 && now - shownAt >= static_cast<ULONGLONG>(closeAfter)) break;
         if (now - start >= static_cast<ULONGLONG>(maxSeconds) * 1000) break;
