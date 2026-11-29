@@ -6,6 +6,7 @@
 //   --windowed WxH           a framed window of that client size (default 1280x720)
 //   --borderless             a monitor-sized popup instead
 //   --fullscreen-after-ms N  N ms after it is shown, switch to a monitor-sized popup (a title that goes fullscreen late)
+//   --no-focus               show the window without activating it and never ask for the foreground
 //   --never-show             never show a window (a launcher that hands over to nothing visible)
 //   --exit-after-ms N        exit with code 3 N ms after start (a title that fails early)
 //   --max-seconds N          leave on its own after N seconds (default 60)
@@ -189,6 +190,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const long long maxMs = number(args, L"--max-seconds", 60) * 1000;
     const bool never = hasFlag(args, L"--never-show");
     const bool borderless = hasFlag(args, L"--borderless");
+    const bool noFocus = hasFlag(args, L"--no-focus");   // shown without activation and never asks for the foreground (a game that starts unfocused)
     int width = 1280, height = 720;
     if (const wchar_t* size = valueOf(args, L"--windowed")) swscanf_s(size, L"%dx%d", &width, &height);
 
@@ -218,8 +220,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 g_window = CreateWindowExW(0, wc.lpszClassName, L"Launch Fade Standin", WS_OVERLAPPEDWINDOW,
                                            m.left + 80, m.top + 80, r.right - r.left, r.bottom - r.top, nullptr, nullptr, instance, nullptr);
             }
-            ShowWindow(g_window, SW_SHOW);
-            SetForegroundWindow(g_window);
+            ShowWindow(g_window, noFocus ? SW_SHOWNOACTIVATE : SW_SHOW);
+            if (!noFocus) SetForegroundWindow(g_window);
             UpdateWindow(g_window);
             shownAt = now;
             char line[64];

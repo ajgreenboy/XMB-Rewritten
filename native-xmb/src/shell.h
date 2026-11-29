@@ -41,6 +41,7 @@
 #include "steam_hidden.h"
 #include "steam_stall.h"
 #include "steam_stall_win.h"
+#include "launch_plan.h"
 #include "subtitles.h"
 #include "release_source.h"
 #include "hydra_library.h"
@@ -1423,6 +1424,20 @@ private:
     bool startSteamUriHandoff(const QString& appId,const QString& title);
     // Runs start() behind the launch cover (or at once when the cover is off or a title already runs).
     void coverLaunch(const QString& title,bool steam,std::function<bool()> start);
+    // Open on a Steam title (launch_plan.h, audit/GAME-LAUNCH-OVERLAP.md): the launch command runs at once while the game-boot
+    // animation plays (Overlap), or when it ends as before (XMB_LAUNCH_AFTER_BOOT_ANIM=1, no cover, no animation).
+    void commitSteamLaunch(const Entry& entry);
+    void launchTimelineMark(launchplan::Timeline::Event event);
+    // The title window was first seen: give it the foreground and retry for a few seconds (launch_plan.h Activation).
+    void gameActivationNotice(quint32 pid);
+    void gameActivationTick();
+    launchplan::Activation gameActivation_;
+    QElapsedTimer gameActivationClock_;
+    QTimer gameActivationTimer_;
+    quint32 gameActivationPid_=0;
+    launchplan::Timeline launchTimeline_;
+    QElapsedTimer launchTimelineClock_;
+    launchplan::Mode launchMode_=launchplan::Mode::AfterAnimation;
     LaunchCover* launchCover_=nullptr;
     std::function<QWidget*()> coverAnchor_;
     // ---- Steam background mode (steam_hidden.h, audit/STEAM-HIDDEN.md) ----

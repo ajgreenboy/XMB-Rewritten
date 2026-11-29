@@ -965,8 +965,10 @@ bool Shell::launchSteamApp(const QString& appId,const QString& title) {
     }
     steamGameId_=appId;gameTitle_=title;gameCategory_=QStringLiteral("game");gameIsRpcs3_=false;steamTrack_={};
     steamWatchAge_.start();steamWatch_.start();
+    gameActivation_=launchplan::Activation();gameActivationPid_=0;gameActivationTimer_.stop();
     activity_.start();
     steamStallBegin(appId);
+    launchTimelineMark(launchplan::Timeline::Event::LaunchCommand);
     qInfo().noquote()<<"launch: steam"<<launchArguments.join(' ')<<(shortcut?"(non-Steam shortcut; watched through Steam's registry and the shortcut's own process)":"(watched through Steam's registry)");
     armSteamSweep(120000);   // keeps a Steam window (Big Picture, News, an update dialog) off the screen while the title starts
     emit changed();
@@ -1112,7 +1114,7 @@ void Shell::steamStallTick(bool registryRunning,bool updating) {
         for(const auto& p:steamquit::selectGameProcesses(steamquit::snapshotProcesses(),dir,{quint32(QCoreApplication::applicationPid())})) {
             if(!standIn.isEmpty() && p.name.compare(standIn,Qt::CaseInsensitive)==0)continue;
             f.processSeen=true;
-            if(findMainWindow(p.pid)){f.windowSeen=true;break;}
+            if(findMainWindow(p.pid)){f.windowSeen=true;gameActivationNotice(p.pid);break;}
         }
     }
     if(steamStall_.wantsWindows()) {
@@ -1288,6 +1290,8 @@ void Shell::coverLaunch(const QString& title,bool steam,std::function<bool()> st
     if(!launchCover_) {
         launchCover_=new LaunchCover();
         launchCover_->setAnchor(coverAnchor_);
+        connect(launchCover_,&LaunchCover::opaque,this,[this]{launchTimelineMark(launchplan::Timeline::Event::CoverOpaque);});
+        connect(launchCover_,&LaunchCover::windowSeen,this,[this]{launchTimelineMark(launchplan::Timeline::Event::WindowSeen);});
         connect(qApp,&QCoreApplication::aboutToQuit,launchCover_,&QObject::deleteLater);
     }
     std::function<LaunchCover::Watch()> watch;
@@ -1313,10 +1317,75 @@ void Shell::coverLaunch(const QString& title,bool steam,std::function<bool()> st
             return root?LaunchCover::Watch{true,LaunchCover::processTree(root)}:LaunchCover::Watch{false,{}};
         };
     }
-    launchCover_->begin(title,steam,GameBoot::launching(),std::move(start),std::move(watch));
+    // Overlap: the animation still plays and the command is being issued now, so the cover is armed (invisible until the animation ends).
+    const bool armed=launchMode_==launchplan::Mode::Overlap && GameBoot::active();
+    launchCover_->begin(title,steam,GameBoot::launching(),std::move(start),std::move(watch),armed);
+}
+void Shell::gameActivationNotice(quint32 pid) {
+    if(gameActivation_.running() || !pid || qEnvironmentVariable("XMB_ACTIVATE_GAME_WINDOW")==QLatin1String("0"))return;   // =0: the A/B switch
+    gameActivationPid_=pid;gameActivationClock_.start();
+    gameActivation_.begin(0);
+    if(!gameActivation_.running())return;   // already finished for this launch
+    if(!gameActivationTimer_.isActive()) {
+        gameActivationTimer_.setInterval(250);
+        connect(&gameActivationTimer_,&QTimer::timeout,this,&Shell::gameActivationTick,Qt::UniqueConnection);
+        gameActivationTimer_.start();
+    }
+    gameActivationTick();
+}
+void Shell::gameActivationTick() {
+    if(!gameActivation_.running()){gameActivationTimer_.stop();return;}
+    const auto describe=[](const steamstall::ForegroundInfo& i){return QStringLiteral("%1 \"%2\"").arg(i.pid).arg(QString::fromStdString(i.title));};
+    const quintptr hwnd=findMainWindow(gameActivationPid_);
+    launchplan::ActivationFacts facts;
+    facts.windowAlive=hwnd!=0;
+    facts.titleEnded=steamGameId_.isEmpty();
+    facts.inGameXmb=inGame_;
+    facts.dialogHeld=steamStall_.holding();
+    const auto before=steamstall::foregroundInfo();
+    facts.gameForeground=before.pid==gameActivationPid_;
+    const auto decision=gameActivation_.tick(gameActivationClock_.elapsed(),facts);
+    const qint64 epoch=QDateTime::currentMSecsSinceEpoch();
+    if(decision.action==launchplan::ActivationAction::Activate) {
+        const bool ok=steamstall::activateWindow(hwnd);
+        const auto after=steamstall::foregroundInfo();
+        qInfo().noquote()<<QStringLiteral("launch-timing: activate game window attempt=%1 hwnd=0x%2 pid=%3 foregroundBefore=%4 foregroundAfter=%5 ok=%6 at=%7")
+            .arg(decision.attempt).arg(quint64(hwnd),0,16).arg(gameActivationPid_).arg(describe(before),describe(after)).arg(ok?1:0).arg(epoch);
+    } else if(decision.action==launchplan::ActivationAction::Done) {
+        gameActivationTimer_.stop();
+        qInfo().noquote()<<QStringLiteral("launch-timing: activate game window done (%1) attempts=%2 foreground=%3 at=%4")
+            .arg(QLatin1String(decision.why)).arg(decision.attempt).arg(describe(before)).arg(epoch);
+    }
+}
+void Shell::launchTimelineMark(launchplan::Timeline::Event event) {
+    if(!launchTimeline_.has(launchplan::Timeline::Event::Press))return;
+    if(launchTimeline_.mark(event,launchTimelineClock_.elapsed()))
+        qInfo().noquote()<<QString::fromStdString(launchTimeline_.line())+QStringLiteral(" at=%1").arg(QDateTime::currentMSecsSinceEpoch());
+}
+void Shell::commitSteamLaunch(const Entry& entry) {
+    using launchplan::Timeline;
+    // Open pressed again while the animation of this launch plays: not a second launch.
+    if(GameBoot::active()){qInfo().noquote()<<"launch: ignored a second Open on"<<entry.title<<"while its game-boot animation plays";return;}
+    launchplan::Inputs in;
+#ifdef Q_OS_WIN
+    in.steam=true;   // elsewhere the steam:// hand-off has no cover and no watch
+#endif
+    in.coverEnabled=LaunchCover::enabled();
+    in.animationAvailable=GameBoot::available();
+    in.afterAnimationRequested=launchplan::afterAnimationRequested(qEnvironmentVariable("XMB_LAUNCH_AFTER_BOOT_ANIM").toStdString());
+    launchMode_=launchplan::choose(in);
+    launchTimeline_.reset(launchMode_);launchTimelineClock_.start();
+    launchTimelineMark(Timeline::Event::Press);
+    qInfo().noquote()<<QStringLiteral("launch: order=%1 title=\"%2\" (cover=%3 animation=%4 afterAnimationSwitch=%5)")
+        .arg(QLatin1String(launchplan::modeName(launchMode_)),entry.title).arg(in.coverEnabled?1:0).arg(in.animationAvailable?1:0).arg(in.afterAnimationRequested?1:0);
+    if(launchMode_==launchplan::Mode::Overlap &&
+       GameBoot::beginOverlapped([this,entry]{startSteamTracked(entry.value,entry.title);},
+           [this]{launchTimelineMark(Timeline::Event::AnimationEnd);if(launchCover_)launchCover_->reveal(QStringLiteral("the game-boot animation ended"));}))return;
+    launchMode_=launchplan::Mode::AfterAnimation;
+    GameBoot::begin([this,entry]{launchTimelineMark(Timeline::Event::AnimationEnd);startSteamTracked(entry.value,entry.title);});
 }
 bool Shell::launchCoverPress(const QString& why) {
-    if(!launchCover_ || !launchCover_->active())return false;
+    if(!launchCover_ || !launchCover_->active() || launchCover_->armed())return false;
     launchCover_->press(why);
     return true;
 }
@@ -3680,7 +3749,7 @@ void Shell::activate() {
         break;
     case Action::LaunchSteam:
         if(gameRunning())startSteamTracked(entry.value,entry.title);
-        else GameBoot::begin([this,entry]{startSteamTracked(entry.value,entry.title);});
+        else commitSteamLaunch(entry);
         break;
     case Action::SteamFolder:openSteamFolder(entry.value);break;
     case Action::SteamDownloads:openSteamDownloads();break;

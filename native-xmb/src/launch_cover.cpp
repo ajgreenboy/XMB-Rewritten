@@ -1,5 +1,6 @@
 #include "launch_cover.h"
 #include "game_capture.h"
+#include "launch_plan.h"
 #include <QDateTime>
 #include <QGuiApplication>
 #include <QDebug>
@@ -105,7 +106,7 @@ QList<quint32> LaunchCover::processTree(quint32 root) {
     return tree;
 }
 
-void LaunchCover::begin(const QString& title,bool steam,bool alreadyBlack,std::function<bool()> start,std::function<Watch()> watch) {
+void LaunchCover::begin(const QString& title,bool steam,bool alreadyBlack,std::function<bool()> start,std::function<Watch()> watch,bool armed) {
     if(machine_.active()) {
         // One cover at a time; a second launch while it is up (not reachable through the shell) just starts.
         qInfo().noquote()<<"launch-cover: already up; starting"<<title<<"uncovered";
@@ -116,9 +117,10 @@ void LaunchCover::begin(const QString& title,bool steam,bool alreadyBlack,std::f
     const int override=qEnvironmentVariable("XMB_LAUNCH_COVER_TIMEOUT_MS").toInt(&numeric);   // scripted-run seam
     machine_=launchfade::Machine(launchfade::Timing::forLaunch(steam,numeric && override>=500 && override<=600000?override:0));
     title_=title;steam_=steam;start_=std::move(start);watch_=std::move(watch);
+    armed_=armed;
     lastSample_=-1000;lastTopmost_=-1000;seenWindow_=0;opacity_=-1;loggedPhase_=launchfade::Phase::Idle;
     clock_.start();
-    machine_.begin(0,alreadyBlack);
+    machine_.begin(0,alreadyBlack || armed);   // armed: Hold at once (the launch is due now); apply() keeps it invisible
     QWidget* anchor=anchor_?anchor_():nullptr;
     if(QScreen* screen=anchor && anchor->screen()?anchor->screen():QGuiApplication::primaryScreen())setGeometry(screen->geometry());
     apply();
@@ -132,9 +134,9 @@ void LaunchCover::begin(const QString& title,bool steam,bool alreadyBlack,std::f
     const auto& t=machine_.timing();
     const QRect g=frameGeometry();
     qInfo().noquote()<<QStringLiteral("launch-cover: begin title=\"%1\" steam=%2 alreadyBlack=%3 fadeToBlackMs=%4 stableMs=%5 fadeFromBlackMs=%6 "
-        "timeoutMs=%7 hardCapMs=%8 rect=%9,%10 %11x%12 at=%13")
+        "timeoutMs=%7 hardCapMs=%8 rect=%9,%10 %11x%12 armed=%14 at=%13")
         .arg(title).arg(steam?1:0).arg(alreadyBlack?1:0).arg(alreadyBlack?0:t.fadeToBlackMs).arg(t.stableMs).arg(t.fadeFromBlackMs)
-        .arg(t.noWindowTimeoutMs).arg(t.hardCap()).arg(g.x()).arg(g.y()).arg(g.width()).arg(g.height()).arg(epochMs());
+        .arg(t.noWindowTimeoutMs).arg(t.hardCap()).arg(g.x()).arg(g.y()).arg(g.width()).arg(g.height()).arg(epochMs()).arg(armed?1:0);
     watchdog_.start(int(t.hardCap()+1500));
     frame_.start();
     tick();   // after a game boot the cover is opaque now, so the title starts in this same turn
@@ -147,7 +149,23 @@ void LaunchCover::titleEnded(const QString& why) {
     tick();
 }
 
+void LaunchCover::reveal(const QString& why) {
+    if(!armed_)return;
+    armed_=false;
+    if(!machine_.active()){qInfo().noquote()<<QStringLiteral("launch-cover: reveal (%1) ignored, the cover is already gone at=%2").arg(why).arg(epochMs());return;}
+    apply();
+    if(isVisible()) {
+        repaint();
+#ifdef Q_OS_WIN
+        DwmFlush();DwmFlush();   // the black cover is on the glass before the animation's last frames are gone
+#endif
+    }
+    qInfo().noquote()<<QStringLiteral("launch-cover: opaque=1 (%1) at=%2").arg(why).arg(epochMs());
+    emit opaque();
+}
+
 void LaunchCover::press(const QString& why) {
+    if(armed_)return;   // the animation still plays: its own press skips it, a press never withdraws a launch that already ran
     if(machine_.phase()!=launchfade::Phase::Hold)return;
     qInfo().noquote()<<QStringLiteral("launch-cover: press (%1) at=%2").arg(why).arg(epochMs());
     machine_.press(now());
@@ -208,14 +226,19 @@ void LaunchCover::tick() {
     machine_.tick(now());
     if(machine_.takeLaunchDue()) {
         apply();
-        if(isVisible() && machine_.active()) {
+        if(armed_) {
+            qInfo().noquote()<<QStringLiteral("launch-cover: armed (opaque after the animation); starting the title at=%1").arg(epochMs());
+        } else if(isVisible() && machine_.active()) {
             repaint();
 #ifdef Q_OS_WIN
             // Two compositor frames: the black cover is on the glass before the title's process exists.
             DwmFlush();DwmFlush();
 #endif
         }
-        qInfo().noquote()<<QStringLiteral("launch-cover: opaque=%1; starting the title at=%2").arg(machine_.active()?1:0).arg(epochMs());
+        if(!armed_) {
+            qInfo().noquote()<<QStringLiteral("launch-cover: opaque=%1; starting the title at=%2").arg(machine_.active()?1:0).arg(epochMs());
+            if(machine_.active())emit opaque();
+        }
         auto start=std::move(start_);start_=nullptr;
         const bool started=start?start():false;
         if(!started) {
@@ -224,7 +247,7 @@ void LaunchCover::tick() {
         } else qInfo().noquote()<<QStringLiteral("launch-cover: title started at=%1").arg(epochMs());
     }
     const qint64 t=now();
-    if(machine_.phase()==Phase::Hold && t-lastSample_>=100) {
+    if(machine_.phase()==Phase::Hold && t-lastSample_>=(armed_?50:100)) {
         lastSample_=t;
         quint64 pid=0;
         const auto s=sampleWindow(&pid);
@@ -236,8 +259,10 @@ void LaunchCover::tick() {
                 seenWindow_=s.id;
                 qInfo().noquote()<<QStringLiteral("launch-cover: window seen hwnd=0x%1 pid=%2 mode=%3 rect=%4,%5 %6x%7 covers=%8 at=%9")
                     .arg(s.id,0,16).arg(pid).arg(QLatin1String(modeName(s.mode))).arg(s.x).arg(s.y).arg(s.w).arg(s.h).arg(s.coversMonitor?1:0).arg(epochMs());
+                emit windowSeen();
             }
-            machine_.sample(now(),s);
+            if(armed_ && launchplan::revealEarly(true,s.usable()))reveal(QStringLiteral("a title window showed before the animation ended"));
+            if(!armed_)machine_.sample(now(),s);
         }
     }
     if(machine_.takeHandoffDue()) {
@@ -269,7 +294,7 @@ void LaunchCover::tick() {
 }
 
 void LaunchCover::apply() {
-    const double o=machine_.active()?machine_.opacity(now()):0.;
+    const double o=machine_.active() && !armed_?machine_.opacity(now()):0.;
     if(std::abs(o-opacity_)<.002)return;
     opacity_=o;
     setWindowOpacity(o);
@@ -305,6 +330,7 @@ void LaunchCover::finish() {
     frame_.stop();
     watchdog_.stop();
     watch_=nullptr;
+    armed_=false;
     opacity_=-1;
     hide();
 }
