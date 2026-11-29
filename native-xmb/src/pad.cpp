@@ -474,6 +474,8 @@ void read(Device device,std::mutex* openMutex,std::set<std::wstring>* open) {
             quint8 calibration[80]{0x05};HidD_GetFeature(handle,calibration,41);
             quint8 version[80]{0x02};HidD_GetFeature(handle,version,37);
         }
+        if(kind!=Kind::BdRemote)
+            qInfo().noquote()<<QString("pad: reading %1 (report %2 bytes)").arg(QString::fromStdWString(path)).arg(length);
         std::vector<quint8> report(std::max<size_t>(length,10));
         for(;;) {
             DWORD got=0;
