@@ -385,6 +385,9 @@ private:
     QString focusedBackgroundKey(QString& path);
     void syncFocusedBackground();
     void drawBackdrops(QPainter& painter);
+    void drawLegibilityAid(QPainter& painter,const QRectF& window);
+    QImage legibilityScrim_;     // Backdrop Dimming scrim texture for legibilityScrimLevel_ (backdrop_legibility.h)
+    int legibilityScrimLevel_=-1;
     double depthPosition_=0;
     // The bar layer's own depth progress (barMilliseconds/mode 5) next to the page content's (pageMilliseconds/
     // mode 5). Both are 200 ms mode 5 since the 2026-11-05 trace; they stay separate eases because they are

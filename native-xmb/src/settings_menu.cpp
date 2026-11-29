@@ -9,6 +9,7 @@
 #include "xmbml_view.h"
 #include "rco_objects.h"
 #include "gallery_floor.h"
+#include "backdrop_legibility.h"
 #include "controller_mode.h"
 #include "gpu_vsync_host.h"
 #include <cmath>
@@ -193,6 +194,11 @@ QVector<Choice> choices(const QString& key,Assets& assets) {
     if(key=="photo/floorBrightness") {
         QVector<Choice> levels;
         for(int level=0;level<galleryfloor::levelCount;++level)levels.push_back({QString::fromLatin1(galleryfloor::levelLabel(level)),level});
+        return levels;
+    }
+    if(key=="appearance/backdropDimming") {
+        QVector<Choice> levels;
+        for(int level=0;level<legibility::levelCount;++level)levels.push_back({QString::fromLatin1(legibility::levelLabel(level)),level});
         return levels;
     }
     if(key=="media/repeatMode")return {{"Off",0},{"Repeat One",1},{"Repeat All",2}};
@@ -538,7 +544,9 @@ const QVector<RowSpec>* nativeOnlyRows(const QString& id) {
         {"cec_standby",nullptr,nullptr,Action::SettingChoices,"cec/standbyOnTurnOff",nullptr,"HDMI-CEC - TV Standby on Turn Off",
             "Puts the TV in standby (HDMI-CEC) when you choose Turn Off the System. Needs a Pulse-Eight USB-CEC adapter and its software."},
         {"tv_column",nullptr,nullptr,Action::SettingChoices,"appearance/tvColumn",nullptr,"TV/Video Services Column",
-            "Shows or hides the TV/Video Services column on the home bar. Turning it off leaves the console's nine categories."}};
+            "Shows or hides the TV/Video Services column on the home bar. Turning it off leaves the console's nine categories."},
+        {"backdrop_dim",nullptr,nullptr,Action::SettingChoices,"appearance/backdropDimming",nullptr,"Backdrop Dimming",
+            "Darkens a game's full-screen background art and adds a soft shade behind the text, so white text stays readable over bright art. The console draws that art undimmed: choose Off to match it."}};
     if(id=="display")return &displayExtra;
     return nullptr;
 }
@@ -2147,7 +2155,7 @@ QJsonObject settingsReport(Assets& assets,Preferences& preferences,const QString
 
     // ---- the app's own stored settings, resolved to the labels the pages show ------------------------
     static const QStringList appKeys{"appearance/theme","appearance/colour","appearance/background","appearance/font",
-        "appearance/wallpaper","appearance/tvColumn","clock/dateFormat","clock/hourFormat","clock/timeZone","audio/volume","audio/keyTone",
+        "appearance/wallpaper","appearance/tvColumn","appearance/backdropDimming","clock/dateFormat","clock/hourFormat","clock/timeZone","audio/volume","audio/keyTone",
         "audio/muted","media/repeatMode","media/repeat","media/shuffle","power/idleMinutes",
         "display/screensaverMinutes","display/fullscreen","system/name","photo/interval","photo/fit","photo/floorBrightness"};
     QJsonObject app;
@@ -2748,7 +2756,7 @@ void Shell::setFullscreen(bool enabled){preferences_.setValue("display/fullscree
 void Shell::restoreDefaultSettings() {
     static const QVector<QPair<QString,QVariant>> defaults{
         {"appearance/colour",0},{"appearance/background",0},{"appearance/font",0},
-        {"appearance/theme",QString{}},{"appearance/wallpaper",QString{}},{"appearance/tvColumn",true},
+        {"appearance/theme",QString{}},{"appearance/wallpaper",QString{}},{"appearance/tvColumn",true},{"appearance/backdropDimming",1},
         {"clock/dateFormat",1},{"clock/hourFormat",1},
         {"audio/volume",60},{"audio/keyTone",true},{"audio/muted",false},
         {"system/notificationMessages",true},{"system/notificationTrophy",true},

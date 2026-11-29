@@ -100,7 +100,9 @@ export function encodeTropUsr(unlocked: number[]) {
 
 // One trophy set (four trophies: P locked, G earned, hidden S locked, B earned) and one game-data folder with
 // ICON0, PIC1 and a CATEGORY "GD" PARAM.SFO. Returns the dev_hdd0 root.
-export function writeSyntheticHdd(captureDir: string) {
+// bright: the game-data PIC1 is a near-white "heavy lights" picture instead of the dark teal gradient, the case Backdrop
+// Dimming exists for (audit/BACKDROP-LEGIBILITY.md). Everything else is byte-identical.
+export function writeSyntheticHdd(captureDir: string, bright = false) {
   const root = join(captureDir, 'dev_hdd0');
   const set = join(root, 'home', '00000001', 'trophy', 'NPWR90001_00');
   mkdirSync(set, { recursive: true });
@@ -123,7 +125,8 @@ export function writeSyntheticHdd(captureDir: string) {
   writeFileSync(join(data, 'PARAM.SFO'), encodeSfo([
     ['APP_VER', '01.02'], ['CATEGORY', 'GD'], ['TITLE', 'Render Gate Game Data'], ['TITLE_ID', 'XMBF00001']]));
   writeFileSync(join(data, 'ICON0.PNG'), encodeGradientPng(320, 176, [150, 40, 90], [40, 10, 30]));
-  writeFileSync(join(data, 'PIC1.PNG'), encodeGradientPng(1920, 1080, [20, 70, 60], [5, 15, 25]));
+  writeFileSync(join(data, 'PIC1.PNG'), bright ? encodeGradientPng(1920, 1080, [252, 250, 244], [226, 226, 232])
+    : encodeGradientPng(1920, 1080, [20, 70, 60], [5, 15, 25]));
   writeFileSync(join(data, 'USRDIR', 'DATA.BIN'), Buffer.alloc(64 * 1024, 0x5a));
 
   // One PS3 save (home/<user>/savedata/<dir>) for Saved Data Utility (PS3) and its Copy / Delete / Information menu.

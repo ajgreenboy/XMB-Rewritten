@@ -440,6 +440,8 @@ public:
     // Local capture override only; never changes or persists the host clock.
     void setClockOverride(const QDateTime& when) { clockOverride_=when;emit changed(); }
     int backgroundMode() const { return preferences_.value("appearance/background").toInt(); }
+    // Backdrop Dimming level (backdrop_legibility.h): 0 Off, 1 Low, 2 Medium. Stored values are validated 0..2 (preferences.cpp); the view clamps again.
+    int backdropDimming() const { return preferences_.value("appearance/backdropDimming").toInt(); }
     QString wallpaper() const { return preferences_.value("appearance/wallpaper").toString(); }
     // The tenth column (FIDELITY-ROOT-BAR C1/#5). The 4.93 console draws NINE categories and no TV / Video
     // Services column: category_tv.xml's root view lists only content providers (the welcome store query, the
