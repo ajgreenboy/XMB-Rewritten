@@ -164,6 +164,27 @@ long long msOf(std::chrono::steady_clock::time_point at) {
 bool streamingFresh(std::chrono::steady_clock::time_point now) {
     return newestAt!=std::chrono::steady_clock::time_point{} && now-newestAt<=newestFresh;
 }
+// Each streaming HID pad's own latest state, keyed by device path (guarded by `mutex`). `newest` alone is wrong with
+// two pads attached: an idle one (a second DualSense lying on the desk, plugged in to charge) streams all-zero reports
+// at 250 Hz and keeps overwriting the one in the player's hand, so nothing ever navigates.
+struct DeviceState { State state; std::chrono::steady_clock::time_point at{}; };
+std::map<std::wstring,DeviceState> deviceStates;
+// The fresh pads' states merged: buttons ORed, the stick and trigger that is pushed furthest wins. Needs `mutex`;
+// false when no device has a fresh report (the caller then falls back to `newest`, the SDL backend's only source).
+bool mergedStreaming(std::chrono::steady_clock::time_point now,State& out) {
+    State merged;bool any=false;float leftBest=0,rightBest=0;
+    for(const auto& [path,device]:deviceStates) {
+        (void)path;
+        if(device.at==std::chrono::steady_clock::time_point{} || now-device.at>newestFresh)continue;
+        const State& s=device.state;any=true;
+        merged.buttons=quint16(merged.buttons|s.buttons);
+        if(const float d=std::max(std::abs(s.lx),std::abs(s.ly));d>=leftBest){leftBest=d;merged.lx=s.lx;merged.ly=s.ly;}
+        if(const float d=std::max(std::abs(s.rx),std::abs(s.ry));d>=rightBest){rightBest=d;merged.rx=s.rx;merged.ry=s.ry;}
+        merged.l2=std::max(merged.l2,s.l2);merged.r2=std::max(merged.r2,s.r2);
+    }
+    if(any)out=merged;
+    return any;
+}
 // BD remote media-key presses waiting for the shell (guarded by `mutex`), bounded so a window that is not polling
 // cannot grow it.
 struct QueuedAction { bd::Action action; std::chrono::steady_clock::time_point at; };
@@ -543,6 +564,7 @@ void read(Device device,std::mutex* openMutex,std::set<std::wstring>* open) {
                 } else {
                     newest=s;newestInfo=info;newestAt=stamp;newestFresh=std::chrono::milliseconds(300);
                     infoAt=stamp;infoFresh=newestFresh;
+                    deviceStates[path]={s,stamp};
                 }
             }
             if(!line.isEmpty())qInfo().noquote()<<line;
@@ -550,6 +572,7 @@ void read(Device device,std::mutex* openMutex,std::set<std::wstring>* open) {
         {   // the device went away: a key it still reported as held is released (an owed press is still delivered)
             const std::lock_guard lock(mutex);
             if(kind==Kind::BdRemote)remoteLatch.releaseAll();
+            deviceStates.erase(path);
         }
         if(preparsed)HidD_FreePreparsedData(preparsed);
         CloseHandle(handle);
@@ -780,7 +803,7 @@ bool latest(State& out,bool includeRemote) {
     else if(!fake.active) {
         const bool fresh=streamingFresh(std::chrono::steady_clock::now());
         if(!fresh && !guide && !remoteDown)return false;
-        if(fresh)sample=newest;
+        if(fresh && !mergedStreaming(std::chrono::steady_clock::now(),sample))sample=newest;
     }
     if(remoteDown) {
         sample.buttons=quint16(sample.buttons|remote.buttons);

@@ -6663,7 +6663,21 @@ void View::pollController() {
     // takes only what BDLIVE= fed; the physical remote is gated in pad.cpp.
     static const bool scriptedRun=QCoreApplication::arguments().contains(QStringLiteral("--script"));
     pad::RemotePad remotePad;const bool remote=pad::takeRemotePad(remotePad,scriptedRun);
-    if(!xmbOwnsForeground() || QApplication::activeModalWidget()){buttons_=keyHeld_=keyPressed_=0;triggerHeld_=false;return;}
+    if(!xmbOwnsForeground() || QApplication::activeModalWidget()) {
+        // Say so (at most every 2 s) when a pad is being pressed and the XMB is ignoring it, and why: a connected pad
+        // that does nothing is otherwise silent in the log.
+        static qint64 ignoredLoggedAt=-100000;
+        pad::State heldHid;pad::XInputState heldX;
+        const bool pressed=(pad::latest(heldHid,false) && heldHid.buttons)||(pad::xinputLatest(heldX) && heldX.buttons);
+        if(pressed && clock_.elapsed()-ignoredLoggedAt>2000) {
+            ignoredLoggedAt=clock_.elapsed();
+            QWidget* modal=QApplication::activeModalWidget();
+            qInfo().noquote()<<QString("pad: input ignored: xmbForeground=%1 modal=%2 foreground=%3")
+                .arg(xmbOwnsForeground()?1:0).arg(modal?QString::fromLatin1(modal->metaObject()->className()):QStringLiteral("none"))
+                .arg(foregroundDescription());
+        }
+        buttons_=keyHeld_=keyPressed_=0;triggerHeld_=false;return;
+    }
     // A --script run is the script's own input: every scripted key goes through replayKeyTap, which dispatches the
     // same handlers the pad drives. A physical controller is therefore not read at all, so a capture cannot depend
     // on a pad lying on its d-pad (which used to walk the keyboard focus off the default key between two grabs).
