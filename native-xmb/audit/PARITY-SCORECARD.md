@@ -2121,12 +2121,12 @@ the pinned clocks: `bun work/parity.ts --capture --score --state <ids> --steam-r
 | `page-network-status-list` | live IP, router, DNS and MAC addresses |
 | `page-network-connection-settings` | live adapter names, IPv4/IPv6, DHCP lease, MAC addresses |
 | `page-network-test-error` | live connection test; it shows Connected, not an error state |
-| `media-player-panel` | wrong content: the player never opened (the Video Library page is shown; `mediaOpen` false, no subtitle cue) |
+| `media-player-panel` | wrong content: the player never opened (the Video Library page is shown; `mediaOpen` false, no subtitle cue); fixed and baselined in 20.1 |
 
 The four network/system pages have no deterministic fixture today (the app has no override for the host name or the
-adapter data). `media-player-panel` is a real defect in the capture route or the fixture clip, not a stale expectation.
+adapter data). `media-player-panel` was a real defect in the capture route, not a stale expectation; see 20.1.
 
-Seven captured cells fail an assertion that is out of date against the current build, not a broken frame (the eighth failing cell is `media-player-panel`, above): the Network
+Seven captured cells fail an assertion that is out of date against the current build, not a broken frame (the eighth failing cell was `media-player-panel`, fixed in 20.1): the Network
 settings pages expect 5 rows and the page has 6 (the API Keys row), `theme-list` expects 2 entries and has 3 (Air Paint),
 `column-friends` expects Steam friends rows the stand-in setup does not show, and `options-panel` traces a row set
 (`Sort By|Open|Copy|Delete|Information`) the panel no longer opens with. Those frames were viewed and look right, so
@@ -2138,3 +2138,31 @@ cells, 26 are in that map; `column-tv`, `page-download-management`, `notificatio
 have none. Neither the capture folders nor `out/parity-references` exist on this machine, so those frames could not be
 used, copied or checked; if they are restored the firmware references supersede the self-baselines for those cells with
 no further change.
+
+### 20.1 `media-player-panel` fixed and baselined (2026-11-28)
+
+**Root cause.** The route was wrong, not the fixture or the app. The Video Library page lists "Choose Media Folder" as
+row 0 and the fixture clip as row 1. The catalogue's second stage was `{ "rowIndex": 0 }`, so its ENTER activated
+Choose Media Folder (the capture's `native.log` shows `folder browser: showing` and then `folder browser: chose`, which
+is the later pre-grab ENTER choosing the browsed folder) and no media ever started: `mediaOpen` false, no subtitle cue, the
+Video Library page on screen. The equivalent `subtitle-cue` state in `work/ab-layers.thresholds.json` uses `rowIndex: 1`.
+
+**Fix** (`work/parity-catalogue.json`): the stage is now `{ "rowIndex": 1 }`, and Tier A also asserts the opened clip
+(`entryTitle` "Cue Test.mp4", `entryCount` 2) and the sidecar (`subtitleFile` contains "Cue Test.srt", `subtitleCueText`
+contains "First cue"), so a wrong row cannot satisfy Tier A by showing some other video page.
+
+**Evidence.** Two separate captures of the canonical cell are byte-identical (SHA-256 `61bd5979...22a3`); the sidecar of each
+reports `mediaOpen` true, `mediaPaused` true, `mediaPosition` 0, `subtitleCue` 1, `subtitleTrackCount` 1. The frame was
+viewed: the fixture clip's test pattern full screen, the "Paused" control strip with the title, 00:00:00 of 00:00:20, the
+button legend, and the first sidecar cue over the picture. The second capture scores `match` (Infinity dB, SSIM 1) against
+the saved self-baseline.
+
+**Baseline.** Saved as a private self-baseline (`out/parity-self-baselines/media-player-panel__original__day__1080p.png`,
+`"kind": "native-self-baseline"`, `"firmwareReference": false`); this is still not a PS3 firmware reference and the cell's
+Tier B stays `no-reference`. `--references-missing` now reports 27 self-baseline-only cells (was 26) and 4 with nothing
+(was 5): the four host-dependent network/system pages.
+
+**Still open.** No firmware reference exists for this state (the console's player panel needs media in the MMS database,
+section 16.6), so nothing here measures fidelity to the console player. The fixture's `preferences.json` points at the
+fixture clip folder by absolute path on the capture machine, so the cell only reproduces where that private fixture sits at
+the same path.
