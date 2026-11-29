@@ -115,6 +115,25 @@ bool belongsToForegroundProcess(uint32_t pid) {
     return p == pid;
 }
 
+ForegroundInfo foregroundInfo() {
+    ForegroundInfo info;
+    const HWND f = GetForegroundWindow();
+    if (!f) return info;
+    DWORD p = 0;
+    GetWindowThreadProcessId(f, &p);
+    info.pid = p;
+    wchar_t text[256]{};
+    GetWindowTextW(f, text, 255);
+    info.title = narrow(text);
+    return info;
+}
+
+bool activateWindow(uint64_t hwnd) {
+    bool foreground = false;
+    raiseWindows({hwnd}, &foreground);
+    return foreground;
+}
+
 bool isAbove(uint64_t upper, uint64_t lower) {
     for (HWND w = GetTopWindow(nullptr); w; w = GetWindow(w, GW_HWNDNEXT)) {
         if (w == H(upper)) return true;
@@ -130,6 +149,8 @@ void restoreXmb(uint64_t, const XmbState&) {}
 bool isForeground(uint64_t) { return false; }
 bool belongsToForegroundProcess(uint32_t) { return false; }
 bool isAbove(uint64_t, uint64_t) { return false; }
+ForegroundInfo foregroundInfo() { return {}; }
+bool activateWindow(uint64_t) { return false; }
 #endif
 
 }  // namespace xmb::steamstall

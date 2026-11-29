@@ -141,6 +141,12 @@ public:
     // True only while the pending launch runs at the sequence's end (Finished or a skip): the screen is black at that
     // instant, so the launch cover (launch_cover.h) can come up opaque without a fade.
     static bool launching();
+    // The overlapped order for a Steam launch (launch_plan.h, audit/GAME-LAUNCH-OVERLAP.md): launchNow() runs at once, while the
+    // sequence plays (GameBoot::active() is true inside it, so the launch cover arms itself instead of going opaque); atEnd() runs when the
+    // sequence ends or is skipped, and nothing else is launched then. False (nothing run) when a sequence already plays or none can.
+    static bool beginOverlapped(std::function<void()> launchNow,std::function<void()> atEnd);
+    // True when a sequence can play at all: not XMB_NO_GAMEBOOT=1, not held with XMB_GAMEBOOT_AT, assets attached.
+    static bool available();
     // The Auto-Off state the view's frames read: idle time, the setting, whether the shell would act at all.
     static void setAutoOff(qint64 idleMs,int minutes,bool allowed,const QString& fontFamily);
     // Draws the sequence (a black plane and the PS3 logo) or the guide into targetFbo.

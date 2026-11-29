@@ -31,6 +31,12 @@ void restoreXmb(uint64_t xmbHwnd, const XmbState& state);
 // Facts for the log and the tests.
 bool isForeground(uint64_t hwnd);
 bool belongsToForegroundProcess(uint32_t pid);
+// The foreground window owner and title, for the activation log.
+struct ForegroundInfo { uint32_t pid = 0; std::string title; };
+ForegroundInfo foregroundInfo();
+// Activates one window of a launched title: restore if minimised, raise, SetForegroundWindow through the thread-input attach.
+// Returns whether it holds the foreground afterwards.
+bool activateWindow(uint64_t hwnd);
 bool isAbove(uint64_t upper, uint64_t lower);   // z-order among top-level windows: is `upper` in front of `lower`
 
 }  // namespace xmb::steamstall

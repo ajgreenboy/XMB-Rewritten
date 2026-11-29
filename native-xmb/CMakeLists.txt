@@ -159,7 +159,7 @@ qt_add_executable(re-ps3-native
     src/gallery_controller.cpp src/gallery_controller.h src/gallery_floor.h src/gallery_scene.cpp src/gallery_scene.h src/gallery_chrome.cpp src/gallery_view.h src/gallery_replay.cpp
     src/interaction_audio.cpp src/interaction_audio.h
     src/notify_overlay.cpp src/notify_overlay.h
-    src/launch_cover.cpp src/launch_cover.h src/launch_fade.h
+    src/launch_cover.cpp src/launch_cover.h src/launch_fade.h src/launch_plan.h
     src/steam_stall.h src/steam_stall_win.cpp src/steam_stall_win.h
     src/live_overlay.cpp src/live_overlay.h
     src/text_renderer.cpp src/text_renderer.h
@@ -957,5 +957,13 @@ if(XMB_STEAM_STALL_BUILD_TESTS)
             target_compile_options(xmb-steam-stall-standin PRIVATE /W4 /permissive- /utf-8)
             target_compile_definitions(xmb-steam-stall-standin PRIVATE UNICODE _UNICODE)
         endif()
+    endif()
+endif()
+option(XMB_LAUNCH_PLAN_BUILD_TESTS "Build the launch ordering tests (when the launch command runs relative to the game-boot animation, one launch per press, the launch-timing log)" OFF)
+if(XMB_LAUNCH_PLAN_BUILD_TESTS)
+    add_executable(xmb-launch-plan-tests tests/launch_plan_tests.cpp src/launch_plan.h)
+    target_include_directories(xmb-launch-plan-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    if(MSVC)
+        target_compile_options(xmb-launch-plan-tests PRIVATE /W4 /permissive- /utf-8)
     endif()
 endif()

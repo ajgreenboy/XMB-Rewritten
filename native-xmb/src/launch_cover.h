@@ -36,8 +36,14 @@ public:
 
     // Covers the monitor, then runs start() once the cover is opaque (at once when alreadyBlack). start() returns false
     // when the title did not start (its own error surface is already up). watch() is polled while the cover holds.
-    void begin(const QString& title, bool steam, bool alreadyBlack, std::function<bool()> start, std::function<Watch()> watch);
+    // armed (audit/GAME-LAUNCH-OVERLAP.md): the XMB's game-boot animation is still playing and start() runs at once (the launch command
+    // is issued during the animation), but the cover stays invisible until reveal() (the animation ended or was skipped) or until a window of
+    // the title shows up, whichever is first: it is opaque before any window of the title can be seen. An armed cover ignores presses.
+    void begin(const QString& title, bool steam, bool alreadyBlack, std::function<bool()> start, std::function<Watch()> watch, bool armed = false);
     bool active() const { return machine_.active(); }
+    bool armed() const { return armed_ && machine_.active(); }
+    // Armed -> opaque now. Ignored when the cover is not armed.
+    void reveal(const QString& why);
 
     // Shell events. Each is ignored when the cover is not up.
     void titleEnded(const QString& why);
@@ -45,6 +51,11 @@ public:
     void withdraw(const QString& why);
     // Off at once, no fade: a window behind the cover (Steam waiting on a dialog) has to be seen and answered now.
     void dismiss(const QString& why);
+
+signals:
+    // Milestones for the launch-timing log (shell.cpp): the cover is opaque; the title's window was first seen.
+    void opaque();
+    void windowSeen(quint32 pid);
 
 protected:
     void paintEvent(QPaintEvent*) override;
@@ -64,7 +75,7 @@ private:
     std::function<bool()> start_;
     std::function<Watch()> watch_;
     QString title_;
-    bool steam_ = false;
+    bool steam_ = false, armed_ = false;
     qint64 lastSample_ = -1000, lastTopmost_ = -1000;
     launchfade::Phase loggedPhase_ = launchfade::Phase::Idle;
     quint64 seenWindow_ = 0;

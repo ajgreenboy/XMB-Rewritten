@@ -1,6 +1,7 @@
 #include "coldboot.h"
 #include "design_space.h"
 #include "gameboot_background.h"
+#include "launch_plan.h"
 #include "view.h"
 #include <QAudioDecoder>
 #include <QAudioSink>
@@ -498,7 +499,10 @@ struct GameBootState {
     bool active=false,launching=false;
     QElapsedTimer clock;
     quint64 generation=0;
-    std::function<void()> launch;
+    std::function<void()> launch;   // after-animation mode: the pending launch
+    std::function<void()> atEnd;    // overlap mode: runs when the animation ends or is skipped (the cover goes opaque)
+    bool overlap=false;
+    launchplan::Sequence seq;       // one launch per Open (launch_plan.h)
     // Auto-Off guide: the feed (main.cpp, 4 times a second) and the hide ramp's start.
     qint64 idleMs=0;int minutes=0;bool allowed=false;QString family;
     bool guideShown=false;QElapsedTimer guideHidden;
@@ -573,33 +577,65 @@ double GameBoot::backdropVeil(double t) { return gameBootFlat()?1.:gameboot::vei
 bool GameBoot::active() { return gameBoot().active; }
 double GameBoot::seconds() { auto& s=gameBoot();return s.active?(gameBootPinned()>=0?gameBootPinned():s.clock.nsecsElapsed()/1e9):-1; }
 
+namespace {
+// The end of the sequence (the Finished timer or a skip): after-animation mode runs the pending launch, overlap mode (the
+// launch already ran) only tells the owner so the armed launch cover goes opaque.
+void finishSequence(const launchplan::Step& step,const QString& how) {
+    auto& s=gameBoot();
+    s.active=false;
+    auto go=std::move(s.launch);s.launch=nullptr;
+    auto done=std::move(s.atEnd);s.atEnd=nullptr;
+    qInfo().noquote()<<QStringLiteral("gameboot: %1; %2").arg(how,s.overlap?QStringLiteral("the title was launched at the start, the cover goes opaque"):QStringLiteral("launching"));
+    if(step.launch && go){s.launching=true;go();s.launching=false;}
+    if(step.revealCover && done)done();
+}
+void armFinishedTimer() {
+    auto& s=gameBoot();
+    const quint64 generation=s.generation;
+    QTimer::singleShot(int(GameBoot::finished*1000),qApp,[generation]{
+        auto& state=gameBoot();
+        if(!state.active || state.generation!=generation)return;
+        finishSequence(state.seq.end(),QStringLiteral("Finished event at 2.8 s"));
+    });
+}
+}
+
+bool GameBoot::available() { auto& s=gameBoot();return !gameBootDisabled() && s.assets && gameBootPinned()<0; }
+
 void GameBoot::begin(std::function<void()> launch) {
     auto& s=gameBoot();
     if(gameBootDisabled() || s.active || !s.assets) {
         if(launch)launch();
         return;
     }
-    s.active=true;s.launch=std::move(launch);s.clock.start();
-    const quint64 generation=++s.generation;
+    s.seq.commit(launchplan::Mode::AfterAnimation);
+    s.overlap=false;s.active=true;s.launch=std::move(launch);s.atEnd=nullptr;s.clock.start();
+    ++s.generation;
     qInfo().noquote()<<"gameboot: anim_gameboot started (the title launches when it ends or on a press after 0.4 s)";
     if(gameBootPinned()>=0){qInfo().noquote()<<QString("gameboot: held at %1 s (XMB_GAMEBOOT_AT)").arg(gameBootPinned(),0,'f',3);return;}
-    QTimer::singleShot(int(finished*1000),qApp,[generation]{
-        auto& state=gameBoot();
-        if(!state.active || state.generation!=generation)return;
-        qInfo().noquote()<<"gameboot: Finished event at 2.8 s; launching";
-        state.active=false;auto go=std::move(state.launch);state.launch=nullptr;
-        if(go){state.launching=true;go();state.launching=false;}
-    });
+    armFinishedTimer();
+}
+
+bool GameBoot::beginOverlapped(std::function<void()> launchNow,std::function<void()> atEnd) {
+    auto& s=gameBoot();
+    if(!available() || s.active)return false;
+    s.seq.commit(launchplan::Mode::Overlap);
+    s.overlap=true;s.active=true;s.launch=nullptr;s.atEnd=std::move(atEnd);s.clock.start();
+    ++s.generation;
+    qInfo().noquote()<<"gameboot: anim_gameboot started (overlap: the title launches now; the cover goes opaque when it ends or on a press after 0.4 s)";
+    armFinishedTimer();
+    if(launchNow)launchNow();   // after the state is set: the launch cover sees GameBoot::active() and arms itself
+    return true;
 }
 
 bool GameBoot::launching() { return gameBoot().launching; }
 
 void GameBoot::skip() {
     auto& s=gameBoot();
-    if(!s.active || gameBootPinned()>=0 || s.clock.nsecsElapsed()<400000000)return;
-    qInfo().noquote()<<QString("gameboot: skipped at %1 s; launching").arg(s.clock.nsecsElapsed()/1e9,0,'f',3);
-    s.active=false;auto go=std::move(s.launch);s.launch=nullptr;
-    if(go){s.launching=true;go();s.launching=false;}
+    if(!s.active || gameBootPinned()>=0)return;
+    const auto step=s.seq.press(s.clock.nsecsElapsed()/1000000);
+    if(!step.animationEnded)return;
+    finishSequence(step,QString("skipped at %1 s").arg(s.clock.nsecsElapsed()/1e9,0,'f',3));
 }
 
 void GameBoot::setAutoOff(qint64 idleMs,int minutes,bool allowed,const QString& fontFamily) {
