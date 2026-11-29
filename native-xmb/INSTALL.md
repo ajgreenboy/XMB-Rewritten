@@ -61,7 +61,7 @@ Products in the output folder:
 
 | File | What it is |
 |---|---|
-| `re-ps3-native.exe` | The application, plus the deployed Qt runtime. `/DEBUG` is on and `re-ps3-native.pdb` sits beside it for the crash handler's symbolized stack. |
+| `re-ps3-native.exe` | The application, plus the deployed Qt runtime. `/DEBUG` is on; a local build keeps `re-ps3-native.pdb` beside it for the crash handler's symbolized stack. The release package leaves the `.pdb` out (see `re-ps3-symbols.zip` in the release assets). |
 | `xmb-manager.exe` | The XMB Manager, the companion tool that detects emulators and imports ROMs/ISOs/folders as virtual packages into the XMB data folder (section 2.1 and [MANAGER.md](MANAGER.md)). Shares the Qt runtime deployed above. |
 | `xmb-reference-frames.exe` | Helper that samples timestamped frames and a contact sheet from a recording you already have (`xmb-reference-frames recording.mp4 <out-dir> [interval-ms] [start-ms] [end-ms]`). Local evidence only; it is not part of the app. |
 | `xmb-steam-client.exe` | Only with `-SteamworksHeaders`. The signed-in friends helper the app launches; no Steam DLL is redistributed. |
@@ -327,7 +327,7 @@ the shell sees.
 | `<data>\jellyfin\images\` | Jellyfin poster and backdrop cache, keyed by the server's own image tag. Capped at 400 files; the oldest are trimmed. Safe to delete; it is refetched. |
 | `<data>\jellyfin\session.bin` | The remembered Jellyfin session, **only if you chose Remember on the sign-in page**. It is the access token encrypted with Windows DPAPI for this user; the password is never stored. Delete the file (or sign out) to forget it. |
 | `%APPDATA%\re-ps3-native\steam_api_key` | Optional one-line Steam Web API key. Outside the repository and outside the data directory. |
-| `<exe folder>\crash.log` | Crash stack (exception code plus symbolized frames) when `XMB_LOG` is not set. The `.pdb` next to the executable gives the symbols. |
+| `<exe folder>\crash.log` | Crash stack (exception code plus symbolized frames) when `XMB_LOG` is not set. The `.pdb` next to the executable gives the symbols; an installed release has none, so unzip the matching release's `re-ps3-symbols.zip` next to the exe to get symbolized frames for later crashes (earlier ones show raw addresses). |
 | `<data>\diagnostics\` | Reserved for a diagnostic bundle. **No flag writes it today**: the bundle is a design in [audit/DIAGNOSE.md](audit/DIAGNOSE.md), not an implemented option. |
 | `out\integration\sessions\<timestamp>\native.stdout.txt` and `native.stderr.txt` | Per-run output from the launcher. |
 

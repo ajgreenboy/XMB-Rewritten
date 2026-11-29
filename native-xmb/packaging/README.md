@@ -7,8 +7,9 @@ XMB full-screen at login with a crash watchdog. They are PowerShell only; the ap
 
 `build-package.ps1` copies a built output folder (default `out\integration`) into `dist\re-ps3\` and adds
 the four scripts below plus `xmb-config.example.json`. The folder is the portable release shape: the
-executables, the deployed Qt runtime (`Qt6*.dll`, `platforms\`, `imageformats\`, ...), the `.pdb` for
-crash symbols, and the launcher/watchdog. **Firmware is never copied** - `dev_flash` stays on the target
+executables, the deployed Qt runtime (`Qt6*.dll`, `platforms\`, `imageformats\`, ...) and the launcher/watchdog.
+The `.pdb` debug symbols are not in the package (about 100 MB); with `-Zip` they are written beside it as
+`re-ps3-symbols.zip` and published as a separate release asset. **Firmware is never copied** - `dev_flash` stays on the target
 and is pointed at by `xmb-config.json`.
 
 | File | What it is |

@@ -41,7 +41,8 @@ if($info.sourceFingerprint -ne (Get-NativeSourceFingerprint -ProjectRoot $repoRo
 Write-Host "Packaging '$OutputDirectory' -> '$PackageDirectory'"
 New-Item -ItemType Directory -Path $PackageDirectory -Force | Out-Null
 
-# Copy the portable runtime (exes, Qt/FFmpeg DLLs, plugin folders, pdb) but none of the build leftovers: CMake/AutoMoc
+# Copy the portable runtime (exes, Qt/FFmpeg DLLs, plugin folders) but none of the build leftovers: debug symbols (*.pdb; with
+# -Zip they go to a separate re-ps3-symbols.zip, below), CMake/AutoMoc
 # intermediates, the Rust untrusted-edge workspace (rust-edge\: cargo's target dir; the staticlib is linked into
 # re-ps3-native.exe, so no Rust DLL is loaded at runtime), static libraries (ViGEmClient.lib and friends), the unit-test
 # binaries, their stand-in executables and the dev-only frame extractor. Runtime helpers that stay: re-ps3-native,
@@ -50,7 +51,7 @@ New-Item -ItemType Directory -Path $PackageDirectory -Force | Out-Null
 # robocopy exit codes 0-7 are success; 8+ are errors.
 robocopy $OutputDirectory $PackageDirectory /E `
     /XD CMakeFiles '*_autogen' rust-edge .cmake .qt `
-    /XF build.ninja .ninja_deps .ninja_log CMakeCache.txt cmake_install.cmake CTestTestfile.cmake '*.ilk' '*.lib' '*.exp' '*.obj' '*.a' '*.rsp' `
+    /XF build.ninja .ninja_deps .ninja_log CMakeCache.txt cmake_install.cmake CTestTestfile.cmake '*.ilk' '*.lib' '*.exp' '*.obj' '*.a' '*.rsp' '*.pdb' `
         'xmb-*-tests.exe' 'xmb-*-tests.exe.manifest' 'xmb-*-standin.exe' 'xmb-*-standin.exe.manifest' `
         xmb-reference-frames.exe xmb-reference-frames.exe.manifest | Out-Null
 if($LASTEXITCODE -ge 8) { throw "robocopy failed (exit code $LASTEXITCODE)." }
@@ -83,6 +84,18 @@ if($Zip) {
     if(Test-Path $zipPath) { Remove-Item $zipPath -Force }
     Compress-Archive -Path (Join-Path $PackageDirectory '*') -DestinationPath $zipPath
     Write-Host "Zipped to $zipPath"
+
+    # The debug symbols stay out of the app package (re-ps3-native.pdb alone is about 100 MB) and ship as their own asset, so a
+    # crash.log with raw addresses can still be symbolized later: unzip next to the exe that crashed, or use them in a debugger.
+    $symbolsPath = Join-Path (Split-Path -Parent $PackageDirectory) 're-ps3-symbols.zip'
+    if(Test-Path $symbolsPath) { Remove-Item $symbolsPath -Force }
+    $pdbs = @(Get-ChildItem -LiteralPath $OutputDirectory -Filter '*.pdb' -File)
+    if($pdbs.Count -gt 0) {
+        Compress-Archive -LiteralPath $pdbs.FullName -DestinationPath $symbolsPath -CompressionLevel Optimal
+        Write-Host "Symbols zipped to $symbolsPath ($($pdbs.Count) file(s))"
+    } else {
+        Write-Host "No .pdb files in '$OutputDirectory'; no symbols zip."
+    }
 }
 Write-Host ''
 Write-Host 'Next: copy the folder to the HTPC, write xmb-config.json (firmware + data paths),'

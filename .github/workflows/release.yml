@@ -175,6 +175,7 @@ jobs:
           path: |
             C:\release\dist\re-ps3.zip
             C:\release\dist\re-ps3.zip.sha256
+            C:\release\dist\re-ps3-symbols.zip
             C:\release\dist\xmb-updater.zip
             C:\release\dist\re-ps3-setup.exe
 
@@ -186,6 +187,7 @@ jobs:
           files: |
             C:\release\dist\re-ps3.zip
             C:\release\dist\re-ps3.zip.sha256
+            C:\release\dist\re-ps3-symbols.zip
             C:\release\dist\xmb-updater.zip
             C:\release\dist\re-ps3-setup.exe
           generate_release_notes: true
