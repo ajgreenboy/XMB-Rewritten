@@ -8625,12 +8625,22 @@ QString Shell::focusedBackgroundPath() {
     const QString appId=entry.id.mid(6);
     const auto override=steamArtworkOverride(dataDirectory_,appId);
     if(!override.background.isEmpty())return override.background;
+    // Steam's own 3840-wide hero (library_hero_2x) beats the 1920-wide one in its library cache: the backdrop fills a
+    // 1080p screen from a 620-px-tall picture, so the 1920 one is stretched 1.7x and looks soft. Asked for once per
+    // title and kept in the XMB cache; titles Steam has no 2x for keep what they had.
+    const QString cached=SteamArtwork::heroCachePath(QDir(dataDirectory_).filePath(QStringLiteral("cache/steam")),appId);
+    if(qEnvironmentVariable("XMB_STEAM_ARTWORK")!="0" && !diagnostics::safeMode())steamArtwork_->requestHero(appId);
+    if(QFileInfo::exists(cached)) {
+        static QHash<QString,bool> wideMemo;
+        const QString key=cached+QLatin1Char('|')+QString::number(QFileInfo(cached).size());
+        auto it=wideMemo.find(key);
+        if(it==wideMemo.end())it=wideMemo.insert(key,QImageReader(cached).size().width()>=3000);
+        if(it.value())return cached;
+    }
     for(const auto& game:steamInstalled_.games)
         if(game.appId==appId && !game.backgroundArtwork.isEmpty())return game.backgroundArtwork;
     if(const auto rawg=rawgArtworkPaths_.value(entry.id);!rawg.isEmpty())return rawg;
-    const QString cached=SteamArtwork::heroCachePath(QDir(dataDirectory_).filePath(QStringLiteral("cache/steam")),appId);
     if(QFileInfo::exists(cached))return cached;
-    if(qEnvironmentVariable("XMB_STEAM_ARTWORK")!="0" && !diagnostics::safeMode())steamArtwork_->requestHero(appId);
     return {};
 }
 void Shell::openJellyfinSignInPage(QUrl server) {

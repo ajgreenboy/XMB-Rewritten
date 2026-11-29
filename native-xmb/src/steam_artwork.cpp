@@ -5,6 +5,7 @@
 #include <QBuffer>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QImageReader>
@@ -146,11 +147,25 @@ QString SteamArtwork::heroCachePath(QString cacheDirectory, QString appId) {
 void SteamArtwork::requestHero(const QString& rawAppId) {
     const QString appId=rawAppId.trimmed();
     const QString path=heroCachePath(cacheDirectory_,appId);
-    if(path.isEmpty() || heroRequests_.contains(appId) || heroRequests_.size()>=4)return;
+    if(path.isEmpty() || heroRequests_.contains(appId) || heroChecked_.contains(appId) || heroRequests_.size()>=4)return;
     const QFileInfo cached(path);
-    if(cached.isFile() && cached.size()>0)return;
+    bool upgrade=false;
+    if(cached.isFile() && cached.size()>0) {
+        // A cached hero narrower than 3000 px is the 1920 one: look once for Steam's 3840 version (a recent "none"
+        // memo skips it). A wide one is final.
+        if(QImageReader(path).size().width()>=3000 || QFileInfo::exists(path+QStringLiteral(".no2x"))){heroChecked_.insert(appId);return;}
+        upgrade=true;
+    } else if(QFileInfo::exists(path+QStringLiteral(".no2x"))) {
+        heroChecked_.insert(appId);fetchHero(appId,path,false,false);return;
+    }
+    heroChecked_.insert(appId);
+    fetchHero(appId,path,true,upgrade);
+}
+
+void SteamArtwork::fetchHero(const QString& appId,const QString& path,bool wide,bool upgrade) {
     heroRequests_.insert(appId);
-    const QUrl url(QStringLiteral("https://shared.steamstatic.com/store_item_assets/steam/apps/%1/library_hero.jpg").arg(appId));
+    const QUrl url(QStringLiteral("https://shared.steamstatic.com/store_item_assets/steam/apps/%1/%2").arg(appId,
+        wide?QStringLiteral("library_hero_2x.jpg"):QStringLiteral("library_hero.jpg")));
     if(!validImageUrl(url)){heroRequests_.remove(appId);return;}
     QNetworkRequest request(url);
     request.setTransferTimeout(RequestDeadlineMs);
@@ -169,11 +184,18 @@ void SteamArtwork::requestHero(const QString& rawAppId) {
         bytes->append(reply->read(remaining));
         if(bytes->size()>MaximumImageBytes)reply->abort();
     });
-    connect(reply,&QNetworkReply::finished,this,[this,reply,bytes,appId,path]{
+    connect(reply,&QNetworkReply::finished,this,[this,reply,bytes,appId,path,wide,upgrade]{
         const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         bytes->append(reply->readAll());reply->deleteLater();
         if(reply->error()!=QNetworkReply::NoError || status<200 || status>=300 || bytes->isEmpty() || bytes->size()>MaximumImageBytes) {
-            heroRequests_.remove(appId);return;
+            heroRequests_.remove(appId);
+            // Steam has no 3840 version of this one (404): remember that, then take the 1920 unless one is cached.
+            if(wide && status==404) {
+                QFile memo(path+QStringLiteral(".no2x"));
+                if(QDir().mkpath(QFileInfo(path).absolutePath()) && memo.open(QIODevice::WriteOnly))memo.close();
+                if(!upgrade)fetchHero(appId,path,false,false);
+            }
+            return;
         }
         auto* watcher=new QFutureWatcher<bool>(this);
         connect(watcher,&QFutureWatcher<bool>::finished,this,[this,watcher,appId,path]{

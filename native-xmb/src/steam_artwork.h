@@ -42,6 +42,9 @@ signals:
 private:
     using ResponseHandler = std::function<void(const QByteArray&, int, int)>;
 
+    // The hero is fetched at 3840 wide (library_hero_2x.jpg) when Steam has one, else at 1920 (library_hero.jpg).
+    // `upgrade` = a cached 1920 file exists: a missing 2x leaves it alone instead of fetching the 1x again.
+    void fetchHero(const QString& appId, const QString& path, bool wide, bool upgrade);
     void pumpLogos();
     void fetchLogo(const QString& appId, const QUrl& url, int redirects);
     void finishLogo();
@@ -64,6 +67,7 @@ private:
     quint64 generation_ = 0;
     int activeJobs_ = 0;
     QSet<QString> heroRequests_;
+    QSet<QString> heroChecked_;   // titles whose hero resolution was looked at this session: one check each
     QStringList logoQueue_;
     QSet<QString> logoTried_;
     bool logoActive_ = false;
