@@ -729,24 +729,28 @@
       "pageModel": "native",
       "xmbml": null,
       "xmbmlNote": "The native player panel over local media (audit/MEDIA-CONTROLS.md, audit/SUBTITLES.md); the firmware panels are the photoviewer/videoplayer RCOs (audit/MEDIA-PANELS-FIRMWARE.md).",
-      "native": { "reachable": "yes", "how": "Video Library page, first row (the fixture clip), ENTER to play, then pause and seek left to 0" },
+      "native": { "reachable": "yes", "how": "Video Library page, second row (row 0 is Choose Media Folder; the fixture clip is row 1), ENTER to play, then pause and seek left to 0" },
       "dataSeed": "out/native-reference/phase5/subtitle-data",
       "seedPaths": ["preferences.json", "profiles.json", "settings.ini"],
       "env": { "XMB_SUBTITLE_LOG": "1" },
       "route": {
         "column": "video",
-        "stages": [{ "catalogueId": "library" }, { "rowIndex": 0 }],
+        "stages": [{ "catalogueId": "library" }, { "rowIndex": 1 }],
         "preGrab": ["wait", "wait", "wait", "wait", "ENTER", "wait", "LEFT", "wait", "wait"]
       },
       "expect": {
         "category": "video",
         "depth": 1,
+        "entryTitle": "Cue Test.mp4",
+        "entryCount": 2,
         "sidecar": {
           "mediaOpen": true,
           "mediaPaused": true,
           "mediaPosition": { "le": 500 },
           "subtitleCue": 1,
-          "subtitleTrackCount": 1
+          "subtitleTrackCount": 1,
+          "subtitleFile": { "contains": "Cue Test.srt" },
+          "subtitleCueText": { "contains": "First cue" }
         },
         "log": [{ "pattern": "subtitle: sidecar" }]
       },
