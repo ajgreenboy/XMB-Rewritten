@@ -10,6 +10,7 @@
 #include "rco_objects.h"
 #include "gallery_floor.h"
 #include "controller_mode.h"
+#include "gpu_vsync_host.h"
 #include <cmath>
 #include <memory>
 #include <iterator>
@@ -694,6 +695,18 @@ PageRows segmentRows(const QString& id,Assets& assets) {
             data.nativeOnly<<install.id;
             data.entries.push_back(std::move(install));
         }
+        // Native-only: Force VSync (NVIDIA) (gpu_vsync_shell.cpp). The value is the driver's own reading, kept by
+        // gpu_vsync_host and read live by Shell::valueText; asking for a fresh reading here costs nothing (it runs in the
+        // background and never blocks the page).
+        gpuvsync::refreshAsync(QCoreApplication::applicationDirPath());
+        Entry vsync;
+        vsync.id=QStringLiteral("force_vsync");vsync.title=QObject::tr("Force VSync (NVIDIA)");
+        vsync.action=Action::GpuVsync;
+        vsync.detail=QObject::tr("Forces VSync on in the NVIDIA driver for every game, which stops screen tearing in games with no VSync option. Asks first; Windows then asks for administrator permission. Choosing it again puts back exactly what was set before. Nothing changes until you confirm. XMB_GPU_VSYNC=0 turns it off for a run.");
+        vsync.container=QStringLiteral("qgl/icontex");vsync.texture=QStringLiteral("23n");vsync.themeIcon=QStringLiteral("icon_setting_item");
+        vsync.settingsPage=id;vsync.source=QStringLiteral("native");
+        data.nativeOnly<<vsync.id;
+        data.entries.push_back(std::move(vsync));
         // Native-only (owner decision D5): who handles the PS button while a Steam (or RPCS3) title runs. The key is
         // input/psArbitration; it is also settable in preferences.json.
         Entry psButton=option(QStringLiteral("ps_button"),QObject::tr("PS Button"),
@@ -1554,7 +1567,7 @@ void dumpSettingsPage(const PageRows& data,Assets& assets,
             entry.action==Action::Unavailable?QStringLiteral("placeholder"):
             (!display.isEmpty() || entry.action==Action::ResetPreferences ||
              (entry.action==Action::SettingsPage && settingsSubpage(entry.value)) ||
-             entry.action==Action::SystemUpdate || entry.action==Action::BluetoothApp || entry.action==Action::ControllerDriver)?QStringLiteral("real"):QStringLiteral("placeholder");
+             entry.action==Action::SystemUpdate || entry.action==Action::BluetoothApp || entry.action==Action::ControllerDriver || entry.action==Action::GpuVsync)?QStringLiteral("real"):QStringLiteral("placeholder");
         rows.push_back(QJsonObject{{"id",entry.id},{"title",entry.title},{"detail",entry.detail},
             {"action",int(entry.action)},{"setting",entry.setting},{"value",entry.value.left(80)},
             {"displayValue",display},{"valueSource",valueSource},{"valueStatus",valueStatus},
@@ -1958,6 +1971,7 @@ const char* crossName(Action action) {    switch(action) {
     case Action::SystemUpdate:return "checkUpdate";
     case Action::BluetoothApp:return "bluetooth";
     case Action::ControllerDriver:return "installControllerDriver";
+    case Action::GpuVsync:return "forceVsync";
     case Action::Unavailable:return "none";
     default:return "other";
     }
@@ -1998,7 +2012,7 @@ QString rowCoverage(const Entry& entry,const QString& value) {
     if(!nested.isEmpty())return nested.value("coverage").toString();
     if(entry.action==Action::Unavailable)return QStringLiteral("placeholder");
     if(entry.action==Action::SettingsPage && settingsSubpage(entry.value))return QStringLiteral("real");
-    if(entry.action==Action::SystemUpdate || entry.action==Action::BluetoothApp || entry.action==Action::ControllerDriver)return QStringLiteral("real");
+    if(entry.action==Action::SystemUpdate || entry.action==Action::BluetoothApp || entry.action==Action::ControllerDriver || entry.action==Action::GpuVsync)return QStringLiteral("real");
     if(entry.settingsPage==QLatin1String("system") && entry.id==QLatin1String("information"))return QStringLiteral("real");
     if(!value.isEmpty())return QStringLiteral("real");
     if(entry.action==Action::ResetPreferences)return QStringLiteral("real");
@@ -2566,6 +2580,7 @@ void Shell::openChoices(const QString& key,const QString& title) {
 QString Shell::valueText(const Entry& entry) const {
     const auto nested=subpageReading(entry);
     if(!nested.isEmpty())return nested.value("value").toString();
+    if(entry.action==Action::GpuVsync)return gpuvsync::rowValue();   // the driver's own reading (gpu_vsync_host.h)
     if(entry.setting=="media/repeatMode")return QStringList{"Off","Repeat One","Repeat All"}.value(mediaRepeatMode());
     if(entry.action==Action::SelectUser)return !loggedOut_ && entry.value==profiles_.activeId()?QString(QChar(0x25cf)):QString{};
     // ---- the Settings pages ------------------------------------------------------------------------

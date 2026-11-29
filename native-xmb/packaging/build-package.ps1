@@ -45,7 +45,8 @@ New-Item -ItemType Directory -Path $PackageDirectory -Force | Out-Null
 # intermediates, the Rust untrusted-edge workspace (rust-edge\: cargo's target dir; the staticlib is linked into
 # re-ps3-native.exe, so no Rust DLL is loaded at runtime), static libraries (ViGEmClient.lib and friends), the unit-test
 # binaries, their stand-in executables and the dev-only frame extractor. Runtime helpers that stay: re-ps3-native,
-# xmb-manager, xmb-updater and xmb-steam-client (found next to the app via applicationDirPath()).
+# xmb-manager, xmb-updater, xmb-steam-client and xmb-gpu-profile (found next to the app via applicationDirPath(); the last
+# one is Force VSync's NVIDIA driver helper, elevated only after the owner confirms in the XMB).
 # robocopy exit codes 0-7 are success; 8+ are errors.
 robocopy $OutputDirectory $PackageDirectory /E `
     /XD CMakeFiles '*_autogen' rust-edge .cmake .qt `
@@ -56,6 +57,10 @@ if($LASTEXITCODE -ge 8) { throw "robocopy failed (exit code $LASTEXITCODE)." }
 # 1-7 mean files were copied; clear it so a caller that exits with $LASTEXITCODE (GitHub Actions' pwsh
 # steps do) doesn't report the copy as a failure.
 $global:LASTEXITCODE = 0
+
+# Force VSync's helper must be in the package: the Game Settings row elevates it from next to the app. It is part of the robocopy
+# above (it matches none of the excluded patterns); this check turns a build that lacks it into a packaging failure.
+if(-not (Test-Path -LiteralPath (Join-Path $PackageDirectory 'xmb-gpu-profile.exe') -PathType Leaf)) { throw 'xmb-gpu-profile.exe is missing from the build; not packaging.' }
 
 # The launcher, watchdog, autostart and docs.
 foreach($name in 'run-kiosk.ps1','watchdog.ps1','kiosk-launch.vbs','apply-update.ps1','install-autostart.ps1','repack-install.ps1','silence-gamebar-popup.ps1','README.md','xmb-config.example.json') {

@@ -3899,6 +3899,7 @@ void Shell::activate() {
     case Action::PhoneRemote:activatePhoneRemote(entry);break;
     case Action::SystemUpdate:activateSystemUpdate(entry);break;
     case Action::ControllerDriver:activateControllerDriver(entry);break;
+    case Action::GpuVsync:activateGpuVsync(entry);break;
     case Action::WifiApp:activateWifi(entry);break;
     case Action::BluetoothApp:case Action::BluetoothPair:activateBluetooth(entry);break;
     case Action::Setup:activateSetup(entry);break;

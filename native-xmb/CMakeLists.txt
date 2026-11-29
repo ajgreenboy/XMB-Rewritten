@@ -152,6 +152,7 @@ qt_add_executable(re-ps3-native
     src/wifi_client.cpp src/wifi_client.h src/wifi_shell.cpp
     src/bluetooth_client.cpp src/bluetooth_client.h src/bluetooth_shell.cpp
     src/controller_mode.cpp src/controller_mode.h src/controller_mode_shell.cpp
+    src/gpu_vsync.cpp src/gpu_vsync.h src/gpu_vsync_host.cpp src/gpu_vsync_host.h src/gpu_vsync_shell.cpp
     src/wol_client.cpp src/wol_client.h src/homeassistant_client.cpp src/homeassistant_client.h src/home_shell.cpp
     src/psn_pages.h src/psn_shell.cpp src/notification_toast.h src/friends_ui.h
     src/photo_viewport.cpp src/photo_viewport.h
@@ -940,6 +941,26 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND XMB_STEAMWORKS_HEADERS)
     target_link_libraries(xmb-steam-client PRIVATE Qt6::Core)
     if(MSVC)
         target_compile_options(xmb-steam-client PRIVATE /W4 /permissive- /utf-8)
+    endif()
+endif()
+# Force VSync (NVIDIA): a small console helper that reads/writes the VSync mode of NVIDIA's global driver profile through
+# NVAPI (nvapi64.dll is loaded at run time from System32; nothing from NVIDIA is linked). Built next to the app, packaged
+# with it and installed with it. The app elevates it only after the owner confirms in the XMB.
+if(WIN32)
+    add_executable(xmb-gpu-profile src/gpu_profile_cli.cpp src/gpu_vsync.cpp src/gpu_vsync.h src/gpu_vsync_nvapi.cpp src/gpu_vsync_nvapi.h src/nvapi_drs.h)
+    target_include_directories(xmb-gpu-profile PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(xmb-gpu-profile PRIVATE ole32 shell32 advapi32)
+    if(MSVC)
+        target_compile_options(xmb-gpu-profile PRIVATE /W4 /permissive- /utf-8)
+    endif()
+endif()
+option(XMB_GPU_VSYNC_BUILD_TESTS "Build the Force VSync tests (arguments, state mapping, restore record, JSON, NVAPI ids against the vendored headers, and the helper's exit codes without writing the driver)" OFF)
+if(XMB_GPU_VSYNC_BUILD_TESTS AND WIN32)
+    add_executable(xmb-gpu-vsync-tests tests/gpu_vsync_tests.cpp src/gpu_vsync.cpp src/gpu_vsync.h src/nvapi_drs.h)
+    target_include_directories(xmb-gpu-vsync-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party/nvapi)
+    add_dependencies(xmb-gpu-vsync-tests xmb-gpu-profile)
+    if(MSVC)
+        target_compile_options(xmb-gpu-vsync-tests PRIVATE /W4 /permissive- /utf-8)
     endif()
 endif()
 option(XMB_STEAM_STALL_BUILD_TESTS "Build the Steam launch stall tests (state machine, window selection, and with the stand-in a window of another process raised over a fullscreen topmost one)" OFF)

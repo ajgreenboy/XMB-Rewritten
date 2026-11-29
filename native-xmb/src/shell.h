@@ -169,6 +169,8 @@ enum class Action { Unavailable, SettingsPage, SettingChoices, SetSetting, EditN
     BluetoothApp, BluetoothPair,
     // Game Settings > Install controller driver (controller_mode.h): runs the bundled, re-verified ViGEmBus installer after a confirmation.
     ControllerDriver,
+    // Game Settings > Force VSync (NVIDIA) (gpu_vsync_shell.cpp): asks, then runs xmb-gpu-profile elevated to force VSync on in the driver's global profile or to put the previous value back.
+    GpuVsync,
     // First-run setup (setup_shell.cpp, D8, audit/FIRST-RUN.md): every row of the setup pages and Settings > System Settings > Run Setup Again.
     // Entry::value is the command ("next", "fw:use|<path>", ...); the page it sits on is told apart by its first row id "setup:<step>...".
     Setup,
@@ -1082,6 +1084,7 @@ private:
     void activatePhoneRemote(const Entry& entry);
     void activateSystemUpdate(const Entry& entry);
     void activateControllerDriver(const Entry& entry);
+    void activateGpuVsync(const Entry& entry);   // gpu_vsync_shell.cpp
     // Controller mode (audit/CONTROLLER-MODE.md): the virtual Xbox pad exists only between controllerLaunch() and controllerEnd().
     bool controllerLaunch(const QString& appId,const std::function<bool()>& start);
     void controllerEnd(const char* why);

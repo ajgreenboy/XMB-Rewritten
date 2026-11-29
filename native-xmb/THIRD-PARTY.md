@@ -196,3 +196,14 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## NVAPI public headers (Force VSync)
+
+`xmb-gpu-profile.exe` reads and writes one NVIDIA driver setting (VSync mode, in the global driver profile) through
+NVAPI's Driver Settings (DRS) interface. It loads `nvapi64.dll` from the Windows system folder at run time; nothing
+from NVIDIA is linked or redistributed.
+
+- **NVAPI SDK** public headers (MIT), two files vendored byte-for-byte in `third_party/nvapi/`:
+  `NvApiDriverSettings.h` (setting ids and values) and `nvapi_interface.h` (function ids).
+  https://github.com/NVIDIA/nvapi , commit 51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e . Licence text in
+  `third_party/nvapi/LICENSE` (NVIDIA CORPORATION & AFFILIATES, MIT).

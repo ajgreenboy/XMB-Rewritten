@@ -14,6 +14,7 @@ and is pointed at by `xmb-config.json`.
 | File | What it is |
 |---|---|
 | `re-ps3-native.exe`, `xmb-manager.exe` | the app and the companion manager |
+| `xmb-gpu-profile.exe` | Force VSync (NVIDIA): the console helper behind Game Settings > Force VSync (NVIDIA); see `audit/FORCE-VSYNC.md` |
 | `run-kiosk.ps1` | the launcher: resolves firmware/data paths and runs the app `--kiosk --display N` |
 | `watchdog.ps1` | loops the kiosk app and restarts it after a crash |
 | `install-autostart.ps1` | registers the logon scheduled task that runs the watchdog; optionally creates the Start-menu shortcuts; uninstalls both |
