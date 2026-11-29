@@ -735,6 +735,9 @@ public:
     // running title by the PS button, so the in-game column set, the dimmed backdrop and "Back to Game Screen"
     // apply. setInGame() inserts or removes the firmware's in-game-only rows; the shell clears it when the title ends.
     bool titleRunning() const;
+    // True once the XMB has deliberately brought a Steam sign-in window forward (the owner must answer it): the kiosk focus
+    // guard in main.cpp then stops reclaiming the foreground. audit/KIOSK-FOCUS.md.
+    bool steamSignInRaised() const { return steamSignInRaised_; }
     QString runningTitle() const { return gameTitle_; }
     QString lastTitle() const { return gameTitle_.isEmpty()?quitTitle_:gameTitle_; }
     quint32 runningTitlePid() const;
@@ -1464,6 +1467,7 @@ private:
     QElapsedTimer steamSweepClock_;
     qint64 steamSweepUntil_=0;
     qint64 steamRaisedAt_=-100000;
+    bool steamSignInRaised_=false;
     // ---- Steam launch stall (steam_stall.h, audit/STEAM-LAUNCH-STALL.md) ----
     void steamStallBegin(const QString& appId);
     void steamStallTick(bool registryRunning,bool updating);

@@ -1057,6 +1057,7 @@ void Shell::sweepSteamWindows() {
     if(result.keepWindow && now-steamRaisedAt_>15000) {
         if(launchCover_)launchCover_->withdraw(QStringLiteral("Steam is showing a window the user must see"));
         steamRaisedAt_=now;
+        if(result.keepIsSignIn)steamSignInRaised_=true;
         steamhide::raiseWindow(result.keepWindow);
         qInfo().noquote()<<QStringLiteral("steam hide: left \"%1\" on screen and brought it forward (%2)").arg(result.keepTitle,result.keepIsSignIn?QStringLiteral("sign-in"):QStringLiteral("message"));
         notify(QObject::tr("Steam"),result.keepIsSignIn?QObject::tr("Steam needs you to sign in"):QObject::tr("Steam is showing a message"));

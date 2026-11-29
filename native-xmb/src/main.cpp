@@ -1620,6 +1620,34 @@ int main(int argc,char** argv) {
         qInfo().noquote()<<QString("kiosk: frameless fullscreen on display %1 (%2), %3x%4")
             .arg(QGuiApplication::screens().indexOf(kioskScreen)).arg(kioskScreen->name())
             .arg(kioskScreen->geometry().width()).arg(kioskScreen->geometry().height());
+#ifdef Q_OS_WIN
+        // Kiosk focus guard (audit/KIOSK-FOCUS.md). The XMB starts from the logon task or the watchdog, so it is not the
+        // foreground process, and at boot Steam's own start-up window (and Windows' own popups) can take the foreground
+        // first. Pad and key input only reaches the XMB while it is the foreground window, so a pad that is "connected" does
+        // nothing until someone clicks the screen. For the first 45 s the guard takes the foreground back once a second
+        // when another process holds it. It stops for good once a game runs or once the XMB has deliberately raised a Steam
+        // sign-in window the owner has to answer, and it never runs outside kiosk mode.
+        auto* focusGuard=new QTimer(&app);
+        focusGuard->setInterval(1000);
+        QObject::connect(focusGuard,&QTimer::timeout,&app,[focusGuard,&window,view,&shell,ticks=0,lastFg=QString{}]() mutable {
+            if(++ticks>45 || shell.titleRunning() || shell.steamSignInRaised()) {
+                qInfo().noquote()<<QString("kiosk: focus guard done after %1 s").arg(ticks);
+                focusGuard->stop();focusGuard->deleteLater();return;
+            }
+            const HWND fg=GetForegroundWindow();
+            DWORD pid=0;if(fg)GetWindowThreadProcessId(fg,&pid);
+            if(fg && pid==GetCurrentProcessId())return;   // the XMB (or one of its own windows) is in front
+            wchar_t title[96]{};if(fg)GetWindowTextW(fg,title,95);
+            const QString who=fg?QString("pid=%1 title=\"%2\"").arg(pid).arg(QString::fromWCharArray(title)):QStringLiteral("none");
+            xmb::bringWindowForward(&window,view);
+            const HWND after=GetForegroundWindow();
+            DWORD afterPid=0;if(after)GetWindowThreadProcessId(after,&afterPid);
+            if(who!=lastFg || afterPid==GetCurrentProcessId())   // log a change of holder, and every success
+                qInfo().noquote()<<QString("kiosk: focus guard: %1 held the foreground; XMB %2").arg(who,afterPid==GetCurrentProcessId()?QStringLiteral("took it back"):QStringLiteral("could not take it yet"));
+            lastFg=who;
+        });
+        focusGuard->start();
+#endif
     } else if(startWindowed)window.show();
     else if(shell.fullscreen())window.showFullScreen();else window.show();
     if(window.screen())qInfo()<<"native display refresh:"<<window.screen()->refreshRate()<<"Hz";
