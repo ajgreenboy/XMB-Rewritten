@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -438,6 +439,11 @@ quint64 SpotifyClient::shuffle(const QString& deviceId, bool on) {
     QString query = deviceQuery(deviceId);
     query += (query.isEmpty() ? QStringLiteral("?") : QStringLiteral("&")) + (on ? QStringLiteral("state=true") : QStringLiteral("state=false"));
     return enqueue(Kind::Command, QStringLiteral("PUT"), QStringLiteral("/me/player/shuffle") + query);
+}
+quint64 SpotifyClient::transfer(const QString& deviceId) {
+    const QByteArray body = QJsonDocument(QJsonObject{{QStringLiteral("device_ids"), QJsonArray{deviceId}},
+                                                      {QStringLiteral("play"), true}}).toJson(QJsonDocument::Compact);
+    return enqueue(Kind::Command, QStringLiteral("PUT"), QStringLiteral("/me/player"), body);
 }
 quint64 SpotifyClient::pause(const QString& deviceId) { return enqueue(Kind::Command, QStringLiteral("PUT"), QStringLiteral("/me/player/pause") + deviceQuery(deviceId)); }
 quint64 SpotifyClient::next(const QString& deviceId) { return enqueue(Kind::Command, QStringLiteral("POST"), QStringLiteral("/me/player/next") + deviceQuery(deviceId)); }

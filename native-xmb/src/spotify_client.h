@@ -77,6 +77,8 @@ public:
     quint64 play(const QString& deviceId, const QString& contextUri, const QString& offsetUri, const QStringList& uris,
                  int offsetPosition = -1);
     quint64 shuffle(const QString& deviceId, bool on);
+    // Moves the account's playback to `deviceId` and keeps it playing (PUT /me/player).
+    quint64 transfer(const QString& deviceId);
     quint64 pause(const QString& deviceId);
     quint64 next(const QString& deviceId);
     quint64 previous(const QString& deviceId);

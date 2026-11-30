@@ -117,3 +117,19 @@ Signed in with the owner's own client id on a Premium account (redirect `http://
   track started "elsewhere"; the Now Playing row read "Elsewhere Song - Stub Artist - playing on Stub Phone" within
   one poll.
 - Still true: this app is a Connect remote, not a Connect speaker. Other devices cannot pick the XMB as a target.
+
+## This PC: the desktop app as the speaker (2026-11-29)
+
+Other devices cannot play to this app (it is a Connect remote). The Spotify desktop app on the same PC is an official
+Connect speaker, so the root page now has a **This PC** row right under Now Playing:
+
+- The account's device list (`GET /me/player/devices`) is read when the page opens and every 30 s while it stays open.
+  This PC is the `Computer` device named after this machine (Spotify's default device name). The log line
+  `spotify: this PC (<host>) listed|app not running|app running, not listed; account devices: ...` names every device
+  so a missing speaker can be explained.
+- Listed: Cross moves playback here (`PUT /me/player {"device_ids":[id],"play":true}`).
+- Not running: Cross starts `%APPDATA%\Spotify\Spotify.exe --minimized` (or the `spotify:` URI for the Store build) and
+  checks again 6 s and 15 s later.
+- Running but not listed: the page says the app here is signed in to another account or still connecting.
+- Stub check (not committed): the stub listed a phone and a Computer named after this PC; the row was found and Cross
+  sent `{"device_ids":["dev-pc"],"play":true}`.

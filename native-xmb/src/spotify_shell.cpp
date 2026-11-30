@@ -15,8 +15,21 @@
 #include "glyphs.h"
 #include "service_icons.h"
 #include "media_controls.h"
+#include <QDesktopServices>
 #include <QDir>
+#include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QSysInfo>
+#include <QUrl>
 #include <QRandomGenerator>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <tlhelp32.h>
+#endif
 #include <QRegularExpression>
 #include <QTimer>
 #include <algorithm>
@@ -30,6 +43,35 @@ Entry spotifyRow(QString id,QString title,Action action,QString value={},QString
     return entry;
 }
 Entry withIcon(Entry entry,const QImage& icon) { entry.artwork=icon;entry.iconSized=true;return entry; }
+
+// The Spotify desktop app is this PC's Connect speaker. The classic installer puts it in %APPDATA%\Spotify; the
+// Microsoft Store build has no fixed path and is started through its spotify: URI instead.
+QString spotifyDesktopExe() {
+    const QString path=QDir(qEnvironmentVariable("APPDATA")).filePath(QStringLiteral("Spotify/Spotify.exe"));
+    return QFileInfo(path).isFile()?path:QString();
+}
+bool spotifyDesktopRunning() {
+#ifdef _WIN32
+    HANDLE snap=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+    if(snap==INVALID_HANDLE_VALUE)return false;
+    PROCESSENTRY32W entry{};entry.dwSize=sizeof(entry);
+    bool found=false;
+    for(BOOL ok=Process32FirstW(snap,&entry);ok && !found;ok=Process32NextW(snap,&entry))
+        found=_wcsicmp(entry.szExeFile,L"Spotify.exe")==0;
+    CloseHandle(snap);
+    return found;
+#else
+    return false;
+#endif
+}
+QString thisPcDetail(int state) {
+    switch(state) {
+    case 1:return QObject::tr("Ready: your phone and other devices can play to it");
+    case 2:return QObject::tr("Spotify is not running on this PC. Cross starts it");
+    case 3:return QObject::tr("Spotify here is not on your account's device list: signed in to another account, or still connecting");
+    default:return QObject::tr("Checking...");
+    }
+}
 
 QString nowPlayingText(const SpotifyNowPlaying& state) {
     if(state.track.isEmpty())return QObject::tr("Nothing is playing on Spotify.");
@@ -46,7 +88,9 @@ void Shell::initSpotify() {
     // Spotify page is open instead of only when the page opens.
     connect(&spotifyPoll_,&QTimer::timeout,this,[this]{
         if(!spotify_.signedIn() || diagnostics::safeMode())return;
-        if(std::any_of(pages_.cbegin(),pages_.cend(),[](const Page& p){return !p.spotify.isEmpty();}))spotify_.nowPlaying();
+        if(!std::any_of(pages_.cbegin(),pages_.cend(),[](const Page& p){return !p.spotify.isEmpty();}))return;
+        spotify_.nowPlaying();
+        if(++spotifyPollTicks_%6==0)probeSpotifyThisPc();   // the device list every 30 s
     });
     spotifyPoll_.start(5000);
     spotify_.configure(dataDirectory_);
@@ -73,8 +117,9 @@ void Shell::initSpotify() {
         if(spotify_.signedIn() && rootOpen && spotifyPlaylists_.isEmpty() && !spotifyPlaylistsRequest_) {
             spotifyPlaylistsRequest_=spotify_.playlists();
             spotify_.nowPlaying();
+            probeSpotifyThisPc();
         }
-        if(!spotify_.signedIn()){spotifyPlaylists_.clear();spotifyNowPlaying_={};}
+        if(!spotify_.signedIn()){spotifyPlaylists_.clear();spotifyNowPlaying_={};spotifyThisPcId_.clear();spotifyThisPcState_=0;}
         refreshSpotifyRoot();emit changed();
     });
     connect(&spotify_,&SpotifyClient::failed,this,[this](quint64 request,const QString& message){
@@ -135,6 +180,28 @@ void Shell::initSpotify() {
         emit changed();
     });
     connect(&spotify_,&SpotifyClient::devicesReady,this,[this](quint64 request,const QVector<SpotifyDevice>& devices){
+        if(request!=0 && request==spotifyDeviceProbe_) {
+            // This PC's own Spotify: a Computer device named after this machine (Spotify's default device name).
+            spotifyDeviceProbe_=0;
+            const QString host=QSysInfo::machineHostName();
+            QStringList seen;
+            QString id;
+            for(const auto& device:devices) {
+                seen<<QStringLiteral("%1 [%2%3]").arg(device.name,device.type,device.active?QStringLiteral(", active"):QString());
+                if(device.type.compare(QLatin1String("Computer"),Qt::CaseInsensitive)==0
+                   && device.name.compare(host,Qt::CaseInsensitive)==0)id=device.id;
+            }
+            const bool running=spotifyDesktopRunning();
+            const int state=!id.isEmpty()?1:running?3:2;
+            if(state!=spotifyThisPcState_ || id!=spotifyThisPcId_)
+                qInfo().noquote()<<QStringLiteral("spotify: this PC (%1) %2; account devices: %3").arg(host,
+                    state==1?QStringLiteral("listed"):state==2?QStringLiteral("app not running"):QStringLiteral("app running, not listed"),
+                    seen.isEmpty()?QStringLiteral("none"):seen.join(QStringLiteral("; ")));
+            const bool changedState=state!=spotifyThisPcState_;
+            spotifyThisPcId_=id;spotifyThisPcState_=state;
+            if(changedState){refreshSpotifyRoot();emit changed();}
+            return;
+        }
         if(request!=spotifyDevicesRequest_)return;
         spotifyDevicesRequest_=0;loading_=false;status_.clear();
         QVector<SpotifyDevice> usable;
@@ -195,6 +262,8 @@ QVector<Entry> Shell::spotifyRootRows() {
     auto now=withIcon(spotifyRow(QStringLiteral("spotify:now"),QObject::tr("Now Playing"),Action::SpotifyNowPlaying,{},nowPlayingText(spotifyNowPlaying_)),serviceIcons::spotify());
     now.artworkUrl=spotifyNowPlaying_.image;
     rows.push_back(std::move(now));
+    rows.push_back(withIcon(spotifyRow(QStringLiteral("spotify:this-pc"),QObject::tr("This PC"),Action::SpotifyDevice,
+        QStringLiteral("this-pc"),thisPcDetail(spotifyThisPcState_)),glyphs::device(QStringLiteral("Computer"))));
     rows.push_back(withIcon(spotifyRow(QStringLiteral("spotify:liked"),QObject::tr("Liked Songs"),Action::SpotifyLiked,{},QObject::tr("Your saved tracks")),glyphs::likedSongs()));
     for(const auto& playlist:spotifyPlaylists_) {
         auto row=spotifyRow(QStringLiteral("spotify:playlist:")+playlist.id,playlist.name,Action::SpotifyPlaylist,playlist.id,
@@ -245,6 +314,7 @@ void Shell::openSpotify() {
     if(spotify_.signedIn()) {
         spotifyPlaylistsRequest_=spotify_.playlists();
         spotify_.nowPlaying();
+        probeSpotifyThisPc();
     }
     qInfo().noquote()<<"spotify: page opened;"<<(spotify_.configured()?(spotify_.signedIn()?"signed in":"signed out"):"not configured");
 }
@@ -306,6 +376,41 @@ void Shell::spotifyPlayOn(const QString& deviceId,const QString& deviceName) {
     emit changed();
 }
 
+void Shell::probeSpotifyThisPc() {
+    if(!spotify_.signedIn() || spotifyDeviceProbe_ || diagnostics::safeMode())return;
+    spotifyDeviceProbe_=spotify_.devices();
+}
+
+void Shell::activateSpotifyThisPc() {
+    if(spotifyThisPcState_==1 && !spotifyThisPcId_.isEmpty()) {
+        // Ready: move what is playing to this PC.
+        spotifyCommandRequest_=spotify_.transfer(spotifyThisPcId_);
+        spotifyCommandNote_=QStringLiteral("Spotify");spotifyCommandDetail_=QObject::tr("Playing on this PC");
+        qInfo().noquote()<<"spotify: transfer playback to this PC";
+        QTimer::singleShot(1500,this,[this]{if(spotify_.signedIn())spotify_.nowPlaying();});
+        return;
+    }
+    if(!spotifyDesktopRunning()) {
+        // Start the desktop app minimised so it joins the account as a Connect speaker, then look again.
+        const QString exe=spotifyDesktopExe();
+        const bool started=exe.isEmpty()?QDesktopServices::openUrl(QUrl(QStringLiteral("spotify:")))
+                                        :QProcess::startDetached(exe,{QStringLiteral("--minimized")});
+        qInfo().noquote()<<"spotify: start the desktop app"<<(exe.isEmpty()?QStringLiteral("(spotify: URI)"):exe)<<"started="<<started;
+        if(!started) {
+            showMessage(QObject::tr("Spotify"),QObject::tr("The Spotify app could not be started on this PC. Install it from spotify.com."),MessageKind::Page);
+            emit changed();return;
+        }
+        notify(QObject::tr("Spotify"),QObject::tr("Starting Spotify on this PC..."));
+        for(int ms:{6000,15000})QTimer::singleShot(ms,this,[this]{probeSpotifyThisPc();});
+        return;
+    }
+    showMessage(QObject::tr("This PC"),QObject::tr("Spotify is running on this PC but your account does not list it as a device. "
+        "Make sure the Spotify app here is signed in to the same account as this page and your phone; it can take a minute "
+        "to appear after it starts."),MessageKind::Page);
+    probeSpotifyThisPc();
+    emit changed();
+}
+
 bool Shell::activateSpotify(const Entry& entry) {
     switch(entry.action) {
     case Action::SpotifyApp:openSpotify();return true;
@@ -325,7 +430,9 @@ bool Shell::activateSpotify(const Entry& entry) {
     case Action::SpotifyLiked:openSpotifyList(QStringLiteral("liked"),{},entry.title,{});return true;
     case Action::SpotifyPlaylist:openSpotifyList(QStringLiteral("playlist"),entry.value,entry.title,entry.setting);return true;
     case Action::SpotifyTrack:startSpotifyPlay(entry);return true;
-    case Action::SpotifyDevice:spotifyPlayOn(entry.value,entry.title);return true;
+    case Action::SpotifyDevice:
+        if(entry.value==QLatin1String("this-pc")){activateSpotifyThisPc();return true;}
+        spotifyPlayOn(entry.value,entry.title);return true;
     default:return false;
     }
 }

@@ -986,6 +986,12 @@ private:
     QVector<SpotifyPlaylist> spotifyPlaylists_;
     SpotifyNowPlaying spotifyNowPlaying_;
     QTimer spotifyPoll_;   // re-reads Now Playing every 5 s while a Spotify page is open (playback started elsewhere shows up)
+    // "This PC": the Spotify desktop app on this computer as the Connect speaker other devices play to.
+    // State 0 unknown, 1 listed on the account (ready), 2 app not running, 3 running but not on the account's device list.
+    quint64 spotifyDeviceProbe_=0; int spotifyPollTicks_=0;
+    QString spotifyThisPcId_; int spotifyThisPcState_=0;
+    void probeSpotifyThisPc();
+    void activateSpotifyThisPc();
     QString spotifyPendingContext_,spotifyPendingOffset_,spotifyPendingTitle_,spotifyCommandNote_,spotifyCommandDetail_;
     QStringList spotifyPendingUris_;
     int spotifyPendingPosition_=-1;      // context offset by position when no track uri is chosen
