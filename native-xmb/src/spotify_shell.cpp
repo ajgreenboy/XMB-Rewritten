@@ -42,6 +42,13 @@ QString nowPlayingText(const SpotifyNowPlaying& state) {
 }
 
 void Shell::initSpotify() {
+    // Playback is usually started on a phone or the desktop app, not here, so Now Playing is read again every 5 s while a
+    // Spotify page is open instead of only when the page opens.
+    connect(&spotifyPoll_,&QTimer::timeout,this,[this]{
+        if(!spotify_.signedIn() || diagnostics::safeMode())return;
+        if(std::any_of(pages_.cbegin(),pages_.cend(),[](const Page& p){return !p.spotify.isEmpty();}))spotify_.nowPlaying();
+    });
+    spotifyPoll_.start(5000);
     spotify_.configure(dataDirectory_);
     spotify_.setSessionStore(QDir(dataDirectory_).filePath("spotify/session.bin"));
     spotify_.setImageCache(QDir(dataDirectory_).filePath("spotify/images"));
@@ -88,7 +95,16 @@ void Shell::initSpotify() {
         refreshSpotifyRoot();emit changed();
     });
     connect(&spotify_,&SpotifyClient::nowPlayingReady,this,[this](quint64,const SpotifyNowPlaying& state){
-        spotifyNowPlaying_=state;refreshSpotifyRoot();emit changed();
+        // The 5 s poll lands here too: rebuild and repaint only when what is shown changes (track, state, device, cover).
+        const auto& old=spotifyNowPlaying_;
+        const bool same=old.track==state.track && old.artists==state.artists && old.playing==state.playing
+                        && old.device==state.device && old.image==state.image;
+        spotifyNowPlaying_=state;
+        if(same)return;
+        qInfo().noquote()<<"spotify: now playing"<<(state.track.isEmpty()?QStringLiteral("(nothing)")
+            :QStringLiteral("%1 (%2) on %3").arg(state.track,state.playing?QStringLiteral("playing"):QStringLiteral("paused"),
+                                                state.device.isEmpty()?QStringLiteral("(no device)"):state.device));
+        refreshSpotifyRoot();emit changed();
     });
     connect(&spotify_,&SpotifyClient::tracksReady,this,[this](quint64 request,const QVector<SpotifyTrack>& tracks){
         if(request!=spotifyRequest_)return;

@@ -502,6 +502,18 @@ void SpotifyClient::handle(QNetworkReply* reply, Pending pending, quint64 genera
         send(std::move(pending));
         return;
     }
+    // Spotify's edge answers 500/502/503/504 now and then (seen: "503 Turnstile Unavailable" right after sign-in). A read
+    // is safe to repeat, so it is tried twice more, 1.5 s and 3 s later, before the failure is reported.
+    if ((status == 500 || status == 502 || status == 503 || status == 504) && pending.method == QLatin1String("GET")
+        && pending.transient < 2) {
+        const int delay = 1500 * (pending.transient + 1);
+        ++pending.transient;
+        qInfo().noquote() << "spotify:" << pending.method << pending.url.path() << "->" << status << "retry in" << delay << "ms";
+        QTimer::singleShot(delay, this, [this, pending = std::move(pending), generation]() mutable {
+            if (generation == generation_) send(std::move(pending));
+        });
+        return;
+    }
     if (status == 0) { fail(pending.request, tr("Spotify could not be reached (%1).").arg(reply->errorString()));return; }
     const auto object = QJsonDocument::fromJson(bytes).object();
     const QString reason = object.value(QStringLiteral("error")).toObject().value(QStringLiteral("reason")).toString();

@@ -985,6 +985,7 @@ private:
     quint64 spotifyRequest_=0,spotifyPlaylistsRequest_=0,spotifyDevicesRequest_=0,spotifyCommandRequest_=0;
     QVector<SpotifyPlaylist> spotifyPlaylists_;
     SpotifyNowPlaying spotifyNowPlaying_;
+    QTimer spotifyPoll_;   // re-reads Now Playing every 5 s while a Spotify page is open (playback started elsewhere shows up)
     QString spotifyPendingContext_,spotifyPendingOffset_,spotifyPendingTitle_,spotifyCommandNote_,spotifyCommandDetail_;
     QStringList spotifyPendingUris_;
     int spotifyPendingPosition_=-1;      // context offset by position when no track uri is chosen

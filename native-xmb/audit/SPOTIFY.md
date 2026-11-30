@@ -105,3 +105,15 @@ Signed in with the owner's own client id on a Premium account (redirect `http://
   track, shuffle on), **Open**.
 
 **Not verified:** the Liked Songs queue path on a real device, and a free (non-Premium) account.
+
+## Now Playing refresh and transient errors (2026-11-29)
+
+- Now Playing was read only when the page opened and after this app's own commands, so playback started on a phone
+  or the desktop app never appeared. `GET /me/player` now runs every 5 s while any Spotify page is open; the page is
+  rebuilt only when the track, state, device or cover changes, and each change logs `spotify: now playing ...`.
+- The HTPC's first sign-in met `503 Turnstile Unavailable` on `/me` and `/me/playlists`. A GET that answers
+  500/502/503/504 is now retried twice, 1.5 s and 3 s later, before the failure is shown.
+- Checked against a local stub (not committed): `/me` 503, 503, then 200 at +1.5 s and +3 s; `/me/player` 204 and then a
+  track started "elsewhere"; the Now Playing row read "Elsewhere Song - Stub Artist - playing on Stub Phone" within
+  one poll.
+- Still true: this app is a Connect remote, not a Connect speaker. Other devices cannot pick the XMB as a target.

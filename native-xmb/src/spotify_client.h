@@ -95,7 +95,7 @@ signals:
 private:
     enum class Kind { Me, Playlists, PlaylistTracks, Liked, Devices, NowPlaying, Command };
     struct Pending {
-        Kind kind; QString method; QUrl url; QByteArray body; quint64 request; int pages = 0; bool retried = false;
+        Kind kind; QString method; QUrl url; QByteArray body; quint64 request; int pages = 0; bool retried = false; int transient = 0;
         QVector<SpotifyPlaylist> playlists; QVector<SpotifyTrack> tracks; QString fallbackPath;
     };
     QNetworkAccessManager* network_ = nullptr;
