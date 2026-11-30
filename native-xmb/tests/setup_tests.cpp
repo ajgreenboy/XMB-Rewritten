@@ -43,6 +43,24 @@ int main(int argc,char** argv) {
     loaded=xmb::setup::loadConfig(config);
     check(loaded.value("vshModules").toString()=="C:\\PS3\\vsh_module" && loaded.value("dataDir").toString()=="C:\\PS3\\data"
           && loaded.value("devFlash").toString()=="C:\\PS3\\dev_flash" && loaded.value("display").toInt()==1,"config keeps old keys and adds new");
+    // saveConfig creates its folder (the per-user config folder may not exist yet)
+    const QString nested=tmp.filePath("cfg/re-ps3-native/xmb-config.json");
+    check(xmb::setup::saveConfig(nested,QJsonObject{{"devFlash","/x"}}) && QFile::exists(nested),"save config creates its folder");
+#ifndef Q_OS_WIN
+    // GitHub issue #9: inside an AppImage (read-only mount under /tmp) the config goes to the per-user config folder,
+    // never beside the executable.
+    {
+        const QByteArray oldConfig=qgetenv("XMB_CONFIG"),oldAppImage=qgetenv("APPIMAGE"),oldXdg=qgetenv("XDG_CONFIG_HOME");
+        qunsetenv("XMB_CONFIG");qputenv("APPIMAGE","/tmp/XMB-Rewritten-x86_64.AppImage");
+        qputenv("XDG_CONFIG_HOME",tmp.filePath("xdg-config").toUtf8());
+        const QString path=xmb::setup::configPath();
+        check(path.startsWith(tmp.filePath("xdg-config")) && path.endsWith("/xmb-config.json"),"AppImage config is per-user, not beside the exe");
+        check(!path.startsWith(QCoreApplication::applicationDirPath()+"/"),"AppImage config is not in the program folder");
+        if(oldConfig.isNull())qunsetenv("XMB_CONFIG");else qputenv("XMB_CONFIG",oldConfig);
+        if(oldAppImage.isNull())qunsetenv("APPIMAGE");else qputenv("APPIMAGE",oldAppImage);
+        if(oldXdg.isNull())qunsetenv("XDG_CONFIG_HOME");else qputenv("XDG_CONFIG_HOME",oldXdg);
+    }
+#endif
     // firmware check
     const QString flash=tmp.filePath("dev_flash");
     check(!xmb::setup::checkFirmware(flash).exists && !xmb::setup::checkFirmware(flash).ok,"missing folder");

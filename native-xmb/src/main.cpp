@@ -1084,7 +1084,13 @@ int main(int argc,char** argv) {
     if(!parser.isSet("dev-flash")) {
         if(!interactiveLaunch)parser.showHelp(2);
         devFlashPath=configPathValue("devFlash");
-        if(devFlashPath.isEmpty())devFlashPath=QDir(QCoreApplication::applicationDirPath()).filePath("dev_flash");
+        if(devFlashPath.isEmpty()) {
+            // Beside the exe when firmware is there; otherwise <data>/dev_flash, where the in-XMB download unpacks it
+            // (an AppImage's own folder is a read-only mount, GitHub issue #9).
+            const QString beside=QDir(QCoreApplication::applicationDirPath()).filePath("dev_flash");
+            const QString inData=QDir(data).filePath("dev_flash");
+            devFlashPath=(!QFileInfo(beside+"/vsh/resource").isDir() && QFileInfo(inData+"/vsh/resource").isDir())?inData:beside;
+        }
         qInfo().noquote()<<"dev_flash:"<<QDir::toNativeSeparators(devFlashPath)<<"(from xmb-config.json or the default beside the exe)";
     }
     if(parser.isSet("inventory")) {

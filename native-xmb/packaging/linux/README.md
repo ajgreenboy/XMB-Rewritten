@@ -79,10 +79,13 @@ There is **no firmware inside the AppImage**, matching the Windows convention. T
 `dev_flash` (icons, text, fonts, sounds) from a folder you supply:
 
 - **`--dev-flash <dir>`** — the primary path (used above).
-- The first-run setup (it runs automatically when no `dev_flash` is found) lets you pick the folder; its
-  "save to `xmb-config.json` next to the program" writes beside the executable, which is read-only inside
-  an AppImage, so **point `XMB_CONFIG` at a writable file** to persist that choice, e.g.
-  `XMB_CONFIG="$HOME/.config/re-ps3/xmb-config.json"`. Without that, pass `--dev-flash` each launch.
+- The first-run setup (it runs automatically when no `dev_flash` is found) lets you pick the folder or download
+  Sony's system software, which it unpacks into the data directory (`<data>/dev_flash`, below). The choice is
+  saved to `xmb-config.json` in the per-user config folder (`$XDG_CONFIG_HOME/re-ps3-native`, else
+  `~/.config/re-ps3-native`) whenever the program runs as an AppImage or its own folder is not writable; an
+  AppImage's folder is a read-only mount under `/tmp` (GitHub issue #9). `XMB_CONFIG` still overrides the path.
+- With no `--dev-flash` and no saved folder, the program looks beside the executable and then in
+  `<data>/dev_flash`, so a downloaded firmware is found on the next launch without any setting.
 - `xmb-config.json` accepts `devFlash` and `dataDir`; paths that are not absolute are resolved relative to
   the executable (so use absolute paths on Linux).
 

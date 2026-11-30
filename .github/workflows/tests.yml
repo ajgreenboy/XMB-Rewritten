@@ -250,8 +250,8 @@ jobs:
             -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
             -DXMB_RUST_FIRMWARE_CRYPTO=ON -DXMB_USE_RUST_EDGE=ON \
             -DXMB_STEAM_LINUX_BUILD_TESTS=ON -DXMB_SYSTEM_POWER_BUILD_TESTS=ON \
-            -DXMB_STEAM_VDF_BUILD_TESTS=ON -DXMB_RAF_BUILD_TESTS=ON -DXMB_TROPHY_BUILD_TESTS=ON
-          cmake --build out/linux --parallel --target re-ps3-native xmb-manager xmb-firmware-rust-parity-tests xmb-steam-linux-tests xmb-system-power-tests xmb-steam-vdf-tests xmb-raf-tests xmb-trophy-tests
+            -DXMB_STEAM_VDF_BUILD_TESTS=ON -DXMB_RAF_BUILD_TESTS=ON -DXMB_TROPHY_BUILD_TESTS=ON -DXMB_SETUP_BUILD_TESTS=ON
+          cmake --build out/linux --parallel --target re-ps3-native xmb-manager xmb-firmware-rust-parity-tests xmb-steam-linux-tests xmb-system-power-tests xmb-steam-vdf-tests xmb-raf-tests xmb-trophy-tests xmb-setup-tests
 
       - name: Run Linux and Rust parity test runners
         env:
@@ -264,3 +264,4 @@ jobs:
           ./out/linux/xmb-steam-vdf-tests
           ./out/linux/xmb-raf-tests
           ./out/linux/xmb-trophy-tests
+          ./out/linux/xmb-setup-tests

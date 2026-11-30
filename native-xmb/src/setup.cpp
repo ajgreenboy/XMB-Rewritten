@@ -34,7 +34,20 @@ bool introEnabled(const IntroInputs& in) {
 
 QString configPath() {
     if(qEnvironmentVariableIsSet("XMB_CONFIG"))return qEnvironmentVariable("XMB_CONFIG");   // tests and scratch runs
-    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("xmb-config.json"));
+    const QString beside=QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("xmb-config.json"));
+#ifndef Q_OS_WIN
+    // An AppImage runs from a read-only mount under /tmp (GitHub issue #9: the firmware downloaded and unpacked into the
+    // data folder, then saving its path beside the exe failed with "Read-only file system"). Off Windows the config
+    // lives beside the exe only when that folder is writable and this is not an AppImage; otherwise in the per-user
+    // config folder ($XDG_CONFIG_HOME/re-ps3-native, ~/.config/re-ps3-native).
+    const bool appImage=qEnvironmentVariableIsSet("APPIMAGE") || qEnvironmentVariableIsSet("APPDIR");
+    if(appImage || !QFileInfo(QCoreApplication::applicationDirPath()).isWritable()) {
+        QString dir=QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+        if(dir.isEmpty())dir=QDir(QDir::homePath()).filePath(QStringLiteral(".config/re-ps3-native"));
+        return QDir(dir).filePath(QStringLiteral("xmb-config.json"));
+    }
+#endif
+    return beside;
 }
 QJsonObject loadConfig(const QString& path) {
     QFile file(path);
@@ -43,6 +56,7 @@ QJsonObject loadConfig(const QString& path) {
     return doc.isObject()?doc.object():QJsonObject{};
 }
 bool saveConfig(const QString& path,const QJsonObject& config,QString* error) {
+    QDir().mkpath(QFileInfo(path).absolutePath());   // the per-user config folder may not exist yet
     QSaveFile file(path);
     if(!file.open(QIODevice::WriteOnly)){if(error)*error=file.errorString();return false;}
     file.write(QJsonDocument(config).toJson());
