@@ -130,3 +130,23 @@ Failing gating regions, and what each is:
 Score: **17 of 22** with no gating failure (target 16). Still failing: the Settings and Network item label rows (the console scores 0.745 against itself on that row because the ribbon crosses it; the text itself aligns within 3 px and needs a background-insensitive text measure), column-psn (out of scope), page-network-connection-settings (a different page: this build shows the adapters' live settings, the console its setup wizard), theme-list (the console lists a Classic theme this build has no asset for).
 
 The 37 named-state self-baselines were rebaselined for the icon tint and the PS panel after checking that every changed pixel sits in the item-icon column (x 240-720), the PS panel, or the compositor title bar of the two in-game states; backup kept outside the repository.
+
+## 10. Correction, and the text measure (2026-11-30)
+
+**Correction.** The "same column 4 minutes apart" pair in section 8 was not the same state: `back-game2.png` is the Video
+column (BD Data Utility focused), `at-game.png` the Game column. The genuine pair is `root` and `back-game` (Game column,
+Corrupted Data focused, about a minute apart): **frame SSIM 0.892**, bands 360-480 / 480-600 / 600-720 at 0.801 / 0.743 /
+0.704, every other band 0.93-0.99. The conclusion stands (the whole frame cannot reach 0.90 even console against console,
+and the loss is the ribbon band), only the number changes; the item label row is 18.58 dB / 0.780 console against console,
+not 0.745.
+
+**Text measure** (`work/text-metric.ts`, owner's go-ahead). A region with `"metric": "text"` is scored on the high-passed
+text (luma minus a 19 px box blur, which keeps glyphs and glow and drops the cloth): `textPsnr` over the reference's glyph
+cores dilated 3 px, and `glyphIoU` of the two frames' glyph cores (high-pass above 40, specks under 24 px dropped as
+particles). Console against console on the Game label: textPsnr 19.21, glyphIoU 0.743. The column label regions on
+Settings, TV and Network are now `item label text` (crop 560,440 640x70) at textPsnr >= 17.0 and glyphIoU >= 0.60, just
+under that variation.
+
+**Finding.** Every column's focused label sat **3 px left** of the console's (best shift +3, 0 rows, on Settings, Network,
+Users and Music: textPsnr 12-13 -> 18-20, glyphIoU 0.17-0.25 -> 0.62-0.75). The top-level label origin moves from icon
+centre +113 to +116.

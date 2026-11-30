@@ -3893,7 +3893,7 @@ void View::drawScene(QPainter& p) {
                 // Sweep 8 item 2: a depth-1 item row's label sits icon-centre+111 (740 = 629+111), not the top
                 // level's +113, so the item-row gutter is the 64 px icon shift plus 111.
                 const double labelX=(entry.friendRow && behind<.001 && level==0)?iconX+friendsui::kNameOffsetX
-                    :kColumnX+((tile && behind<.001)?173:level==0?113:(itemRow?itemShift+111.:60.))+ahead*210+offset;
+                    :kColumnX+((tile && behind<.001)?173:level==0?116:(itemRow?itemShift+111.:60.))+ahead*210+offset;   // 2026-11-29 refs: +116 (text-measure best shift +3 on four columns)
                 const double alpha=(.455+.545*focus)*(entry.disabled?.55:1.);
                 // A row's own value wins when it sets one (the sign-in page's fields: server URL, user name and
                 // the password as dots). Every other row leaves Entry::fieldValue empty, so this falls through to

@@ -51,6 +51,7 @@
 // Nothing in this tool launches RPCS3: the reference rig belongs to the capture agent (P0.3).
 
 import { decodePng, psnr, ssim, type Crop, type PngImage } from './ab-compare';
+import { textScore } from './text-metric';
 import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -71,8 +72,11 @@ type Region = {
   contentDiffersReason?: string;
   phaseVaries?: boolean;
   phaseVariesReason?: string;
+  metric?: 'text';
+  textPsnrDb?: number;
+  glyphIoU?: number;
 };
-type Stage ={ catalogueId?: string; rowIndex?: number };
+type Stage = { catalogueId?: string; rowIndex?: number };
 type Route = {
   column?: string;
   waits?: number;
@@ -344,6 +348,13 @@ function loadCatalogue(): Catalogue {
       // phaseVaries: only the whole frame, only with a reason, and only when the state gates the picture outside the
       // moving band instead (two required regions above and below it). The ribbon is a live cloth: the console does not
       // match itself a few minutes later, so the whole frame is measured and reported but not gated (--strict gates it).
+      // metric "text": only with its own two budgets (work/text-metric.ts), never on the frame.
+      if (region.metric !== undefined) {
+        if (region.metric !== 'text' || region.name === 'frame')
+          fail(`${state.id}: ${region.name}: metric may only be "text", and not on the frame region`);
+        if (typeof region.textPsnrDb !== 'number' || typeof region.glyphIoU !== 'number')
+          fail(`${state.id}: ${region.name}: metric "text" needs numeric textPsnrDb and glyphIoU`);
+      }
       if (region.phaseVaries !== undefined) {
         if (region.phaseVaries !== true || region.name !== 'frame')
           fail(`${state.id}: ${region.name}: phaseVaries may only be true, and only on the frame region`);
@@ -1276,9 +1287,20 @@ function scoreCell(state: State, record: RunManifest['cells'][number], refs: Ref
           continue;
         }
         const budget = budgetFor(state, refs, region);
-        const p = psnr(ref, image, region.crop as Crop);
-        const s = ssim(ref, image, region.crop as Crop);
-        const pass = p >= budget.psnrDb && s >= budget.ssim;
+        // metric "text" (work/text-metric.ts): the region is scored on the high-passed text and its glyph overlap, so the
+        // ribbon behind a label does not decide it. psnr carries textPsnr and ssim carries glyphIoU; the budget is the
+        // region's own textPsnrDb / glyphIoU (set just under the console's own capture-to-capture variation).
+        let p: number, s: number, pass: boolean;
+        if (region.metric === 'text') {
+          const t = textScore(ref, image, region.crop as Crop);
+          p = t.textPsnr; s = t.glyphIoU;
+          budget.psnrDb = region.textPsnrDb!; budget.ssim = region.glyphIoU!;
+          pass = p >= budget.psnrDb && s >= budget.ssim;
+        } else {
+          p = psnr(ref, image, region.crop as Crop);
+          s = ssim(ref, image, region.crop as Crop);
+          pass = p >= budget.psnrDb && s >= budget.ssim;
+        }
         const required = region.required === true || region.name === 'frame';
         // A phaseVaries frame is reported the way a content-differs region is: measured, informative, gated by --strict.
         const contentDiffers = region.contentDiffers === true || region.phaseVaries === true;
