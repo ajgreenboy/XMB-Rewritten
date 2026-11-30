@@ -588,6 +588,7 @@ void Shell::activateSeerr(const Entry& entry) {
     }
     if(pages_.isEmpty() || pages_.last().seerr.isEmpty())return;
     const QString active=pages_.last().seerr;
+    if(command==QLatin1String("downloads")){openSteamDownloads(true);return;}
     if(command==QLatin1String("sab")) {
         if(pages_.size()>=32)return;
         ui.sabEdit=seerrConfig::loadSab(dataDirectory_);ui.error.clear();
@@ -728,6 +729,8 @@ void Shell::refreshSeerrPage() {
         add(QStringLiteral("seerr:save"),tr("Save Configuration"),QStringLiteral("save"),tr("Save the server and API key securely on this device."));
         if(!ui.connection.isEmpty())add(QStringLiteral("seerr:connection"),tr("Connection"),QString(),ui.connection);
         if(!ui.error.isEmpty())add(QStringLiteral("seerr:error"),tr("Status"),QString(),ui.error);
+        add(QStringLiteral("seerr:downloads"),tr("Downloads"),QStringLiteral("downloads"),tr("Requests that are downloading or waiting, with their transfer state."));
+        page.entries.last().disabled=ui.configDirty || ui.server.isEmpty() || ui.apiKey.isEmpty();
         add(QStringLiteral("seerr:download-client"),tr("Download Client"),QStringLiteral("sab"),tr("Optional SABnzbd controls for Seerr transfers."));
     } else if(token.startsWith(QStringLiteral("search:"))) {
         page.title=tr("Search: %1").arg(ui.searchTerm);

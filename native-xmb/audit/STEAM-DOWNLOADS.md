@@ -563,3 +563,25 @@ SteamCMD's own output (`Update state (0x61) downloading, progress: 43.00 (410 / 
 - the information panel of a job row shows its status, task, app id and folder;
 - the old hand-off remains: when SteamCMD is not set up, an install is still `steam://install/<id>` and its progress is
   still read from the client's manifests exactly as sections 1 to 10 describe.
+
+## 12. Start and resume from the XMB; Seerr on its own page (2026-11-29)
+
+- **Start and resume.** A Steam client row on Download Management offers **Resume Download** when the title is paused and
+  **Start Download** when it is queued or only waiting on an update (Triangle). Both run the client console's
+  `steam.exe +app_install <id>` (audit/STEAM-CLI.md), which reaches the running client and needs no second login and no
+  dialog. A not-installed title's Cross in the Game column now does the same when SteamCMD is not set up; the old
+  `steam://install/<id>` hand-off remains when steam.exe cannot be found, or with `XMB_STEAM_INSTALL_URL=1`.
+- **Outcome read-back.** Twenty seconds after the request the XMB reads what Steam appended to `logs/content_log.txt`.
+  A `Failed installing AppID <id> (<reason>)` line becomes a notification naming the reason ("No subscription" reads as
+  "the Steam account signed in now does not own it"); otherwise a title that is still neither moving nor installed says
+  so plainly. Log lines: `steam downloads: start|resume app=<id> via +app_install started=1`, then
+  `steam downloads: steam refused app=<id>: <reason>` or `steam downloads: after start|resume app=<id> state=<state>`.
+- **No pause.** Steam has no per-title pause command (only the global `app_download_enable`), so no Pause is offered.
+- **HTPC run, 2026-11-29.** `+app_install` on a paused title (flags 514, Update Required + Update Paused) reached the
+  client (`ExecCommandLine` in console_log) and the client answered `Failed installing AppID ... (No subscription)`
+  in content_log: that paused download belonged to the other remembered account. Resume on a title the signed-in
+  account owns is not yet observed.
+- **Seerr apart.** Download Management lists only game work: installer jobs, SteamCMD jobs and the Steam client's queue.
+  Seerr's movie and TV requests moved to their own **Seerr Downloads** page, reached from Seerr > Downloads and, once
+  Seerr is set up, from a Network column row right under Download Management (no row without Seerr, so the column
+  stays the firmware's). The page refreshes Seerr every 5 s and keeps its SABnzbd Pause, Resume and Cancel.

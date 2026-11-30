@@ -313,7 +313,7 @@ enum class OptionCommand { Activate, Information,
     UserAutoLoginTarget,
     // A Jellyfin image subtitle the client cannot draw: re-open the title with that stream burned into a
     // server transcode (MenuOption::index is the server's stream index).
-    SubtitleBurnIn, ReleaseDownloadCancel, ReleaseDownloadRetry, ReleaseDownloadPause, ReleaseDownloadResume, ReleaseDownloadPauseAll, ReleaseDownloadResumeAll, SeerrDownloadPause, SeerrDownloadResume, SeerrDownloadCancel, SeerrDownloadWatch,
+    SubtitleBurnIn, ReleaseDownloadCancel, ReleaseDownloadRetry, ReleaseDownloadPause, ReleaseDownloadResume, ReleaseDownloadPauseAll, ReleaseDownloadResumeAll, SeerrDownloadPause, SeerrDownloadResume, SeerrDownloadCancel, SeerrDownloadWatch, SteamDownloadStart, SteamDownloadResume,
     // A friend row's Triangle menu (friends_ui.h): Profile opens the friend's real profile page; Status and Comment are listed with the reason they cannot act.
     FriendProfile, FriendStatus, FriendComment,
     SortPlaytimeDescending, SortSizeDescending, SortTitleAscending,
@@ -1491,8 +1491,14 @@ private:
     // Download Management (the firmware's seg_dlctrl row): the page's rows are Steam's own download
     // queue through scanSteamDownloads(), kept in the scanner's order and rebuilt in place by F5
     // (audit/STEAM-DOWNLOADS.md section 10).
-    QVector<Entry> steamDownloadRows(QString& error);
-    void openSteamDownloads();
+    // `seerr` picks the page: false is the game queue (installer jobs, SteamCMD jobs and the Steam client's own
+    // downloads), true is Seerr's media requests on a page of their own.
+    QVector<Entry> steamDownloadRows(QString& error,bool seerr=false);
+    void openSteamDownloads(bool seerr=false);
+    // Asks the running Steam client to start or resume one title's download with its console command
+    // `steam.exe +app_install <id>` (audit/STEAM-CLI.md), then re-reads the queue to say whether it moved.
+    void startSteamClientDownload(const QString& appId,const QString& title,bool resume);
+    QHash<QString,QString> steamDownloadStates_;   // download page row app id -> SteamDownload::state
     void reloadSteamDownloads();
     void pollSteamDownloadsBackground();
     void openSteamStoreItemPage(const QString& appId,const QString& fallbackTitle,const QString& fallbackPrice);
@@ -1556,7 +1562,7 @@ private:
     int columnSink_=0;
     // `grouped` is a page the item menu's Group Content level rebuilt into letter folders: `groupedSource` keeps
     // the ungrouped rows so All can put them back without a rescan, and the folders' rows are the same entries.
-    struct Page { QString title; QVector<Entry> entries; int selection=0; quint64 identity=0; QString directory; bool jellyfin=false,jellyfinViews=false,jellyfinSearch=false; QString jellyfinParent; QString jellyfinMusic,jellyfinLibrary; QString jellyfinHome; int jellyfinStart=0; bool downloads=false; QString steamCmd,seerr; bool continuePage=false; bool signIn=false; bool jfSetup=false; bool steamAccounts=false; bool grouped=false; QString groupKey; QVector<Entry> groupedSource; bool sysconfPlugin=false; QString playlistsType,playlistId; QString spotify,spotifyContext; QString dlna; int dlnaServer=-1; QString tailscale; QString wol,ha; bool weather=false; bool systemCheck=false; QString userInfo; int userInfoStep=0; bool browse=false; QString browsePath; QString browseFiles; bool libraryRoot=false; QVector<GameResult> downloadResults; bool gameDetails=false; RawgGameDetails gameDetailsData; int hydraRetryKind=0; QString hydraRetryUrl,hydraRetryName,hydraRetryQuery; quint64 hydraRequest=0; bool downloadHub=false; bool addGame=false; bool installer=false; QString apiKey; };
+    struct Page { QString title; QVector<Entry> entries; int selection=0; quint64 identity=0; QString directory; bool jellyfin=false,jellyfinViews=false,jellyfinSearch=false; QString jellyfinParent; QString jellyfinMusic,jellyfinLibrary; QString jellyfinHome; int jellyfinStart=0; bool downloads=false; bool seerrDownloads=false;QString steamCmd,seerr; bool continuePage=false; bool signIn=false; bool jfSetup=false; bool steamAccounts=false; bool grouped=false; QString groupKey; QVector<Entry> groupedSource; bool sysconfPlugin=false; QString playlistsType,playlistId; QString spotify,spotifyContext; QString dlna; int dlnaServer=-1; QString tailscale; QString wol,ha; bool weather=false; bool systemCheck=false; QString userInfo; int userInfoStep=0; bool browse=false; QString browsePath; QString browseFiles; bool libraryRoot=false; QVector<GameResult> downloadResults; bool gameDetails=false; RawgGameDetails gameDetailsData; int hydraRetryKind=0; QString hydraRetryUrl,hydraRetryName,hydraRetryQuery; quint64 hydraRequest=0; bool downloadHub=false; bool addGame=false; bool installer=false; QString apiKey; };
     QVector<Page> pages_;
     bool psMenu_=false;              // the PS-button system menu is showing
     bool desktopMode_=false;         // the XMB window is hidden for Desktop Mode (main.cpp DesktopMode)

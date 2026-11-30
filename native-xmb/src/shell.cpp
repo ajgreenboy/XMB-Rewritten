@@ -38,6 +38,7 @@
 #include "steam_collections.h"
 #include "steam_overrides.h"
 #include "steam_downloads.h"
+#include "seerr_config.h"
 #include "steam_sort.h"
 #include "steamcmd.h"
 #include "steam_quit.h"
@@ -58,6 +59,8 @@
 #include <QJsonDocument>
 #include <QFile>
 #include <QFileInfo>
+#include <QPointer>
+#include <QRegularExpression>
 #include <QProcess>
 #include <QSet>
 #include <QDirIterator>
@@ -1774,10 +1777,10 @@ QString downloadRowDetail(const SteamDownload& download) {
     if(progress.isEmpty())return state;
     return state+(progress.startsWith(QLatin1Char('('))?QStringLiteral(" "):QStringLiteral(" - "))+progress;
 }
-// Why the row has no pause/resume control: Steam's command surface has none per title
-// (audit/STEAM-CLI.md), so none is offered rather than a button that could not work.
+// What the row's options can do: Steam's console starts or resumes one title (+app_install), but it has no
+// per-title pause (audit/STEAM-CLI.md), so no Pause is offered rather than a button that could not work.
 QString downloadControlNote() {
-    return QStringLiteral("Pause/resume is not supported: Steam has no per-title pause or resume command.");
+    return QStringLiteral("Start/resume from the options menu; pause in Steam (Steam has no per-title pause command).");
 }
 // The information page a row opens: "Title", blank line, then the "Key: value" rows the existing
 // information layout detects (src/view.cpp, drawScene).
@@ -1790,18 +1793,26 @@ QString downloadInformationText(const SteamDownload& download) {
     rows<<QStringLiteral("Status: ")+steamDownloadStateText(download);
     rows<<QStringLiteral("Progress: ")+(counters?downloadProgressText(download):QStringLiteral("Steam has not reported any yet"));
     rows<<QStringLiteral("Steam App ID: ")+download.appId;
-    rows<<QStringLiteral("Pause and Resume: In Steam. This list cannot pause or resume a download");
+    rows<<QStringLiteral("Resume: Triangle > Resume Download. Pause: in Steam (Steam has no per-title pause)");
     return download.title+QStringLiteral("\n\n")+rows.join('\n');
 }
 }
-QVector<Entry> Shell::steamDownloadRows(QString& error) {
+QVector<Entry> Shell::steamDownloadRows(QString& error,bool seerr) {
     error.clear();
+    // Seerr's media requests are their own page: no Steam scan, no game jobs.
+    if(seerr) {
+        QVector<Entry> rows=seerrDownloadRows();
+        if(rows.isEmpty())error=QObject::tr("Seerr is not set up. Set it up in TV/Video Services > Seerr.");
+        return rows;
+    }
     QElapsedTimer timer;timer.start();
     QVector<SteamDownload> downloads=scanSteamDownloads(QString(),&error);
     // SteamCMD's own jobs come first. While one exists the page is not an error page, even when the Steam client's
     // files cannot be read: the job is still real.
-    QVector<Entry> rows=releaseJobRows()+steamCmdJobRows()+seerrDownloadRows();
+    QVector<Entry> rows=releaseJobRows()+steamCmdJobRows();
     if(!rows.isEmpty())error.clear();
+    steamDownloadStates_.clear();
+    for(const auto& download:downloads)steamDownloadStates_.insert(download.appId,download.state);
     const int jobRowCount=int(rows.size());
     rows.reserve(rows.size()+downloads.size());
     const QString cache=QDir(dataDirectory_).filePath("cache/steam");
@@ -1860,11 +1871,11 @@ QVector<Entry> Shell::steamDownloadRows(QString& error) {
     }
     return rows;
 }
-void Shell::openSteamDownloads() {
-    refreshSeerrDownloads();
+void Shell::openSteamDownloads(bool seerr) {
+    if(seerr)refreshSeerrDownloads();
     QString error;
-    auto rows=steamDownloadRows(error);
-    const QString title=QObject::tr("Download Management");
+    auto rows=steamDownloadRows(error,seerr);
+    const QString title=seerr?QObject::tr("Seerr Downloads"):QObject::tr("Download Management");
     if(!error.isEmpty()) {
         qWarning().noquote()<<"steam downloads: page unavailable:"<<error;
         showMessage(title,error,MessageKind::Page);
@@ -1878,9 +1889,74 @@ void Shell::openSteamDownloads() {
         return;
     }
     qInfo().noquote()<<QStringLiteral("steam downloads: page opened with %1 row(s)").arg(rows.size());
-    Page page;page.title=title;page.entries=std::move(rows);page.downloads=true;
+    Page page;page.title=title;page.entries=std::move(rows);page.downloads=true;page.seerrDownloads=seerr;
     pages_.push_back(std::move(page));
     emit changed();
+}
+void Shell::startSteamClientDownload(const QString& appId,const QString& title,bool resume) {
+    bool numeric=false;appId.toULongLong(&numeric);
+    const QString exe=steamRoot_.isEmpty()?QString{}:QDir(steamRoot_).filePath(QStringLiteral("steam.exe"));
+    if(!numeric || exe.isEmpty() || !QFileInfo(exe).isFile()) {
+        showMessage(title,QObject::tr("Steam is not installed, so this download cannot be started."),MessageKind::Page);
+        emit changed();
+        return;
+    }
+    // The client console's install command reaches the running client through a forwarder that exits at once; Steam
+    // queues the title (or picks a paused one back up) in its own download machinery. No second login, no dialog
+    // this build has to answer.
+    // Steam writes the outcome to logs/content_log.txt ("Failed installing AppID <id> (No subscription)"); only what it
+    // appends after this request is read back.
+    const QString contentLog=QDir(steamRoot_).filePath(QStringLiteral("logs/content_log.txt"));
+    const qint64 logOffset=QFileInfo(contentLog).size();
+    const bool started=QProcess::startDetached(exe,{QStringLiteral("+app_install"),appId});
+    qInfo().noquote()<<QStringLiteral("steam downloads: %1 app=%2 via +app_install started=%3")
+        .arg(resume?QStringLiteral("resume"):QStringLiteral("start"),appId).arg(started);
+    if(!started) {
+        showMessage(title,QObject::tr("Steam could not be asked to download this game."),MessageKind::Page);
+        emit changed();
+        return;
+    }
+    notify(QObject::tr("Download Management"),
+           (resume?QObject::tr("Asked Steam to resume %1."):QObject::tr("Asked Steam to download %1.")).arg(title),
+           QStringLiteral("tex_notification_info"));
+    QTimer::singleShot(3000,this,[this]{reloadSteamDownloads();});
+    // Say plainly when Steam did not act on it: the row still paused (or still absent for a new install) after a while.
+    QPointer<Shell> self(this);
+    QTimer::singleShot(20000,this,[self,appId,title,resume,contentLog,logOffset]{
+        if(!self)return;
+        QString failure;
+        QFile log(contentLog);
+        if(log.open(QIODevice::ReadOnly) && log.size()>logOffset && log.seek(logOffset)) {
+            const QString added=QString::fromUtf8(log.read(std::min<qint64>(log.size()-logOffset,1<<20)));
+            const QRegularExpression failed(QStringLiteral("Failed installing AppID %1 \\(([^)]{1,120})\\)").arg(appId));
+            for(auto it=failed.globalMatch(added);it.hasNext();)failure=it.next().captured(1);
+        }
+        if(!failure.isEmpty()) {
+            qInfo().noquote()<<QStringLiteral("steam downloads: steam refused app=%1: %2").arg(appId,failure);
+            const QString why=failure==QLatin1String("No subscription")
+                ?QObject::tr("the Steam account signed in now does not own it")
+                :failure;
+            self->notify(QObject::tr("Download Management"),
+                QObject::tr("Steam could not download %1: %2.").arg(title,why),QStringLiteral("tex_notification_info"));
+            self->reloadSteamDownloads();
+            return;
+        }
+        QString err;
+        const auto now=scanSteamDownloads(self->steamRoot_,&err);
+        if(!err.isEmpty())return;
+        const auto it=std::find_if(now.cbegin(),now.cend(),[&](const SteamDownload& d){return d.appId==appId;});
+        const bool moving=it!=now.cend() && (it->active || it->queued);
+        bool installed=false;
+        if(it==now.cend())for(const auto& g:scanSteam(self->steamRoot_).games)if(g.appId==appId){installed=true;break;}
+        qInfo().noquote()<<QStringLiteral("steam downloads: after %1 app=%2 state=%3")
+            .arg(resume?QStringLiteral("resume"):QStringLiteral("start"),appId,
+                 it==now.cend()?(installed?QStringLiteral("installed"):QStringLiteral("absent")):it->state);
+        if(!moving && !installed)
+            self->notify(QObject::tr("Download Management"),
+                QObject::tr("Steam has not started %1 yet. It may be waiting on a question in the Steam window.").arg(title),
+                QStringLiteral("tex_notification_info"));
+        self->reloadSteamDownloads();
+    });
 }
 void Shell::reloadSteamDownloads() {
     if(pages_.isEmpty() || !pages_.last().downloads)return;
@@ -1888,7 +1964,7 @@ void Shell::reloadSteamDownloads() {
     const QString selected=pages_.last().entries.isEmpty()?QString{}
         :pages_.last().entries[std::clamp(pages_.last().selection,0,int(pages_.last().entries.size())-1)].id;
     QString error;
-    auto rows=steamDownloadRows(error);
+    auto rows=steamDownloadRows(error,pages_.last().seerrDownloads);
     // A refresh replaces the page's rows with the fresh scan, never appends to them, so repeated F5
     // presses cannot grow the list. A queue that emptied meanwhile closes the page and says so rather
     // than leaving rows that no longer describe anything.
@@ -2110,7 +2186,7 @@ void Shell::refreshContent() {
             auto& category=categories_[c];
             const auto selected=category.entries.isEmpty()?QString{}:category.entries[selections_[c]].id;
             category.entries.erase(std::remove_if(category.entries.begin(),category.entries.end(),[](const Entry& e){
-                return e.id.startsWith("steam:") || e.id.startsWith("steam-shortcut:") || e.id.startsWith("steam-folder-") || e.id.startsWith("steam-store") || e.id.startsWith("steam-hub") || e.id.startsWith("custom:") || e.id.startsWith("jellyfin-music:") || e.id=="jellyfin-setup" || e.id=="seerr-home";
+                return e.id.startsWith("steam:") || e.id.startsWith("steam-shortcut:") || e.id.startsWith("steam-folder-") || e.id.startsWith("steam-store") || e.id.startsWith("steam-hub") || e.id.startsWith("custom:") || e.id.startsWith("jellyfin-music:") || e.id=="jellyfin-setup" || e.id=="seerr-home" || e.id=="seerr-downloads";
             }),category.entries.end());
             QVector<Entry> providers,installed,steam;
             QVector<Entry> trailing;   // rows that go after the column's own (Music > Jellyfin Music, under Spotify)
@@ -2240,6 +2316,19 @@ void Shell::refreshContent() {
                 providers.insert(at,std::move(*seerrRow));
             }
             category.entries=installed+providers+steam+category.entries+trailing;
+            // Network: once Seerr is set up its requests get their own row right under Download Management, which stays
+            // the game queue. Without Seerr the column is the firmware's.
+            if(category.id=="network" && qEnvironmentVariable("XMB_NO_SETUP_ROWS")!=QLatin1String("1")) {
+                const auto seerr=seerrConfig::load(dataDirectory_);
+                if(!seerr.server.trimmed().isEmpty() && !seerr.apiKey.isEmpty()) {
+                    int at=int(category.entries.size());
+                    for(int i=0;i<category.entries.size();++i)if(category.entries[i].id==QLatin1String("downloads")){at=i+1;break;}
+                    auto e=item("seerr-downloads",tr("Seerr Downloads"),"tex_dl_manage","explore_category_network",
+                        Action::SteamDownloads,QStringLiteral("seerr"));
+                    e.detail=tr("Movie and TV requests downloading through Seerr");
+                    category.entries.insert(at,std::move(e));
+                }
+            }
             if(category.id=="game") {
                 // Reconcile the Pending Installers row with live artifacts so a
                 // same-session job completion or recovery-manifest discovery adds
@@ -2905,7 +2994,7 @@ Shell::Shell(QString dataDirectory,Assets& assets,QObject* parent):QObject(paren
            qEnvironmentVariable("XMB_STEAM_ACTIVITY")!=QLatin1String("0") && !qEnvironmentVariableIsSet("XMB_DUMP_ENTRIES"))
             pollSteamDownloadsBackground();
         if(pages_.isEmpty() || !pages_.last().downloads || !message_.isEmpty() || optionsOpen_ || mediaOpen_ || busy())return;
-        refreshSeerrDownloads();
+        if(pages_.last().seerrDownloads)refreshSeerrDownloads();
         reloadSteamDownloads();
     });
     downloadsRefresh_.start(5000);
@@ -3764,7 +3853,7 @@ void Shell::activate() {
         else commitSteamLaunch(entry);
         break;
     case Action::SteamFolder:openSteamFolder(entry.value);break;
-    case Action::SteamDownloads:openSteamDownloads();break;
+    case Action::SteamDownloads:openSteamDownloads(entry.value==QLatin1String("seerr"));break;
     case Action::ReleaseGameJob:activateReleaseJob(entry);break;
     case Action::SteamHub: {
         // The folded Steam hub: Store plus All Games, one level under the Game column's Steam folder.
@@ -3846,6 +3935,17 @@ void Shell::activate() {
         // With SteamCMD set up and signed in, the XMB installs the game itself (audit/STEAMCMD.md); otherwise Steam
         // owns the download: opening steam://install/<id> asks the client to install it.
         if(steamCmdReady() && steamcmd::validAppId(entry.value)){steamCmdStartJob(entry.value,entry.title,0);break;}
+        // The running client installs it through its console command, with no install dialog to answer
+        // (audit/STEAM-CONTROLLER-INSTALL-DESIGN-2026-11-29.md); the URL hand-off stays for a Steam this build cannot find.
+        // XMB_STEAM_INSTALL_URL=1 forces the old hand-off.
+        if(qEnvironmentVariable("XMB_STEAM_INSTALL_URL")!=QLatin1String("1") && !steamRoot_.isEmpty()
+           && QFileInfo(QDir(steamRoot_).filePath(QStringLiteral("steam.exe"))).isFile()) {
+            startSteamClientDownload(entry.value,entry.title,false);
+            bool ok=false;
+            const int delay=qEnvironmentVariableIntValue("XMB_INSTALL_REFRESH_MS",&ok);
+            QTimer::singleShot(ok && delay>0 ? delay : 120000,this,&Shell::refreshContent);
+            break;
+        }
         if(!QDesktopServices::openUrl(QUrl(SteamOwned::installUrl(entry.value))))
             showMessage(entry.title,"Steam could not be asked to install this game.",MessageKind::Page);
         else {
@@ -4153,7 +4253,10 @@ void Shell::syncInGameRows() {
         else if(id==QLatin1String("tv"))at=category.entries.isEmpty()?-1:1;                                         // after seg_welcome
         else if(id==QLatin1String("video"))at=after([](const Entry& e){return e.id==QLatin1String("video-editor");});
         else if(id==QLatin1String("music") || id==QLatin1String("photo"))at=after([](const Entry& e){return e.id==QLatin1String("playlists");});
-        else if(id==QLatin1String("network"))at=after([](const Entry& e){return e.action==Action::SteamDownloads;}); // after seg_dlctrl
+        else if(id==QLatin1String("network")) {                                                                     // after seg_dlctrl
+            at=after([](const Entry& e){return e.id==QLatin1String("seerr-downloads");});
+            if(at<0)at=after([](const Entry& e){return e.action==Action::SteamDownloads;});
+        }
         if(at<0) {   // fallback: before the first native row of this build, else last
             at=int(category.entries.size());
             for(int i=0;i<category.entries.size();++i)if(category.entries[i].source==QLatin1String("native")){at=i;break;}
@@ -4461,6 +4564,19 @@ void Shell::buildOptions() {
         addOption({"",tr("Status")},OptionCommand::Information,"download-status");
         if(entry.action==Action::ReleaseGameJob)addReleaseDownloadOptions(entry);
         if(entry.id.startsWith(QLatin1String("download:seerr:")))addSeerrDownloadOptions(entry);
+        // A Steam client row ("download:<appid>"): Resume for a paused title, Start for one only queued or waiting on
+        // an update. A running download needs neither.
+        {
+            const QString appId=entry.id.mid(9);
+            bool numeric=false;appId.toULongLong(&numeric);
+            const auto state=steamDownloadStates_.constFind(appId);
+            if(numeric && state!=steamDownloadStates_.cend()) {
+                if(*state==QLatin1String("paused"))
+                    addOption({"",tr("Resume Download")},OptionCommand::SteamDownloadResume,"steam-download");
+                else if(*state==QLatin1String("queued") || *state==QLatin1String("update-pending") || *state==QLatin1String("idle"))
+                    addOption({"",tr("Start Download")},OptionCommand::SteamDownloadStart,"steam-download");
+            }
+        }
         if(hasPausableReleaseJobs() || hasSteamCmdJobsToToggle(true))
             addOption({"",tr("Pause All")},OptionCommand::ReleaseDownloadPauseAll,"download-job");
         if(hasPausedReleaseJobs() || hasSteamCmdJobsToToggle(false))
@@ -4986,6 +5102,15 @@ void Shell::optionsActivate() {
         controlSeerrDownload(entry,option.command);
         emit changed();
         break;
+    case OptionCommand::SteamDownloadStart:
+    case OptionCommand::SteamDownloadResume: {
+        const Entry row=entry;
+        resetOptions();
+        interactionAudio_.play(InteractionAudio::Cue::Confirm);
+        startSteamClientDownload(row.id.mid(9),row.title,option.command==OptionCommand::SteamDownloadResume);
+        emit changed();
+        break;
+    }
     case OptionCommand::ReleaseDownloadCancel:
     case OptionCommand::ReleaseDownloadRetry:
     case OptionCommand::ReleaseDownloadPause:
