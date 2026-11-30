@@ -82,8 +82,37 @@ gating region) **4 pass, 5 informative** (content-differs annotations), 13 fail.
 Reading: the pages are close; the daily root and column frames sit at SSIM 0.867-0.886 against a 0.90 budget, which is
 the shared background, ribbon and icon-row residue the scope document ranks first.
 
-## 7. Proposed target
+## 7. Target (confirmed by the owner 2026-11-29)
 
 Raise the 22 graded cells from 4 Tier B passes (plus 5 informative) to **at least 16 passes**, with **root and all nine
 columns except PSN clearing frame SSIM 0.90**; mean frame SSIM from 0.879 to at least 0.90. Budgets are not widened to
 get there (parity-reference.json dated-change rule).
+
+## 8. Ribbon phase and the revised frame gate (2026-11-29, owner's choice)
+
+Two console frames of the same Game column, 4 minutes apart, score **frame SSIM 0.8655 against each other**; band by
+band the loss sits at y 480-840 (0.713 / 0.660 / 0.753), the ribbon's band. The native build against the console scores
+0.867-0.886 on the same states. So a whole-frame SSIM 0.90 on root and the columns was unreachable by construction: the
+ribbon is a live cloth simulation whose phase never matches between two captures.
+
+The owner chose to exclude the ribbon band and gate the rest. In `work/parity-catalogue.json` the root and column states'
+`frame` region carries `phaseVaries` (measured and printed, informative, gated again by `--strict`), and two new required
+regions gate the picture outside the band: `frame above ribbon` (y 0-360) and `frame below ribbon` (y 840-1080).
+`parity.ts` accepts `phaseVaries` only on the frame, only with a reason, and only when both of those regions are required.
+
+Rescored (same run, same references): Tier B 4 pass, 8 informative, 10 fail. A cell "passes" for the target when no
+gating region fails (pass or informative): **12 of 22** today.
+
+Failing gating regions, and what each is:
+
+| state | region | dB / SSIM | kind |
+|---|---|---|---|
+| root | info bar | 14.57 / 0.768 | capture mismatch: console clock DD/MM 24-hour, native 12-hour MM/DD |
+| column-settings | item label row | 17.20 / 0.659 | rendering: same label (System Update), text differs |
+| column-network | item label row | 16.35 / 0.565 | rendering: same label (Online Instruction Manuals) |
+| column-music, column-video | category icon row | 20.03 / 0.876, 20.28 / 0.895 | capture mismatch: native draws a TV/Video column this console has not got |
+| column-psn | above/below ribbon, icon row | ~8 dB | out of scope (PSN): the console draws its PSN promo backdrop |
+| page-network-connection-settings | frame | 18.20 / 0.845 | rendering, just under 0.85 |
+| theme-list | band rows | 20.82 / 0.782 | content: the console lists Install, Original, Classic, Air Paint |
+| info-indicator | frame, controller indicator | 20.25 / 0.849, 23.43 / 0.806 | rendering |
+| ps-menu | controller panel | 13.78 / 0.799 | rendering |

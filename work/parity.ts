@@ -69,8 +69,10 @@ type Region = {
   name: string; crop: Rect; required?: boolean; psnrDb?: number; ssim?: number;
   contentDiffers?: boolean;
   contentDiffersReason?: string;
+  phaseVaries?: boolean;
+  phaseVariesReason?: string;
 };
-type Stage = { catalogueId?: string; rowIndex?: number };
+type Stage ={ catalogueId?: string; rowIndex?: number };
 type Route = {
   column?: string;
   waits?: number;
@@ -339,6 +341,18 @@ function loadCatalogue(): Catalogue {
       // The scorecard prints every annotation and its count, so this set cannot grow silently.
       if (region.contentDiffers !== undefined && typeof region.contentDiffers !== 'boolean')
         fail(`${state.id}: ${region.name}.contentDiffers must be a boolean`);
+      // phaseVaries: only the whole frame, only with a reason, and only when the state gates the picture outside the
+      // moving band instead (two required regions above and below it). The ribbon is a live cloth: the console does not
+      // match itself a few minutes later, so the whole frame is measured and reported but not gated (--strict gates it).
+      if (region.phaseVaries !== undefined) {
+        if (region.phaseVaries !== true || region.name !== 'frame')
+          fail(`${state.id}: ${region.name}: phaseVaries may only be true, and only on the frame region`);
+        if (typeof region.phaseVariesReason !== 'string' || !region.phaseVariesReason.trim())
+          fail(`${state.id}: frame: phaseVaries needs a one-line phaseVariesReason`);
+        const names = state.regions.filter(r => r.required === true).map(r => r.name);
+        if (!names.includes('frame above ribbon') || !names.includes('frame below ribbon'))
+          fail(`${state.id}: phaseVaries needs required 'frame above ribbon' and 'frame below ribbon' regions`);
+      }
       if (region.contentDiffers === true) {
         if (region.name === 'frame')
           fail(`${state.id}: the frame region cannot be contentDiffers - it is the whole-picture score`);
@@ -1261,11 +1275,12 @@ function scoreCell(state: State, record: RunManifest['cells'][number], refs: Ref
         const s = ssim(ref, image, region.crop as Crop);
         const pass = p >= budget.psnrDb && s >= budget.ssim;
         const required = region.required === true || region.name === 'frame';
-        const contentDiffers = region.contentDiffers === true;
+        // A phaseVaries frame is reported the way a content-differs region is: measured, informative, gated by --strict.
+        const contentDiffers = region.contentDiffers === true || region.phaseVaries === true;
         const gating = required && (!contentDiffers || strict);
         score.regions.push({
           name: region.name, crop: region.crop, required, gating,
-          contentDiffers, contentDiffersReason: region.contentDiffersReason,
+          contentDiffers, contentDiffersReason: region.contentDiffersReason ?? region.phaseVariesReason,
           psnr: Number.isFinite(p) ? +p.toFixed(4) : 'Infinity', ssim: +s.toFixed(4),
           minPsnr: budget.psnrDb, minSsim: budget.ssim, pass,
         });

@@ -34,7 +34,9 @@
         "noStoreDump": true
       },
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "top background", "crop": [0, 0, 700, 200], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Game column holds PlayStation Store / Saved Data Utility (PS3) / Corrupted Data; the native column holds Steam Store rows, so the focused label is PS Vita System Application Utility on the console and Steam Store here" },
@@ -52,7 +54,9 @@
       "route": { "column": "user" },
       "expect": { "category": "user", "depth": 0, "pageKind": "root", "entryCount": { "ge": 2 } },
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Users column focuses Turn Off System from the console account rows; the native column focuses Create New User from the host profile store" }
       ]
@@ -67,7 +71,9 @@
       "route": { "column": "settings" },
       "expect": { "category": "settings", "depth": 0, "pageKind": "root", "entryCount": { "ge": 10 } },
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true }
       ]
@@ -83,7 +89,9 @@
       "expect": { "category": "photo", "depth": 0, "pageKind": "root", "catalogueHas": ["dlna-scan", "gallery", "playlists"] },
       "tierANote": "The three asserted rows are the console's own, in its order: category_photo.xml's root view is Search for Media Servers, Photo Gallery, Playlists, and Shell::resolveMediaColumns reads them from the definition. The native Photo Library, folder-picker and Photo Settings rows follow them and are not asserted here.",
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Photo column focuses Search for Media Servers over an empty console VFS; the native column focuses Photo Library from the host photo folder" }
       ]
@@ -99,7 +107,9 @@
       "expect": { "category": "music", "depth": 0, "pageKind": "root", "catalogueHas": ["dlna-scan", "playlists"] },
       "tierANote": "The two asserted rows are the console's own, in its order: category_music.xml's root view is Search for Media Servers, Playlists, and Shell::resolveMediaColumns reads them from the definition. The native Music Library and folder-picker rows follow them. The retired built-in Music Settings row is gone and is not asserted.",
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Music column focuses Search for Media Servers over an empty console VFS; the native column focuses Music Library from the host music folder" }
       ]
@@ -115,7 +125,9 @@
       "expect": { "category": "video", "depth": 0, "pageKind": "root", "catalogueHas": ["bddata", "dlna-scan", "video-editor", "continue", "library"] },
       "tierANote": "The console's three utility rows (BD Data Utility, Search for Media Servers, Video Editor & Uploader) lead the rebuilt column and are read from category_video.xml, so the two native rows this state has always asserted now sit at index 3 (Continue Watching) and index 4 (Video Library); catalogueHas is membership-based, so the assertion keeps its meaning. The retired built-in Video Settings row is gone and is not asserted anywhere.",
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Video column focuses BD Data Utility; the native column focuses Continue Watching from the host video folder" }
       ]
@@ -130,7 +142,9 @@
       "route": { "column": "tv" },
       "expect": { "category": "tv", "depth": 0, "pageKind": "root" },
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true }
       ]
@@ -145,7 +159,9 @@
       "route": { "column": "network" },
       "expect": { "category": "network", "depth": 0, "pageKind": "root", "catalogueHas": ["manual", "browser"] },
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true }
       ]
@@ -160,7 +176,9 @@
       "route": { "column": "psn" },
       "expect": { "category": "psn", "depth": 0, "pageKind": "root" },
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference PSN column shows the console signed-out Sign Up row over its sign-up artwork; the native column shows Sign In from its own signed-out list" }
       ]
@@ -181,7 +199,9 @@
         "catalogueHas": ["steam-friends:open", "steam-friends:refresh", "steam-friends:setup"]
       },
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Friends column is rowless because the console is signed out and offline; the native column draws its own Open Steam Friends row" }
       ]
