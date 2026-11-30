@@ -187,7 +187,7 @@ const defaultExe = 'C:/dev/out/native-parity/re-ps3-native.exe';
 const defaultFlash = 'C:/dev/rpcs3/bin/dev_flash';
 // The canonical harness pins (work/ab-layers.thresholds.json capture block).
 const defaultRenderClock = 30;
-const defaultUiClock = '2026-10-25T12:32:00';
+const defaultUiClock = '2026-10-28T10:03:00';
 const defaultFocusTimeMs = 2000;
 const defaultTimeoutMs = 120000;
 // Same regression budget as the per-layer harness: 0.5 dB is a 12% MSE increase, 0.004 SSIM is a
@@ -886,6 +886,11 @@ async function discoveryCapture(catalogue: Catalogue, opts: ReturnType<typeof pa
   const dir = join(runDir, 'discovery', key);
   mkdirSync(dir, { recursive: true });
   const dataDir = seedDataDir(state, catalogue, dir);
+  // The cells run with their theme's preferences, and one of them (appearance/tvColumn) changes the column set, so the
+  // discovery that resolves LEFT/RIGHT counts must see the same preferences: the canonical theme's.
+  const refsJson = JSON.parse(readFileSync(referencePath, 'utf8'));
+  const canonicalTheme = (refsJson.matrix?.themes ?? []).find((t: ThemeAxis) => t.id === refsJson.matrix?.canonical?.theme);
+  if (canonicalTheme) applyThemePreferences(dataDir, canonicalTheme, opts.flash);
   const dump = join(dir, 'entries.json');
   const png = join(dir, 'discovery.png');
   const env: Record<string, string> = {};
@@ -2268,6 +2273,11 @@ async function runCapture(catalogue: Catalogue, refs: ReferenceDoc, opts: Option
   for (const cell of cells) {
     const state = byId.get(cell.state)!;
     const discovered = await discoveryFor(state);
+    // A column the pinned preferences hide (column-tv with appearance/tvColumn off) has no route: skip the cell, say so.
+    if (state.route?.column && state.route.column !== 'game' && !discovered.columns.includes(state.route.column)) {
+      console.log(`-- ${cell.key}: skipped, column ${JSON.stringify(state.route.column)} is hidden under the pinned preferences`);
+      continue;
+    }
     // A host-level focus change can make a scripted input a no-op (the PS menu refuses a hold while the
     // XMB is not in front), and a key can be swallowed while the app rebuilds its catalogue under a
     // Steam scan, so a failed assertion is retried (two retries, three attempts) before it is reported:

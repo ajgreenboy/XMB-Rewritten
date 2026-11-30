@@ -588,3 +588,13 @@ pixel-identical to the same firmware mask exported through the RCO path. Counts 
   through the dump, the notification/pointer pictures. This change fixes what is decodable, not which surface
   draws it.
 
+
+## Theme list fixes (2026-11-29)
+
+- The Theme band drew the capture's four labels (Install, Original, Classic, Air Paint) while the page's entries are
+  built from the theme files that exist (Install, Original, then every .p3t). With no Classic asset the drawn rows and
+  the entries disagreed: Down stopped the highlight on a drawn "Classic" while the selection was already on Air Paint,
+  and Cross applied Air Paint. The band now draws the page's own entries (`View::choiceBandFor`).
+- A theme picked from the list wrote only `appearance/theme`, so the wave stayed behind it. It now writes the theme and
+  `appearance/background` 2 together, as the Install picker always did. Checked: Air Paint from the list leaves
+  `appearance/background: 2` and draws its own background and 63 icons.

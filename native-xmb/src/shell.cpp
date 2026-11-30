@@ -7378,6 +7378,10 @@ void Shell::runSettingWrite() {
     } else {
         if(settingsWrite_.themeToSystem)
             ok=preferences_.setValues({{"appearance/theme",QString{}},{"appearance/background",0}});
+        // A theme file picked from the list brings its own background, as the Install picker's choice does
+        // (setValues theme + background 2): writing the theme alone left the wave behind it.
+        else if(settingsWrite_.key==QLatin1String("appearance/theme") && !settingsWrite_.value.toString().isEmpty())
+            ok=preferences_.setValues({{"appearance/theme",settingsWrite_.value},{"appearance/background",2}});
         else ok=preferences_.setValue(settingsWrite_.key,settingsWrite_.value);
         if(!ok)error=lastPreferencesError_.isEmpty()?preferences_.error():lastPreferencesError_;
         if(ok)applyPreferences();

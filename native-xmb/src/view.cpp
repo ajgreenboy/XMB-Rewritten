@@ -2928,6 +2928,23 @@ const View::ChoiceBand* View::choiceBandFor(const QString& setting) {
             .arg(lists).arg(items);
         if(choiceClock.isValid())xmb::frametrace::note(QString("choice model built %1 ms").arg(choiceClock.nsecsElapsed()/1e6,0,'f',1));
     }
+    // The Theme list is built at run time from the theme files that exist (Shell::openChoices: Install, Original, then
+    // every .p3t), so its band draws those entries, not the capture's four labels. With the capture labels the drawn
+    // rows and the model disagreed (a drawn "Classic" with no entry behind it): the highlight stopped on Classic while
+    // the selection was already on Air Paint.
+    if(setting==QLatin1String("appearance/theme")) {
+        const auto it=choiceBands_.find(setting);
+        const auto& model=shell_.entries();
+        if(it!=choiceBands_.end() && !model.isEmpty() && model.first().setting==setting) {
+            ChoiceBand& band=*it;
+            band.labels.clear();band.values.clear();band.writable.clear();
+            band.swatch.clear();band.submenu.clear();band.colours.clear();band.notes.clear();
+            for(const auto& entry:model) {
+                band.labels<<entry.title;band.values<<entry.option;band.writable<<!entry.disabled;
+                band.swatch<<false;band.submenu<<false;band.colours<<0u;band.notes<<QString{};
+            }
+        }
+    }
     const auto found=choiceBands_.constFind(setting);
     return found==choiceBands_.cend()?nullptr:&*found;
 }

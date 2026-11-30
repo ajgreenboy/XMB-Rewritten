@@ -50,17 +50,17 @@
     "themes": [
       {
         "id": "original",
-        "preferences": {},
+        "preferences": { "appearance/tvColumn": false, "clock/dateFormat": 0, "clock/hourFormat": 0 },
         "note": "appearance/background 0: the wave, particles and the reconstructed icon material (the canonical capture's theme)"
       },
       {
         "id": "classic",
-        "preferences": { "appearance/background": 1 },
+        "preferences": { "appearance/background": 1, "appearance/tvColumn": false, "clock/dateFormat": 0, "clock/hourFormat": 0 },
         "note": "appearance/background 1: the firmware 'classic' background path; native particles are hidden"
       },
       {
         "id": "p3t-01",
-        "preferences": { "appearance/theme": "${flash}/vsh/resource/theme/01.p3t", "appearance/background": 2 },
+        "preferences": { "appearance/theme": "${flash}/vsh/resource/theme/01.p3t", "appearance/background": 2, "appearance/tvColumn": false, "clock/dateFormat": 0, "clock/hourFormat": 0 },
         "note": "the firmware's own theme (stored in dev_flash, not user content) through the p3t path: theme background image, icontable, sound roles"
       }
     ],
