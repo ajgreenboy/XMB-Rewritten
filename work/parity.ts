@@ -192,6 +192,12 @@ const defaultFlash = 'C:/dev/rpcs3/bin/dev_flash';
 // The canonical harness pins (work/ab-layers.thresholds.json capture block).
 const defaultRenderClock = 30;
 const defaultUiClock = '2026-10-28T10:03:00';
+// The displayed clock follows the cell's background unless --ui-clock was given: the console references at night,
+// dawn and dusk read 25/10 0:0x, 5:0x and 17:0x (the console time offset is the background pin), the day ones 28/10 10:0x.
+function uiClockFor(cell: { background: { id: string; clock: string } }, opts: { uiClock: string }) {
+  if (opts.uiClock !== defaultUiClock || cell.background.id === 'day') return opts.uiClock;
+  return cell.background.clock;
+}
 const defaultFocusTimeMs = 2000;
 const defaultTimeoutMs = 120000;
 // Same regression budget as the per-layer harness: 0.5 dB is a 12% MSE increase, 0.004 SSIM is a
@@ -838,7 +844,7 @@ async function captureCell(catalogue: Catalogue, refs: ReferenceDoc, opts: Retur
     // A phase capture deliberately runs the app's live animation clock (no --render-clock): the pinned
     // clock never advances the cloth after its first step, so only a live clock can reach a new phase.
     ...(phase ? [] : ['--render-clock', String(opts.renderClock)]),
-    '--background-clock', cell.background.clock, '--ui-clock', opts.uiClock, '--focus-time', String(opts.focusTime),
+    '--background-clock', cell.background.clock, '--ui-clock', uiClockFor(cell, opts), '--focus-time', String(opts.focusTime),
     '--script', tokens.join(',')];
   if (!quiet) {
     console.log(`\n-- ${cell.key}${phase ? `  [${phase.label}, live clock, pause ${phase.pauseMs} ms]` : ''} (${state.class})`);

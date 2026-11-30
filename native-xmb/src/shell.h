@@ -453,9 +453,12 @@ public:
     bool tvColumnVisible() const;
     // The PS3 theme in use (Theme Settings > Theme), decoded in memory from its .p3t: empty path = the system's own.
     QString themePath() const { return theme_.path; }
+    // A theme with several pictures shows its last one. Observed on the console 2026-11-30 (Air Paint: bgimage 1 the
+    // rainbow, bgimage 2 the heart): the rainbow once, right after the theme's first application, then the heart on
+    // four boots, over eight minutes, after a re-apply and after a Background change - never by the hour, which is the
+    // rule this replaced (it made captures depend on the wall clock). audit/FIDELITY-WIDER-REFS-2026-11-30.md.
     const QImage& themeBackground() const {
-        if(theme_.backgrounds.size()>1 && !clockOverride_.isValid())
-            return theme_.backgrounds.at(clockDateTime().time().hour()%theme_.backgrounds.size());
+        if(theme_.backgrounds.size()>1)return theme_.backgrounds.last();
         return theme_.background;
     }
     const QVector<QImage>& themeBackgrounds() const { return theme_.backgrounds; }

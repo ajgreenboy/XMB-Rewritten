@@ -154,7 +154,7 @@ bool IconRenderer::init(QOpenGLFunctions_3_3_Core& gl,Assets& assets) {
     // icons are drawn through the glass path.
     static const char* opaqueFragment=R"(#version 330 core
 in vec4 v_tc[10];out vec4 colour;
-uniform sampler2D tex0;uniform vec3 tint;uniform float brightness,opacity,tintStrength,colourScale;
+uniform sampler2D tex0;uniform vec3 tint;uniform float brightness,opacity,tintStrength,colourScale,timeLight;
 uniform vec3 light1;
 void main(){
     vec4 material=texture(tex0,v_tc[0].xy);
@@ -163,13 +163,12 @@ void main(){
     vec3 normal=normalize(vec3(xy,sqrt(max(0.,1.-dot(xy,xy)))));
     float diffuse=max(0.,dot(normal,light1));
     float bevel=pow(1.-max(normal.z,0.),2.)*.10;              // fit: edge bevel weight
-    float light=(.58+.26*diffuse+bevel)*mix(.70,1.,clamp(brightness,0.,1.)); // fit: ambient/diffuse stand-in
-    // Tint the surface, not its opacity; only shape coverage and page transitions fade.
-    // Measured 2026-10-26: moving focus brightness to the alpha (the firmware's _Ambiant.w semantics) costs
-    // 0.85 dB on the category-icon layer while this opaque material has no glass refraction, so the RGB
-    // dimming stays here; the glass path above applies the firmware's alpha semantics instead
-    // (audit/ITEM-ICONS.md).
-    colour=vec4(clamp(mix(vec3(1.),tint,tintStrength)*light,0.,1.)*colourScale,material.a*opacity);
+    float light=(.58+.26*diffuse+bevel); // fit: ambient/diffuse stand-in, at full state brightness
+    // State brightness dims through the alpha, the firmware's _Ambiant.w semantics: an unfocused icon is the icon at
+    // 0.698 over the frame. Re-measured 2026-11-30 on the recaptured night/dawn/dusk/day references: the console's
+    // unfocused/focused ratio is 0.68 / 0.83 / 0.88 / 0.89, which the blend reproduces (0.698 x focused + 0.302 x the
+    // dark night or brown day backdrop), while the old RGB dimming kept unfocused icons as bright at night as by day.
+    colour=vec4(clamp(mix(vec3(1.),tint,tintStrength)*light*timeLight,0.,1.)*colourScale,material.a*opacity*clamp(brightness,0.,1.));
 })";
     opaqueReady_=opaque_.addShaderFromSourceCode(QOpenGLShader::Vertex,vertexCg_.glsl) &&
         opaque_.addShaderFromSourceCode(QOpenGLShader::Fragment,opaqueFragment) && opaque_.link();
@@ -320,6 +319,14 @@ void IconRenderer::render(QOpenGLFunctions_3_3_Core& gl,const QVector<Icon>& ico
             const float peak=std::max({fixedTint_.x(),fixedTint_.y(),fixedTint_.z()});
             uniformcache::set(opaque_,"tint",fixedTint_/peak);uniformcache::set(opaque_,"brightness",float(icon.brightness));
             uniformcache::set(opaque_,"light1",l1);
+            // The stand-in follows the time of day as the glass material does through _ChangingColor: its luminance
+            // scales the surface. 0.93 calibrates the day (2026-11-30 references: material ~172 by day, ~132 at night
+            // under the 0.698 blend; _ChangingColor luminance 0.84 by day, 0.68 at night).
+            {
+                const QVector3D cc=changingColour(clock_.isValid()?clock_:QDateTime::currentDateTime());
+                const float luma=.299f*cc.x()+.587f*cc.y()+.114f*cc.z();
+                uniformcache::set(opaque_,"timeLight",qEnvironmentVariable("XMB_ICON_TIMELIGHT")==QLatin1String("0")?1.f:.93f*luma);
+            }
             uniformcache::set(opaque_,"tintStrength",tintStrength_);
             uniformcache::set(opaque_,"opacity",float(icon.opacity));uniformcache::set(opaque_,"colourScale",colourScale_);uniformcache::set(opaque_,"tex0",0);
             gl.glActiveTexture(GL_TEXTURE0);gl.glBindTexture(GL_TEXTURE_2D,normals);

@@ -2655,6 +2655,10 @@ QString Shell::valueText(const Entry& entry) const {
         return host::snapshot().hostName;
     }
     if(entry.setting=="appearance/theme" && !theme_.path.isEmpty())return theme_.name.isEmpty()?QFileInfo(theme_.path).completeBaseName():theme_.name;
+    // Background shows the theme's own picture (2, no wallpaper of the user's): the console names the theme there, not
+    // Wallpaper (2026-11-30 Air Paint reference: Background reads "Air Paint", and that list carries an Air Paint item).
+    if(entry.setting=="appearance/background" && !theme_.path.isEmpty() && backgroundMode()==2 && wallpaper().isEmpty())
+        return theme_.name.isEmpty()?QFileInfo(theme_.path).completeBaseName():theme_.name;
     // Phase 11.3: a time zone stored as a firmware zone token is not in choices()'s host-IANA list, and its
     // label is the RCO's own - the same string the band's MItem draws - so the row shows exactly the text
     // its list drew and the band's focus rule finds that item by it (SETTINGS 13.4). A token this firmware

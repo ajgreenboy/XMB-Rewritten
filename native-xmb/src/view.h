@@ -6,6 +6,7 @@
 #include "hdr.h"
 #include "particles.h"
 #include "icons.h"
+#include "page_blur.h"
 #include "raf_render.h"
 #include "ribbon.h"
 #include "rsx_program.h"
@@ -325,6 +326,10 @@ private:
     // gate in the view reads userCreate_.open, so the sign-in page is covered by all of them. `psn` selects the page.
     struct UserCreatePage { bool open=false; QString name; int focus=0; QString renameId; bool psn=false; psn::SignInForm form; quint64 signingSerial=0; };
     UserCreatePage userCreate_;
+public:
+    // The Users > Create New User name page (sidecar `userCreateOpen` for the parity gate).
+    bool userCreateOpen() const { return userCreate_.open; }
+private:
     // playlist_plugin's two-pane editor (expage_select_list / expage_edit_list; audit/PLAYLIST-EDITOR.md). Pane 0
     // lists every local file of the playlist's kind (edit_src_lst), pane 1 the playlist (edit_dst_lst). Cross
     // adds from pane 0, picks a row up in pane 1 and drops it; Square deletes in pane 1; Triangle in pane 0
@@ -628,6 +633,8 @@ private:
     // The intro or the health notice after it is on screen (no UI); a key or button skips/dismisses (Coldboot::skip).
     bool introRunning() const { return coldboot_.holdsGui(); }
     IconRenderer icons_;
+    PageBlur pageBlur_;   // theme/wallpaper backdrop blur behind an open page (page_blur.h)
+    double pageBlurAmount() const;
     QVector<IconRenderer::Icon> iconQueue_; // category icons for the firmware renderer, rebuilt with the UI layer
     std::vector<std::pair<quint64,QPointF>> windSites_; // icon centres for the particles' icon wind, rebuilt with the UI layer
     float presetBlend_=1;

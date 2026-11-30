@@ -875,6 +875,17 @@ void View::drawLegibilityAid(QPainter& p,const QRectF& window) {
     }
     p.save();p.setOpacity(shown);p.drawImage(QRectF(0,0,1920,1080),legibilityScrim_);p.restore();
 }
+double View::pageBlurAmount() const {
+    // Only a theme's or wallpaper's own picture, and only while no game artwork or page backdrop covers it.
+    if(qEnvironmentVariable("XMB_PAGE_BLUR")==QLatin1String("0") || shell_.backgroundMode()!=2 || shell_.inGame())return 0.;
+    if(!rafScene_.ready() && wallpaperImage_.isNull())return 0.;
+    if(focusedBackgroundOpacity_>0. || departingBackgroundOpacity_>0.)return 0.;
+    // The Theme Settings page and its lists keep the picture sharp (the 2026-11-30 Air Paint reference: System Settings
+    // blurred, Theme Settings sharp), so the theme being chosen stays visible. Their rows all carry appearance/* keys.
+    const auto& rows=shell_.entries();
+    if(!rows.isEmpty() && rows.first().setting.startsWith(QLatin1String("appearance/")))return 0.;
+    return std::clamp(depthPosition_,0.,1.);
+}
 void View::drawBackdrops(QPainter& p) {
     const QRectF window=p.transform().inverted().mapRect(QRectF(0,0,p.device()->width(),p.device()->height())).united(QRectF(0,0,1920,1080));
     const auto draw=[&](const QImage& image,double opacity) {
@@ -883,8 +894,11 @@ void View::drawBackdrops(QPainter& p) {
         p.save();p.setOpacity(opacity);p.drawImage(QRectF(window.center()-QPointF(size.width()/2,size.height()/2),size),image);p.restore();
     };
     if(shell_.backgroundMode()==2) {
-        if(rafScene_.ready())p.fillRect(window,QColor(0,0,0,35));
-        else if(!wallpaperImage_.isNull()){draw(wallpaperImage_,1.);p.fillRect(window,QColor(0,0,0,35));}
+        // The 35/255 veil belongs to the column view; on a page the console shows the picture blurred and unveiled
+        // (fitted gain 1.14 = 1/0.86 against the 2026-11-30 Air Paint page reference), so it fades as the blur comes in.
+        const int veil=int(std::lround(35.*(1.-pageBlurAmount())));
+        if(rafScene_.ready())p.fillRect(window,QColor(0,0,0,veil));
+        else if(!wallpaperImage_.isNull()){draw(wallpaperImage_,1.);p.fillRect(window,QColor(0,0,0,veil));}
     }
     draw(departingBackground_,departingBackgroundOpacity_);
     draw(focusedBackground_,focusedBackgroundOpacity_);
@@ -1630,6 +1644,9 @@ void View::paintGL() {
         backdrop.setTransform(DesignSpace(device).transform());
         drawBackdrops(backdrop);
     }
+    // A theme's or wallpaper's picture goes soft behind an open page, as on the console (page_blur.h).
+    if(const double blur=pageBlurAmount();blur>0.001 && glReady_)
+        pageBlur_.apply(*this,defaultFramebufferObject(),device.width(),device.height(),blur);
     // The keyboard's caret blink. 500 ms is the audit's FIT (OSK-FIRMWARE 5.2: the capture rig tops out near
     // 5 fps, so the period was never traced) and lives in OskCaret::blinkMilliseconds, not here. A pinned
     // --render-clock drives the phase as well as the background, so two captures of one state are identical
@@ -2200,6 +2217,9 @@ void View::drawOptionHint(QPainter& p,double amount,const QString& textOverride)
 // Strings are user_plugin's own (msg_username_create, msg_fix, msg_edit, msg_back). The field and button
 // textures are the paf defaults: system_plugin tex_default_text_field(_focus) and user_plugin's own tex_button
 // (_focus).
+// The field over the dimmed page: the 2026-11-30 reference reads its interior at the dimmed backdrop (79) and its
+// border at ~90-110, far fainter than the texture at full opacity (interior 127, border 170-180).
+constexpr double kUserFieldOpacity=.35;
 void View::drawUserCreatePage(QPainter& p) {
     const auto label=[&](const QRectF& r,const QString& value,int size,int flags) {
         QFont font(shell_.fontFamily());font.setPixelSize(size);
@@ -2218,8 +2238,8 @@ void View::drawUserCreatePage(QPainter& p) {
     // tex_button_shadow (opaque, RGB 0..17) is a mask whose paf blend is not traced, so it is not drawn.
     const QRectF field(555,479,814,40);
     drawNineSlice(p,"system_plugin",userCreate_.focus==0?"tex_default_text_field_focus":"tex_default_text_field",
-                  field.adjusted(-1,-1,1,1),8.,1.);
-    label(field.adjusted(10,0,-8,0),userCreate_.name,22,Qt::AlignLeft|Qt::AlignVCenter);
+                  field.adjusted(-1,-1,1,1),8.,kUserFieldOpacity);
+    label(field.adjusted(6,0,-8,0),userCreate_.name,22,Qt::AlignLeft|Qt::AlignVCenter);   // 2026-11-30 ref: text 4 px further left than the old inset 10
     const QRectF ok(930,554,60,44);
     drawNineSlice(p,"user_plugin",userCreate_.focus==1?"tex_button_focus":"tex_button",ok.adjusted(-7,-7,7,7),16.,1.);
     label(ok,rco("msg_fix","OK"),23,Qt::AlignHCenter|Qt::AlignVCenter);
@@ -4122,7 +4142,9 @@ void View::drawScene(QPainter& p) {
         // measures the same 0.35 alpha over its 50.6 background that the root's measures over 71.0).
         // The console's wait page is the D4 class over the dimmed page: it takes the same wash, and the
         // same measured clock face (drawPageChrome suppresses the page clock while busyPageUp(), dialogs.cpp).
-        const bool modalPage=modalMessagePage()||busyPageUp();
+        // The user-name page (Users > Create New User) is the same class: the 2026-11-30 reference reads 79 where the
+        // undimmed page reads 116 outside the field (0.68).
+        const bool modalPage=modalMessagePage()||busyPageUp()||(userCreate_.open && !userCreate_.psn);
         if(modalPage)p.fillRect(QRectF(0,0,1920,1080),QColor(0,0,0,kMessagePageDimAlpha));
         // Info bar: the information panel's own material, xmb_plugin_normal:tex_indi_bg, a 24x24 nine-slice
         // tile with an 8 px white alpha ramp on every side around a black interior at alpha 13/255 (5.1%).

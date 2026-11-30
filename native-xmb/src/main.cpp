@@ -1908,7 +1908,7 @@ int main(int argc,char** argv) {
                     // the password is not a field of this object and the user name is not either.
                     {"pageKind",shell.pageKind()},{"focusedRow",shell.focusedRowId()},
                     {"pageTitle",shell.pageTitle()},
-                    {"signInOpen",shell.jellyfinSignInOpen()},
+                    {"signInOpen",shell.jellyfinSignInOpen()},{"userCreateOpen",view->userCreateOpen()},
                     {"signInState",shell.jellyfinSignInState()},
                     {"signInError",shell.jellyfinSignInError()},
                     // The widget class of the application's active modal, or "" when none is up. This is the
