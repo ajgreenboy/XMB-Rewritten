@@ -77,3 +77,25 @@ border ~90-110 as on the console) and the prefilled name sits 4 px further left.
 
 Open: night icon row SSIM, the theme icon resampling, the user-name page OK button, the Settings label text at dawn and
 dusk (0.54-0.58 overlap against 0.60), and the PSN column (out of scope).
+
+## 5. Motion (phase 2, first pass)
+
+Console bursts (`rpcs3-ref` rig `tools/burst.ps1`: key-down, then BitBlt frames with millisecond stamps, 60-190 fps)
+of a category move (Right from Game), an item move (Down in Settings), and a page open and close (System Settings).
+
+- **Category move**, tracked on the PSN icon (the only saturated blue object in the row): 200 px of travel; 10 % at 45 ms,
+  50 % at 75 ms, 90 % at 179 ms, 99 % at 312 ms after the key-down (the first ~40 ms is input latency). The native ease
+  from its own motion log (`XMB_MOTION_LOG`, every frame): 10 % at 8 ms, 50 % at 49 ms, 90 % at 159 ms, 99 % at 309 ms
+  after its first moving frame. Allowing for the console's input latency the native tail is 15-40 ms slower, inside this
+  rig's resolution; no change made (the eases are traced from vsh.elf, audit/PAGE-MOVE.md).
+- **Item move and page open/close**: whole-profile tracking is not usable on these (labels appear and icons rescale
+  mid-move), and the native `burst=` grabs are too coarse (first gaps of 35-90 ms while grabFramebuffer runs). Open: a
+  per-object tracker for those moves, and a native capture path that does not stall the render loop.
+
+## 6. Pages graded (phase 3)
+
+The 10-29 audit counted 62 firmware page classes as absent. Two that now exist natively were captured and put under the
+gate rather than rebuilt: Users > Create New User (`user-create-page`, section 2) and Music > Playlists
+(`music-playlists-page`: frame 24.8 dB / 0.931; the row's icons 21.7 / 0.717 with the ribbon crossing the crop, and its
+text 15.3 / 0.598 against the 17 / 0.60 text budget - the console's label glow is a little wider). The rest of the
+absent classes need console content this rig does not have (saved data, trophies, store) or are out of scope (PSN).

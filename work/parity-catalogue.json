@@ -84,6 +84,23 @@
       ]
     },
     {
+      "id": "music-playlists-page",
+      "title": "Music > Playlists page (Create New Playlist)",
+      "class": "text-heavy",
+      "pageModel": "native",
+      "xmbml": { "document": "category_music.xml", "view": "seg_playlist_mgmt" },
+      "native": { "reachable": "yes", "how": "Music column, Playlists row (playlists), ENTER" },
+      "route": { "column": "music", "stages": [{ "catalogueId": "playlists" }] },
+      "expect": { "category": "music", "depth": 1 },
+      "regions": [
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same Game column a minute apart score frame SSIM 0.892, 0.70-0.80 inside y 360-720 (FIDELITY-BASELINE-2026-11-29.md section 10); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
+        { "name": "page row text", "crop": [640, 480, 520, 56], "required": true, "metric": "text", "textPsnrDb": 17.0, "glyphIoU": 0.60 },
+        { "name": "page row icons", "crop": [280, 440, 340, 120], "required": true }
+      ]
+    },
+    {
       "id": "column-settings",
       "title": "Settings column",
       "class": "icon-heavy",
