@@ -838,6 +838,10 @@ private:
     QHash<QString,QImage> itemGlyphs_;
     const QImage& itemGlyph(const QString& container,const QString& texture);
     void drawItemGlyph(QPainter& painter,const QString& container,const QString& texture,const QRectF& rect,qreal opacity,bool stretch=false);
+    // A column item's RCO icon multiplied by the icon material's time-of-day colour (IconRenderer::itemTint), as the
+    // console draws it. Cached per texture and tint (tint quantised to 1/256).
+    void drawTintedItemGlyph(QPainter& painter,const QString& container,const QString& texture,const QRectF& rect,qreal opacity);
+    QHash<QString,QImage> tintedGlyphs_;
     void drawCategory(QPainter& painter,const Category& category,const QRectF& rect);
 };
 }

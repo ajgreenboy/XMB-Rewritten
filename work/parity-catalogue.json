@@ -717,7 +717,9 @@
       "expect": { "category": "game", "depth": 0, "pageKind": "root" },
       "tierANote": "No sidecar field reports the indicator, so the assertions only prove the root underneath; the indicator itself is a pixel claim.",
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same column 4 minutes apart score frame SSIM 0.866 (FIDELITY-BASELINE-2026-11-29.md); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "controller indicator", "crop": [1191, 81, 134, 46], "required": true },
         { "name": "info bar", "crop": [1329, 75, 591, 58] }
       ]

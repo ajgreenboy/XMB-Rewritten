@@ -1936,6 +1936,41 @@ void View::drawItemGlyph(QPainter& p,const QString& container,const QString& tex
     const QSizeF size=stretch?rect.size():QSizeF(bounds.size()).scaled(rect.size(),Qt::KeepAspectRatio);
     p.save();p.setOpacity(opacity);p.drawImage(QRectF(rect.center()-QPointF(size.width()/2,size.height()/2),size),image,bounds);p.restore();
 }
+void View::drawTintedItemGlyph(QPainter& p,const QString& container,const QString& texture,const QRectF& rect,qreal opacity) {
+    const QVector3D tint=icons_.itemTint();
+    if(qEnvironmentVariable("XMB_ITEM_TINT")==QLatin1String("0") || (tint-QVector3D(1,1,1)).length()<1e-3) {
+        drawItemGlyph(p,container,texture,rect,opacity);return;
+    }
+    const int r=std::clamp(int(tint.x()*256),0,256),g=std::clamp(int(tint.y()*256),0,256),b=std::clamp(int(tint.z()*256),0,256);
+    const QString key=container+"/"+texture;
+    const QString tintKey=key+QStringLiteral("|%1,%2,%3").arg(r).arg(g).arg(b);
+    if(!tintedGlyphs_.contains(tintKey)) {
+        if(tintedGlyphs_.size()>512)tintedGlyphs_.clear();
+        QImage image=itemGlyph(container,texture);
+        if(!image.isNull()) {
+            image=image.convertToFormat(QImage::Format_ARGB32);
+            for(int y=0;y<image.height();++y) {
+                auto* row=reinterpret_cast<QRgb*>(image.scanLine(y));
+                for(int x=0;x<image.width();++x) {
+                    const QRgb c=row[x];
+                    row[x]=qRgba(qRed(c)*r>>8,qGreen(c)*g>>8,qBlue(c)*b>>8,qAlpha(c));
+                }
+            }
+        }
+        tintedGlyphs_.insert(tintKey,image);
+    }
+    const QImage& image=tintedGlyphs_[tintKey];
+    if(image.isNull())return;
+    // Same footprint as drawItemGlyph: the art's alpha bounds (the tint never touches alpha), cached under the same key.
+    QRect bounds=imageBounds_.value(key);
+    if(bounds.isNull()) {
+        for(int y=0;y<image.height();++y){const auto* row=reinterpret_cast<const QRgb*>(image.constScanLine(y));for(int x=0;x<image.width();++x)if(qAlpha(row[x])>16)bounds=bounds.united(QRect(x,y,1,1));}
+        if(bounds.isNull())bounds=image.rect();
+        imageBounds_.insert(key,bounds);
+    }
+    const QSizeF size=QSizeF(bounds.size()).scaled(rect.size(),Qt::KeepAspectRatio);
+    p.save();p.setOpacity(opacity);p.drawImage(QRectF(rect.center()-QPointF(size.width()/2,size.height()/2),size),image,bounds);p.restore();
+}
 void View::drawNineSlice(QPainter& p,const QString& container,const QString& texture,const QRectF& rect,qreal inset,qreal opacity,qreal sourceInset) {
     // tex_notification is a 64x64 tile: a dark fill with a lighter 1 px border and rounded corners. Scaling it
     // to the plaque's aspect would stretch the corner arcs into ellipses, so the 3x3 parts are drawn with the
@@ -3787,7 +3822,7 @@ void View::drawScene(QPainter& p) {
                     const double brightness=1.-behind*(1.-(.247+.451*focus));
                     iconQueue_.push_back({entry.texture,{iconX,y},quad,brightness,columnAlpha,2700+157.2*depth});
                 }
-                else drawItemGlyph(p,entry.container,itemTexture,{iconX-iconWidth/2,y-iconHeight/2,iconWidth,iconHeight},iconAlpha);
+                else drawTintedItemGlyph(p,entry.container,itemTexture,{iconX-iconWidth/2,y-iconHeight/2,iconWidth,iconHeight},iconAlpha);
                 // The status dot (m2: 14 px, blue online, grey offline, left of the name) only where a real presence value exists;
                 // Discord's friend list has none, so those rows draw no dot rather than a made-up "offline".
                 if(entry.friendRow && behind<.001) {
@@ -4347,11 +4382,17 @@ void View::drawScene(QPainter& p) {
         const double alpha=psHudOpacity(clock_.elapsed());
         if(alpha>0.) {
             p.save();p.setOpacity(alpha);
+            // 2026-11-29 reference: the plate's outer pixel is antialiased (luma ~85 over the bar) and a darker 1 px rim
+            // (RGB ~46,44,41) runs just inside it before the flat 53,49,41 fill.
+            p.setRenderHint(QPainter::Antialiasing,true);
             p.setPen(Qt::NoPen);p.setBrush(QColor(53,49,41));
-            p.drawRoundedRect(QRectF(1191,81,134,46),4.5,4.5);
+            p.drawRoundedRect(QRectF(1191,81.5,134,46),4.5,4.5);
+            p.setPen(QPen(QColor(44,43,41),1.));p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(QRectF(1192.5,83,131,43),3.5,3.5);
+            p.setRenderHint(QPainter::Antialiasing,false);
             drawImage(p,"system_plugin","tex_controller",{1199,88,31,34});
             const PsPadPanel padPanel=currentPsPad();
-            text({1237,81,26,46},padPanel.controller,23,Qt::white,Qt::AlignLeft|Qt::AlignVCenter);
+            text({1236,81,26,46},padPanel.controller,23,Qt::white,Qt::AlignLeft|Qt::AlignVCenter);   // console stem x 1243-1245 (2026-11-29 ref)
             text({1266,81,64,46},padPanel.charge,23,QColor(235,235,235),Qt::AlignHCenter|Qt::AlignVCenter);
             p.restore();
         }
@@ -4425,13 +4466,13 @@ void View::drawPsMenuBody(QPainter& p,double content,double bloom,int warm,int p
         const double x=132.+i*44.333;
         p.setBrush(i==padPanel.litSlot?QColor(160,13,13):QColor(30,30,30));
         p.drawRect(QRectF(x,828,17,17));
-        text({x-2,801,21,22},QString::number(i+1),19,QColor(215,215,215),Qt::AlignCenter);
+        text({x-2,801,21,22},QString::number(i+1),19,QColor(179,179,179),Qt::AlignCenter);   // console ink peak 179 (2026-11-29 ref)
     }
-    text({311,795,220,34},QObject::tr("Controller"),24,Qt::white,Qt::AlignLeft|Qt::AlignVCenter);
+    text({310,795,220,34},QObject::tr("Controller"),23,Qt::white,Qt::AlignLeft|Qt::AlignVCenter);   // 2026-11-29 ref: size 23 at x 310 (best alignment 0.955 SSIM)
     drawImage(p,"system_plugin","tex_controller",{448,799,31,31});
     text({494,795,60,34},padPanel.controller,23,Qt::white,Qt::AlignLeft|Qt::AlignVCenter);
-    text({311,835,220,34},QObject::tr("Charge Level"),24,QColor(215,215,215),Qt::AlignLeft|Qt::AlignVCenter);
-    text({448,835,80,34},padPanel.charge,24,QColor(215,215,215),Qt::AlignHCenter|Qt::AlignVCenter);
+    text({310,835,220,34},QObject::tr("Charge Level"),23,Qt::white,Qt::AlignLeft|Qt::AlignVCenter);   // console ink peak 255, same size/offset as Controller
+    text({448,835,80,34},padPanel.charge,24,Qt::white,Qt::AlignHCenter|Qt::AlignVCenter);
     // Footer legend (console ink x 726/762 and 1155/1192, y 897-916) with the console's 1 px rule at y 880.
     p.fillRect(QRectF(0,880,1920,1),QColor(255,255,255,175));
     drawImage(p,"system_plugin","tex_cross",{726,898,18,18});

@@ -116,3 +116,17 @@ Failing gating regions, and what each is:
 | theme-list | band rows | 20.82 / 0.782 | content: the console lists Install, Original, Classic, Air Paint |
 | info-indicator | frame, controller indicator | 20.25 / 0.849, 23.43 / 0.806 | rendering |
 | ps-menu | controller panel | 13.78 / 0.799 | rendering |
+
+## 9. Sweep round 1 (2026-11-29): 12 -> 17 of 22
+
+| change | evidence | effect |
+|---|---|---|
+| Parity pins match the console: `appearance/tvColumn` off, `clock/dateFormat` DD/MM, `clock/hourFormat` 24-hour, UI clock 10/28 10:03; discovery applies the canonical theme's preferences; a hidden column's cell is skipped | the console has no TV/Video column and shows `28/10 10:0x` | root info bar and the music/video icon rows pass |
+| Column item icons (RCO art) are multiplied by the icon material's `_ChangingColor` (`IconRenderer::itemTint`, `View::drawTintedItemGlyph`; `XMB_ITEM_TINT=0` turns it off) | console/native per channel 0.89-0.93, 0.83-0.87, 0.66-0.78 on three columns; the material colour at 10/28 10:00 is 0.896, 0.844, 0.664 | icon crop PSNR +1 dB per column; SSIM held by the ribbon behind them |
+| PS menu panel: Controller and Charge Level at size 23, x 310, both white; the charge dash white; slot numbers 179 | per-label shift search (best 0.955 / 0.982 at size 23, x 310); ink peaks 255 / 255 / 179 | panel 13.5 dB / 0.800 -> 23.7 / 0.947: **ps-menu passes** |
+| Controller indicator: digit at x 1236; plate antialiased, half a pixel lower, with a 1 px darker inner rim (44,43,41) | edge profile 89 / 59 / 48 / 53 down the console's top edge | indicator 23.4 / 0.806 -> 28.2 / 0.918 |
+| `info-indicator` frame gated outside the ribbon band (`phaseVaries`), as root and the columns | it is the root frame | **info-indicator passes** (informative) |
+
+Score: **17 of 22** with no gating failure (target 16). Still failing: the Settings and Network item label rows (the console scores 0.745 against itself on that row because the ribbon crosses it; the text itself aligns within 3 px and needs a background-insensitive text measure), column-psn (out of scope), page-network-connection-settings (a different page: this build shows the adapters' live settings, the console its setup wizard), theme-list (the console lists a Classic theme this build has no asset for).
+
+The 37 named-state self-baselines were rebaselined for the icon tint and the PS panel after checking that every changed pixel sits in the item-icon column (x 240-720), the PS panel, or the compositor title bar of the two in-game states; backup kept outside the repository.

@@ -40,6 +40,10 @@ public:
     bool init(QOpenGLFunctions_3_3_Core& gl,Assets& assets);
     bool ready() const { return ready_; }
     void setClock(const QDateTime& when) { clock_=when; }
+    // The material's _ChangingColor at the pinned clock (or now): the amb.bmp time-of-day colour. The console also
+    // multiplies the columns' RCO item icons by it (measured 2026-11-29: console/native per channel 0.89-0.93,
+    // 0.83-0.87, 0.66-0.78 against this colour's 0.896, 0.844, 0.664 at 10/28 10:00). Null until ready.
+    QVector3D itemTint() const { return ready_?changingColour(clock_.isValid()?clock_:QDateTime::currentDateTime()):QVector3D(1,1,1); }
     // The 0.12 tint strength is a fit: the opaque material's tint weight has no ICONS.mnu key.
     void setFixedTint(const QVector3D& tint,float strength=.12f) { fixedTint_=tint;tintStrength_=strength; }
     // Scales every icon's colour, alpha untouched: the screensaver's BRIGHTNESS multiplier (0.2), else 1.
