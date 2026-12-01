@@ -76,5 +76,7 @@ private:
     GLuint texture(QOpenGLFunctions_3_3_Core& gl,const QImage& image,bool mipmaps);
     GLuint normalMap(QOpenGLFunctions_3_3_Core& gl,const QString& name);
     float value(const QString& key,float light) const;
+    // The four presets' values blended along the clock keyframes value() uses (night, yoake, day, higure).
+    float scheduled(float night,float yoake,float day,float higure,float light) const;
 };
 }

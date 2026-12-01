@@ -145,7 +145,9 @@ QVector<Choice> themeChoices(const QVector<ThemeItemSpec>& spec) {
 // which is the US clock convention ("1:05 PM", not "01:05 PM").
 QString clockDate(int format) {return QStringList{"dd/MM","MM/dd","yyyy/MM/dd"}.value(format,"MM/dd");}
 QString clockFullDate(int format) {return QStringList{"dd/MM/yyyy","MM/dd/yyyy","yyyy/MM/dd"}.value(format,"MM/dd/yyyy");}
-QString clockTime(int format) {return format?"h:mm AP":"HH:mm";}
+// The console's 24-hour clock has no leading zero on the hour: the night reference reads "25/10 0:01"
+// (audit/FIDELITY-NIGHT-2026-11-30.md).
+QString clockTime(int format) {return format?"h:mm AP":"H:mm";}
 QString clockFullTime(int format) {return format?"h:mm:ss AP":"HH:mm:ss";}
 QVector<Choice> choices(const QString& key,Assets& assets) {
     const auto text=[&](const QString& id,const QString& fallback){return assets.text("sysconf_plugin",id,fallback);};

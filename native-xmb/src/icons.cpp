@@ -67,12 +67,16 @@ float IconRenderer::value(const QString& key,float light) const {
     if(!night_ || !day_)return 0.f;
     const float nightValue=float(night_->number(key,day_->number(key,0.0)));
     const float dayValue=float(day_->number(key,nightValue));
+    const float yoakeValue=float(yoake_?yoake_->number(key,dayValue):dayValue);
+    const float higureValue=float(higure_?higure_->number(key,dayValue):dayValue);
+    return scheduled(nightValue,yoakeValue,dayValue,higureValue,light);
+}
+
+float IconRenderer::scheduled(float nightValue,float yoakeValue,float dayValue,float higureValue,float light) const {
     // A/B switch for the keyframe schedule: XMB_ICON_PRESET_LINEAR=1 restores the earlier single day/night
     // cross-fade over the background's blend, so the four-preset schedule can be measured against it.
     if(!clock_.isValid() || qEnvironmentVariableIsSet("XMB_ICON_PRESET_LINEAR"))
         return nightValue+(dayValue-nightValue)*light;
-    const float yoakeValue=float(yoake_?yoake_->number(key,dayValue):dayValue);
-    const float higureValue=float(higure_?higure_->number(key,dayValue):dayValue);
     const QTime time=clock_.time();
     const double t=(time.hour()*3600+time.minute()*60+time.second())/86400.;
     const struct { double at; float value; } keys[]={{0,nightValue},{1/24.,nightValue},{5/24.,yoakeValue},
@@ -154,7 +158,7 @@ bool IconRenderer::init(QOpenGLFunctions_3_3_Core& gl,Assets& assets) {
     // icons are drawn through the glass path.
     static const char* opaqueFragment=R"(#version 330 core
 in vec4 v_tc[10];out vec4 colour;
-uniform sampler2D tex0;uniform vec3 tint;uniform float brightness,opacity,tintStrength,colourScale,timeLight;
+uniform sampler2D tex0;uniform vec3 tint,timeLight;uniform float brightness,opacity,tintStrength,colourScale;
 uniform vec3 light1;
 void main(){
     vec4 material=texture(tex0,v_tc[0].xy);
@@ -322,10 +326,23 @@ void IconRenderer::render(QOpenGLFunctions_3_3_Core& gl,const QVector<Icon>& ico
             // The stand-in follows the time of day as the glass material does through _ChangingColor: its luminance
             // scales the surface. 0.93 calibrates the day (2026-11-30 references: material ~172 by day, ~132 at night
             // under the 0.698 blend; _ChangingColor luminance 0.84 by day, 0.68 at night).
+            // _ChangingColor alone cannot carry the clock: it is the same at 00:00 and 05:00 (the palette's night
+            // and dawn columns match), yet the console's unfocused icons are ~20% darker at night than at dawn. What
+            // differs is the preset (GLASS 0.062 / 0.095 / 0.138, TIME COLOR MIX 0.62 / 0.56 / 0.50), whose glass
+            // terms the stand-in has no counterpart for. So each preset gets a fitted RGB factor, blended on the
+            // firmware's own preset schedule (scheduled()). Fit 2026-11-30 against the column-settings references
+            // (night / yoake / day / higure, icons x 300-1620, y 250-335): the stand-in was 0.80 / 1.06 / 0.95 /
+            // 1.07 of the console's level and a little red at every hour. XMB_ICON_PRESET_FIT=0 drops the factor.
             {
                 const QVector3D cc=changingColour(clock_.isValid()?clock_:QDateTime::currentDateTime());
                 const float luma=.299f*cc.x()+.587f*cc.y()+.114f*cc.z();
-                uniformcache::set(opaque_,"timeLight",qEnvironmentVariable("XMB_ICON_TIMELIGHT")==QLatin1String("0")?1.f:.93f*luma);
+                const bool clockOff=qEnvironmentVariable("XMB_ICON_TIMELIGHT")==QLatin1String("0");
+                QVector3D fit(1,1,1);
+                if(!clockOff && qEnvironmentVariable("XMB_ICON_PRESET_FIT")!=QLatin1String("0")) {
+                    static const QVector3D night(.78f,.84f,.79f),yoake(1.04f,1.09f,1.09f),day(.93f,.95f,.96f),higure(1.05f,1.09f,1.13f);
+                    for(int c=0;c<3;++c)fit[c]=scheduled(night[c],yoake[c],day[c],higure[c],light);
+                }
+                uniformcache::set(opaque_,"timeLight",clockOff?QVector3D(1,1,1):fit*(.93f*luma));
             }
             uniformcache::set(opaque_,"tintStrength",tintStrength_);
             uniformcache::set(opaque_,"opacity",float(icon.opacity));uniformcache::set(opaque_,"colourScale",colourScale_);uniformcache::set(opaque_,"tex0",0);
