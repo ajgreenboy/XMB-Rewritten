@@ -4084,10 +4084,15 @@ void View::drawScene(QPainter& p) {
                 // the peak at 248 against the frame's 238, and 0.89 minimises the residual over the glyph).
                 // [TRACED: the rect, and the identification - the fit residual is two orders below the
                 // rejected candidate's. FIT: the 0.89 alpha.]
-                // Sweep 8 item 2 re-measured the arrow ~20 px left of that on a depth-1 item page (x ~410), so
-                // it draws at 410 below.
+                // Sweep 8 item 2 re-measured the arrow ~20 px left of that on a depth-1 item page (x ~410). That
+                // holds for item pages only: on a settings page (bullet rows) the console keeps it at 430 - ink
+                // x 433-450 on the System and Theme Settings references at day and night, where 410 drew it at
+                // 413-431 (audit/FIDELITY-NIGHT-2026-11-30.md section 7).
+                const int focusedRow=std::clamp(int(std::lround(column.position)),0,std::max(0,int(column.entries.size())-1));
+                const bool bulletPage=!column.entries.isEmpty() && column.entries[focusedRow].container=="qgl/icontex"
+                    && column.entries[focusedRow].texture=="23n";
                 p.save();p.setOpacity(columnAlpha*(1.-behind)*.89);
-                p.drawImage(QRectF(410,490,30,30),assets_.image("explore_plugin_full","tex_arrow_anim"),
+                p.drawImage(QRectF(bulletPage?430:410,490,30,30),assets_.image("explore_plugin_full","tex_arrow_anim"),
                             QRectF(0,0,30,30));
                 p.restore();
             }

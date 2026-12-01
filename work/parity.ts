@@ -66,9 +66,14 @@ type FieldExpect = string | number | boolean | ValueTest;
 // A region whose content the app cannot reproduce from the same reference frame (a console account,
 // service or row set the native build replaces with host data). It is still measured and reported,
 // but it is informative, never gating - and the reason is required so the annotation is auditable.
+// A cell scope: which themes and/or backgrounds a region (`when`) or its content-differs annotation
+// (`contentDiffersWhen`) applies to. An omitted axis matches every value on it.
+type CellScope = { themes?: string[]; backgrounds?: string[] };
 type Region = {
   name: string; crop: Rect; required?: boolean; psnrDb?: number; ssim?: number;
+  when?: CellScope;
   contentDiffers?: boolean;
+  contentDiffersWhen?: CellScope;
   contentDiffersReason?: string;
   phaseVaries?: boolean;
   phaseVariesReason?: string;
@@ -76,6 +81,15 @@ type Region = {
   textPsnrDb?: number;
   glyphIoU?: number;
 };
+// Whether a cell (its theme and background ids) falls inside a scope; no scope matches everything.
+function scopeMatches(scope: CellScope | undefined, cell: { theme: string; background: string }) {
+  if (!scope) return true;
+  return (!scope.themes || scope.themes.includes(cell.theme)) && (!scope.backgrounds || scope.backgrounds.includes(cell.background));
+}
+// A region carrying a content-differs annotation in some or all cells (printed and counted in every scorecard).
+function isAnnotated(region: Region) {
+  return region.contentDiffers === true || region.contentDiffersWhen !== undefined;
+}
 type Stage = { catalogueId?: string; rowIndex?: number };
 type Route = {
   column?: string;
@@ -370,7 +384,20 @@ function loadCatalogue(): Catalogue {
         if (!names.includes('frame above ribbon') || !names.includes('frame below ribbon'))
           fail(`${state.id}: phaseVaries needs required 'frame above ribbon' and 'frame below ribbon' regions`);
       }
-      if (region.contentDiffers === true) {
+      for (const key of ['when', 'contentDiffersWhen'] as const) {
+        const scope = region[key];
+        if (scope === undefined) continue;
+        if (!scope || typeof scope !== 'object' || (!scope.themes && !scope.backgrounds))
+          fail(`${state.id}: ${region.name}.${key} must name themes and/or backgrounds`);
+        for (const axis of ['themes', 'backgrounds'] as const)
+          if (scope[axis] !== undefined && (!Array.isArray(scope[axis]) || !scope[axis]!.length || scope[axis]!.some(v => typeof v !== 'string' || !v)))
+            fail(`${state.id}: ${region.name}.${key}.${axis} must be a non-empty array of ids`);
+      }
+      if (region.when !== undefined && region.name === 'frame')
+        fail(`${state.id}: the frame region is scored in every cell; it cannot take a when scope`);
+      if (region.contentDiffersWhen !== undefined && region.contentDiffers === true)
+        fail(`${state.id}: ${region.name}: contentDiffers and contentDiffersWhen together - drop one`);
+      if (isAnnotated(region)) {
         if (region.name === 'frame')
           fail(`${state.id}: the frame region cannot be contentDiffers - it is the whole-picture score`);
         if (typeof region.contentDiffersReason !== 'string' || !region.contentDiffersReason.trim())
@@ -1286,6 +1313,7 @@ function scoreCell(state: State, record: RunManifest['cells'][number], refs: Ref
       let gatingFail = false;
       let informativeFail = false;
       for (const region of state.regions) {
+        if (!scopeMatches(region.when, record)) continue;
         const [x, y, w, h] = region.crop;
         if (x + w > ref.w || y + h > ref.h) {
           score.tierBProblems.push(`${region.name}: crop ${region.crop.join(',')} is outside the ${ref.w}x${ref.h} reference`);
@@ -1309,7 +1337,8 @@ function scoreCell(state: State, record: RunManifest['cells'][number], refs: Ref
         }
         const required = region.required === true || region.name === 'frame';
         // A phaseVaries frame is reported the way a content-differs region is: measured, informative, gated by --strict.
-        const contentDiffers = region.contentDiffers === true || region.phaseVaries === true;
+        const contentDiffers = region.contentDiffers === true || region.phaseVaries === true
+          || (region.contentDiffersWhen !== undefined && scopeMatches(region.contentDiffersWhen, record));
         const gating = required && (!contentDiffers || strict);
         score.regions.push({
           name: region.name, crop: region.crop, required, gating,
@@ -1528,9 +1557,9 @@ function buildScorecard(catalogue: Catalogue, refs: ReferenceDoc, opts: ReturnTy
     // Catalogue-wide, not run-scoped: the annotation set is a property of the contract, and this is
     // the number a reader can watch so it cannot grow silently.
     contentDiffersRegions: catalogue.states.reduce((sum, state) =>
-      sum + state.regions.filter(region => region.contentDiffers === true).length, 0),
+      sum + state.regions.filter(isAnnotated).length, 0),
     contentDiffersStates: catalogue.states.filter(state =>
-      state.regions.some(region => region.contentDiffers === true)).length,
+      state.regions.some(isAnnotated)).length,
     noFirmwareReference: nativeOnly.length,
     firmwareReferenced,
     statesWithReference,
@@ -1606,7 +1635,7 @@ function buildScorecard(catalogue: Catalogue, refs: ReferenceDoc, opts: ReturnTy
     unavailable,
     nativeOnly: nativeOnlyList,
     annotations: catalogue.states.flatMap(state => state.regions
-      .filter(region => region.contentDiffers === true)
+      .filter(isAnnotated)
       .map(region => ({ state: state.id, region: region.name, reason: region.contentDiffersReason! }))),
     limits: [
       'A Tier B number is a perceptual distance to an emulator frame, not bit-exactness: the console\'s RSX rasterisation is only partly recoverable (PARITY-PHASES "What this track will still not deliver").',
@@ -2081,7 +2110,7 @@ function reportCatalogue(catalogue: Catalogue, refs: ReferenceDoc, asJson: boole
       + `${catalogue.xmbmlInventory?.views ?? '?'} views, ${catalogue.xmbmlInventory?.items ?? '?'} item/query definitions`);
     console.log(`  flash      ${flash}${existsSync(flash) ? '' : ' (absent: XMBML cross-check skipped)'}`);
     const annotations = catalogue.states.flatMap(state => state.regions
-      .filter(region => region.contentDiffers === true)
+      .filter(isAnnotated)
       .map(region => ({ state: state.id, region: region.name, reason: region.contentDiffersReason! })));
     console.log(`  content    ${annotations.length} region(s) annotated contentDiffers (informative, never gating; --strict gates them)`);
     console.log('');
@@ -2090,7 +2119,7 @@ function reportCatalogue(catalogue: Catalogue, refs: ReferenceDoc, asJson: boole
     console.log(`${'-'.repeat(idWidth)}  ${'-'.repeat(11)}  ${'-'.repeat(34)}  ${'-'.repeat(12)}  ${'-'.repeat(40)}`);
     for (const state of catalogue.states) {
       const view = state.xmbml ? `${state.xmbml.document}#${state.xmbml.view}` : '(native, no firmware view)';
-      const regions = state.regions.map(region => region.name + (region.contentDiffers ? '*' : '')).join(', ');
+      const regions = state.regions.map(region => region.name + (isAnnotated(region) ? '*' : '')).join(', ');
       console.log(`${pad(state.id, idWidth, true)}  ${pad(state.class, 11, true)}  ${pad(view, 34, true)}  `
         + `${pad(state.native.reachable, 12, true)}  ${regions}`);
     }

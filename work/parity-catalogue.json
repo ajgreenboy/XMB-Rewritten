@@ -37,11 +37,12 @@
         { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same Game column a minute apart score frame SSIM 0.892, 0.70-0.80 inside y 360-720 (FIDELITY-BASELINE-2026-11-29.md section 10); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
         { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
         { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
-        { "name": "top background", "crop": [0, 0, 700, 200], "required": true },
-        { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
+        { "name": "top background", "crop": [0, 0, 700, 200], "required": true, "contentDiffersWhen": { "themes": ["p3t-01"] }, "contentDiffersReason": "under Air Paint the near-black crop is decided by the Game column row above the focus: the console's PlayStation Store row draws the blue Store bag, the native Steam Store row its white bag (FIDELITY-NIGHT-2026-11-30.md section 6)" },
+        { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true, "contentDiffersWhen": { "backgrounds": ["night"] }, "contentDiffersReason": "at night the console's ribbon swings up through the row right of x 450 in this reference and the native ribbon does not; the ribbon is excluded from the gate, so the icons are gated by 'category icon row, ribbon clear' (FIDELITY-NIGHT-2026-11-30.md section 2)" },
+        { "name": "category icon row, ribbon clear", "crop": [0, 240, 450, 120], "required": true, "when": { "backgrounds": ["night"] } },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Game column holds PlayStation Store / Saved Data Utility (PS3) / Corrupted Data; the native column holds Steam Store rows, so the focused label is PS Vita System Application Utility on the console and Steam Store here" },
         { "name": "clock text", "crop": [1570, 80, 260, 50], "psnrDb": 16.0, "ssim": 0.70 },
-        { "name": "info bar", "crop": [1329, 75, 591, 58], "required": true, "psnrDb": 17.0, "ssim": 0.75 }
+        { "name": "info bar", "crop": [1329, 75, 591, 58], "required": true, "psnrDb": 17.0, "ssim": 0.75, "contentDiffersWhen": { "themes": ["p3t-01"] }, "contentDiffersReason": "the Air Paint root reference reads 28/10 10:11, eight minutes past the harness pin of 10:03 the other day references match" }
       ]
     },
     {
@@ -113,7 +114,8 @@
         { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same Game column a minute apart score frame SSIM 0.892, 0.70-0.80 inside y 360-720 (FIDELITY-BASELINE-2026-11-29.md section 10); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
         { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
         { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
-        { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
+        { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true, "contentDiffersWhen": { "backgrounds": ["night"] }, "contentDiffersReason": "at night the console's ribbon swings up through the row right of x 1280 in this reference and the native ribbon does not; the ribbon is excluded from the gate, so the icons are gated by 'category icon row, ribbon clear' (FIDELITY-NIGHT-2026-11-30.md section 2)" },
+        { "name": "category icon row, ribbon clear", "crop": [0, 240, 1280, 120], "required": true, "when": { "backgrounds": ["night"] } },
         { "name": "item label text", "crop": [560, 440, 640, 70], "required": true, "metric": "text", "textPsnrDb": 17.0, "glyphIoU": 0.60 }
       ]
     },
@@ -131,7 +133,8 @@
         { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same Game column a minute apart score frame SSIM 0.892, 0.70-0.80 inside y 360-720 (FIDELITY-BASELINE-2026-11-29.md section 10); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
         { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
         { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
-        { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
+        { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true, "contentDiffersWhen": { "backgrounds": ["night"] }, "contentDiffersReason": "at night the console's ribbon swings up through the row right of x 640 in this reference and the native ribbon does not; the ribbon is excluded from the gate, so the icons are gated by 'category icon row, ribbon clear' (FIDELITY-NIGHT-2026-11-30.md section 2)" },
+        { "name": "category icon row, ribbon clear", "crop": [0, 240, 640, 120], "required": true, "when": { "backgrounds": ["night"] } },
         { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Photo column focuses Search for Media Servers over an empty console VFS; the native column focuses Photo Library from the host photo folder" }
       ]
     },
@@ -201,7 +204,8 @@
         { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same Game column a minute apart score frame SSIM 0.892, 0.70-0.80 inside y 360-720 (FIDELITY-BASELINE-2026-11-29.md section 10); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
         { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
         { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
-        { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
+        { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true, "contentDiffersWhen": { "backgrounds": ["night"] }, "contentDiffersReason": "at night the console's ribbon swings up through the row right of x 1280 in this reference and the native ribbon does not; the ribbon is excluded from the gate, so the icons are gated by 'category icon row, ribbon clear' (FIDELITY-NIGHT-2026-11-30.md section 2)" },
+        { "name": "category icon row, ribbon clear", "crop": [0, 240, 1280, 120], "required": true, "when": { "backgrounds": ["night"] } },
         { "name": "item label text", "crop": [560, 440, 640, 70], "required": true, "metric": "text", "textPsnrDb": 17.0, "glyphIoU": 0.60 }
       ]
     },
@@ -256,7 +260,9 @@
       "route": { "column": "settings", "stages": [{ "catalogueId": "system" }] },
       "expect": { "category": "settings", "depth": 1, "entryCount": { "ge": 4 } },
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon behind the page is the same live cloth as on the columns, so its wave never matches (FIDELITY-BASELINE-2026-11-29.md section 10); at night it decides the frame (SSIM 0.848, FIDELITY-NIGHT-2026-11-30.md section 6), so the frame is gated above and below the ribbon band" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "page rows", "crop": [400, 380, 1000, 620], "required": true, "contentDiffers": true, "contentDiffersReason": "reference page is the console 25 firmware rows with console values (PS3-354, English (UK)); the native page is built from sysconf_plugin schemas and host strings, so the row set and values differ" },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "psnrDb": 18.0, "ssim": 0.84 }
       ]
@@ -355,7 +361,9 @@
       },
       "tierANote": "Row set: exactly the firmware's four rows (Theme, Color, Background, Font), no native-only rows - the page now matches the console's row set and count, and the two pickers it used to add live inside the Theme list (Install) and the Background list (Select Wallpaper). The row contents and current values are still this build's, which is why the Theme lists below keep their own content-difference annotations.",
       "regions": [
-        { "name": "frame", "crop": [0, 0, 1920, 1080] },
+        { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon behind the page is the same live cloth as on the columns, so its wave never matches (FIDELITY-BASELINE-2026-11-29.md section 10); at night it decides the frame (SSIM 0.818 with the page text and icons aligned, FIDELITY-NIGHT-2026-11-30.md section 6), so the frame is gated above and below the ribbon band" },
+        { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
+        { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "page rows", "crop": [400, 380, 1000, 620], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "psnrDb": 18.0, "ssim": 0.84 }
       ]

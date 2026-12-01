@@ -75,11 +75,41 @@ Air Paint goes from 4 of 11 to 9 of 11 (4 pass, 5 informative whose gated region
 the console Game column's rows above the focus (a PlayStation Store bag and a theme icon) that the native Steam
 column does not have, and the info bar reference reads 10:11 while the harness pins 10:03.
 
-## 5. Scores
+## 6. Gate scope: what the console frame holds that the native frame does not (owner's decision, 2026-11-30)
+
+The owner extended the earlier "exclude the ribbon, gate the rest" call to every region where the reference differs
+in content rather than rendering. The harness gained two region fields (`work/parity.ts`), validated like
+`contentDiffers` (a reason is mandatory, never on the frame, printed and counted in every scorecard):
+
+- `when: { themes?, backgrounds? }` - the region is scored only in matching cells;
+- `contentDiffersWhen: { themes?, backgrounds? }` - the region is informative only in matching cells.
+
+Applied:
+
+| state | region | scope | why |
+|---|---|---|---|
+| root, column-settings, column-photo, column-network | category icon row | informative at night | the console ribbon crosses the row (section 2) |
+| same | new `category icon row, ribbon clear` (x 0-450 / 0-1280 / 0-640 / 0-1280) | gated at night only | the icons left of the ribbon: 0.955 / 0.971 / passes / 0.969 |
+| root | top background | informative under p3t-01 | the console's PlayStation Store row above the focus draws the blue Store bag, the native Steam Store row its white bag |
+| root | info bar | informative under p3t-01 | the reference reads 10:11, the pin is 10:03 |
+| page-settings-system, page-settings-theme | frame | phaseVaries, gated by `frame above ribbon` / `frame below ribbon` | the ribbon wave behind the page decides the night frame (0.848 / 0.818) with text and icons aligned |
+
+A trial of the text measure on the Theme page rows was dropped: it failed the day page that passes on pixels
+(glyph IoU 0.55 against 0.60), so the rows keep the pixel score and the night Theme page still fails on them
+(0.72, the ribbon behind the rows).
+
+## 7. Page parent arrow
+
+`8e45416` (sweep 8 item 2) moved the parent arrow from x 430 to 410 for depth-1 item pages, and with it on every page.
+The System and Theme Settings references at day and night all put its ink at x 433-450; native drew 413-431. Settings
+pages (bullet rows, `qgl/icontex:23n`) now draw it at 430 again, item pages keep 410. Verified: native ink 433-450
+on both pages.
+
+## 8. Scores
 
 | set | before (v0.3.54) | after |
 |---|---|---|
-| original / night | 4 of 11 | 4 of 11 (icon row is the ribbon, section 2) |
+| original / night | 4 of 11 | 8 of 11 under the section 6 scope. Left: root (info bar 16.65 dB against 17: the date digits are ~1 px wider each than the console's, so `25/10` starts 4 px left; the time digits match), the Theme Settings page rows (the ribbon behind them, 0.72), PSN (out of scope) |
 | original / yoake, higure, day | unchanged within 0.01 SSIM on every icon row | |
 | original / day, full canonical run | 19 of 23 (B pass or informative) | same verdict on every state |
-| p3t-01 / day | 4 of 11 | 9 of 11 (section 4) |
+| p3t-01 / day | 4 of 11 | 9 of 11 (section 4), 10 of 11 under the section 6 scope (left: PSN) |
