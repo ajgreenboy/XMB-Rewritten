@@ -53,9 +53,33 @@ The console's 24-hour clock has no leading zero on the hour: the night reference
 `25/10 00:00`. `clockTime` (settings_menu.cpp) is now `H:mm`. Root night info bar 15.05 dB / 0.857 -> 16.65 / 0.890
 (budget 17.00 / 0.75); the rest is the minute (the references span 0:00-0:02, the harness pins 0:00).
 
-## 4. Scores
+## 4. Air Paint theme icons (p3t-01)
+
+The theme's own icon art was drawn on the full glass icon quad (117.13 px unfocused, 167.33 focused). Against the
+Air Paint references the native icons had the same centres but spread 4-5% wider (luma-weighted second moment of
+the bright strokes: house 20.58 -> 21.59, music 25.00 -> 26.29, globe 19.88 -> 20.04 x; item icons 1.04-1.05), and
+the category row scored SSIM 0.89-0.92. Theme icons now draw at 0.952 of the quad, category row and item rows alike
+(`themeIconScale()` in view.cpp, `XMB_THEME_ICON_SCALE` overrides it). Sweep on root / Settings / Network:
+
+| scale | category icon row SSIM |
+|---|---|
+| 1.00 | 0.900 / 0.890 / 0.920 |
+| 0.97 | 0.967 / 0.967 / 0.975 |
+| 0.955 | 0.990 / 0.990 / 0.990 |
+| 0.95 | 0.990 / 0.989 / 0.990 |
+| 0.945 | 0.985 / 0.985 / 0.987 |
+| 0.94 | 0.977 / 0.977 / 0.982 |
+
+Air Paint goes from 4 of 11 to 9 of 11 (4 pass, 5 informative whose gated regions all pass). Left: the PSN column
+(out of scope) and root, whose two failures are capture content rather than rendering: the top background crop holds
+the console Game column's rows above the focus (a PlayStation Store bag and a theme icon) that the native Steam
+column does not have, and the info bar reference reads 10:11 while the harness pins 10:03.
+
+## 5. Scores
 
 | set | before (v0.3.54) | after |
 |---|---|---|
 | original / night | 4 of 11 | 4 of 11 (icon row is the ribbon, section 2) |
 | original / yoake, higure, day | unchanged within 0.01 SSIM on every icon row | |
+| original / day, full canonical run | 19 of 23 (B pass or informative) | same verdict on every state |
+| p3t-01 / day | 4 of 11 | 9 of 11 (section 4) |

@@ -76,6 +76,14 @@
 
 namespace xmb {
 namespace {
+// A PS3 theme's icon art sits on the glass icon's quad at 0.952 of its size. Measured 2026-11-30 against the Air Paint
+// references (audit/FIDELITY-NIGHT-2026-11-30.md section 4): at the full quad the native category and item icons
+// spread 4-5% wider than the console's with the same centres, and the category row scored SSIM 0.89-0.92; at 0.95 it
+// scores 0.99 on root, Settings and Network (0.94 / 0.97 both worse). XMB_THEME_ICON_SCALE overrides it for A/B.
+double themeIconScale() {
+    static const double scale=qEnvironmentVariableIsSet("XMB_THEME_ICON_SCALE")?qEnvironmentVariable("XMB_THEME_ICON_SCALE").toDouble():.952;
+    return scale;
+}
 // The PS-menu panel and the PS-tap plate: a scripted run (--script, XMB_INPUT_SCRIPT_ONLY) keeps the console frame's
 // placeholders so captures stay deterministic; a normal run prints the attached pad's report (ps_pad_status.h).
 PsPadPanel currentPsPad() {
@@ -3527,7 +3535,7 @@ void View::drawScene(QPainter& p) {
             p.save();p.setOpacity(opacity);
             if(const auto themed=shell_.themeIcon(cat.themeIcon);!themed.isNull()) {
                 // A PS3 theme's icon keeps its own colours and takes the quad of the firmware's glass icon.
-                const double size=(117.13+50.2*focus)*iconScale;p.setOpacity(opacity*material);
+                const double size=(117.13+50.2*focus)*iconScale*themeIconScale();p.setOpacity(opacity*material);
                 p.drawImage(QRectF(x-size/2,y-size/2,size,size),themed);
             }
             else if(drawn.container=="qgl/icontex" && icons_.ready())
@@ -3836,7 +3844,8 @@ void View::drawScene(QPainter& p) {
                     p.save();p.setOpacity(iconAlpha);p.drawImage(QRectF(QPointF(iconX-fitted.width()/2,y-fitted.height()/2),fitted),entry.artwork);p.restore();
                 }
                 else if(const auto themed=shell_.themeIcon(entry.themeIcon);!themed.isNull()) { // a PS3 theme's icon, on the glass icon's quad
-                    p.save();p.setOpacity(iconAlpha);p.drawImage(QRectF(iconX-quad/2,y-quad/2,quad,quad),themed);p.restore();
+                    const double themedQuad=quad*themeIconScale();
+                    p.save();p.setOpacity(iconAlpha);p.drawImage(QRectF(iconX-themedQuad/2,y-themedQuad/2,themedQuad,themedQuad),themed);p.restore();
                 }
                 else if(entry.container=="qgl/icontex" && icons_.ready() && !tile) {
                     const double brightness=1.-behind*(1.-(.247+.451*focus));
