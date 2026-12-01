@@ -111,6 +111,9 @@ static void windowRuleTests() {
     CHECK(classifyWindow(win("Steam - Error")) == WindowVerdict::KeepMessage);
     CHECK(classifyWindow(win("Steam - Not enough disk space")) == WindowVerdict::KeepMessage);
     CHECK(classifyWindow(win("Failed to launch game")) == WindowVerdict::KeepMessage);
+    // The install dialog a download can open: hiding it would stall the download.
+    CHECK(classifyWindow(win("Install - Spacewar")) == WindowVerdict::KeepMessage);
+    CHECK(classifyWindow(win("Steam - Installing")) == WindowVerdict::Hide);
     // Never touched: not the client, the overlay, hidden windows, owned dialogs, tool windows, untitled plumbing.
     WindowFacts game = win("Steam");
     game.clientProcess = false;

@@ -11,6 +11,10 @@
 #include "spotify_client.h"
 #include "dlna_client.h"
 #include "steam_activity.h"
+#include "steam_achievement_fetch.h"
+#include "trophy_data.h"
+#include <QSet>
+#include <QTimer>
 #include "tailscale_client.h"
 #include "wol_client.h"
 #include "homeassistant_client.h"
@@ -1572,7 +1576,7 @@ private:
     int columnSink_=0;
     // `grouped` is a page the item menu's Group Content level rebuilt into letter folders: `groupedSource` keeps
     // the ungrouped rows so All can put them back without a rescan, and the folders' rows are the same entries.
-    struct Page { QString title; QVector<Entry> entries; int selection=0; quint64 identity=0; QString directory; bool jellyfin=false,jellyfinViews=false,jellyfinSearch=false; QString jellyfinParent; QString jellyfinMusic,jellyfinLibrary; QString jellyfinHome; int jellyfinStart=0; bool downloads=false; bool seerrDownloads=false;QString steamCmd,seerr; bool continuePage=false; bool signIn=false; bool jfSetup=false; bool steamAccounts=false; bool grouped=false; QString groupKey; QVector<Entry> groupedSource; bool sysconfPlugin=false; QString playlistsType,playlistId; QString spotify,spotifyContext; QString dlna; int dlnaServer=-1; QString tailscale; QString wol,ha; bool weather=false; bool systemCheck=false; QString userInfo; int userInfoStep=0; bool browse=false; QString browsePath; QString browseFiles; bool libraryRoot=false; QVector<GameResult> downloadResults; bool gameDetails=false; RawgGameDetails gameDetailsData; int hydraRetryKind=0; QString hydraRetryUrl,hydraRetryName,hydraRetryQuery; quint64 hydraRequest=0; bool downloadHub=false; bool addGame=false; bool installer=false; QString apiKey; };
+    struct Page { QString title; QVector<Entry> entries; int selection=0; quint64 identity=0; QString trophyKey; QString directory; bool jellyfin=false,jellyfinViews=false,jellyfinSearch=false; QString jellyfinParent; QString jellyfinMusic,jellyfinLibrary; QString jellyfinHome; int jellyfinStart=0; bool downloads=false; bool seerrDownloads=false;QString steamCmd,seerr; bool continuePage=false; bool signIn=false; bool jfSetup=false; bool steamAccounts=false; bool grouped=false; QString groupKey; QVector<Entry> groupedSource; bool sysconfPlugin=false; QString playlistsType,playlistId; QString spotify,spotifyContext; QString dlna; int dlnaServer=-1; QString tailscale; QString wol,ha; bool weather=false; bool systemCheck=false; QString userInfo; int userInfoStep=0; bool browse=false; QString browsePath; QString browseFiles; bool libraryRoot=false; QVector<GameResult> downloadResults; bool gameDetails=false; RawgGameDetails gameDetailsData; int hydraRetryKind=0; QString hydraRetryUrl,hydraRetryName,hydraRetryQuery; quint64 hydraRequest=0; bool downloadHub=false; bool addGame=false; bool installer=false; QString apiKey; };
     QVector<Page> pages_;
     bool psMenu_=false;              // the PS-button system menu is showing
     bool desktopMode_=false;         // the XMB window is hidden for Desktop Mode (main.cpp DesktopMode)
@@ -1825,6 +1829,24 @@ private:
     void reloadSaveDataPage();
     bool hddHasTrophies_=false,hddHasGameData_=false;
     quint64 hddProbeRequest_=0;
+    // Steam achievements as trophies (steam_trophy_shell.cpp): the source handed to the Trophy Collection workers, the
+    // keyless rarity/icon fetcher, the in-place refresh of an open trophy page when its data lands, and the unlock poll
+    // that raises the trophy notification for an achievement earned while the XMB runs.
+    SteamTrophySource steamTrophySource() const;
+    void initSteamTrophies();
+    void pollSteamTrophies();
+    void refreshTrophyPage(const QString& appId);
+    void requestSteamTrophyArt(const QString& appId);
+    std::unique_ptr<SteamAchievementFetch> trophyFetch_;
+    QTimer steamTrophyPoll_;
+    QHash<QString,qint64> steamTrophyMtimes_;
+    QHash<QString,QSet<QString>> steamTrophyUnlocked_;
+    QString steamTrophyBaselineAccount_;
+    bool steamTrophyPolling_=false;
+    QTimer steamTrophyRefresh_;            // coalesces rarity/icon arrivals into one page rebuild
+    QSet<QString> steamTrophyRefreshApps_;
+    bool steamTrophyRefreshing_=false;
+    void rebuildTrophyPage();
     // Builds the Network column's rows from the firmware's own category_network.xml (audit/XMBML-NETWORK.md),
     // keeping the built-in rows when the definition cannot be read.
     void resolveNetworkColumn();

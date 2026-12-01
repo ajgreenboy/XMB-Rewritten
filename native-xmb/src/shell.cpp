@@ -16,6 +16,7 @@
 #include "settings_menu.h"
 #include "save_data.h"
 #include "trophy_data.h"
+#include "steam_achievements.h"
 #include "autostart.h"
 #include "media_controls.h"
 #include <QApplication>
@@ -86,7 +87,7 @@ namespace {
 // rows that used to share one line are not unavailable for the same reason. Every other row keeps the generic line.
 QString unavailableReason(const QString& id) {
     if(id==QLatin1String("signin"))return xmb::psn::notConnectedText();
-    if(id==QLatin1String("trophy"))return QObject::tr("Trophies come from PlayStation Network, which this application does not connect to, so there are none to show.");
+    if(id==QLatin1String("trophy"))return QObject::tr("There are no trophies to show. Trophies come from the achievements of the Steam account signed in on this PC and from RPCS3 games.");
     if(id==QLatin1String("store"))return QObject::tr("The PlayStation Store is not part of this application. PC games are under Game, in the Steam folder.");
     if(id==QLatin1String("manual"))return QObject::tr("The online instruction manuals were pages on Sony's servers and are not part of this application.");
     if(id==QLatin1String("premo"))return QObject::tr("Remote Play links a PlayStation 3 to a PSP or PS Vita. There is no PlayStation 3 here to connect to.");
@@ -352,15 +353,24 @@ void Shell::openHddPage(const QString& title,std::function<QVector<Entry>(QStrin
     watcher->setFuture(QtConcurrent::run([build=std::move(build)]{QString pageTitle;auto rows=build(&pageTitle);return Result(std::move(rows),pageTitle);}));
     emit changed();
 }
+// The collection also lists the Steam account's achievements as trophies (steam_trophy_shell.cpp); the page is tagged
+// so the keyless rarity and icon downloads it starts can rebuild it in place when they land.
 void Shell::openTrophyCollection() {
     const QString title=assets_.text("explore_category_psn","msg_trophies",tr("Trophy Collection"));
-    openHddPage(title,[root=assets_.hddRoot()](QString*){return trophyCollectionRowsAt(root);},
+    const auto source=steamTrophySource();
+    const int before=pages_.size();
+    openHddPage(title,[root=assets_.hddRoot(),source](QString*){return trophyCollectionRowsAt(root,source);},
                 title,unavailableReason(QStringLiteral("trophy")));
+    if(pages_.size()>before)pages_.last().trophyKey=QStringLiteral("collection");
+    if(trophyFetch_)trophyFetch_->fetchRarity(steamUserStatsFiles(source.steamRoot,source.steamId64).keys());
 }
 void Shell::openTrophySet(const QString& setKey) {
     const QString hidden=assets_.text("explore_category_psn","msg_trophy_hidden",tr("Hidden Trophy"));
-    openHddPage(tr("Trophy Collection"),[root=assets_.hddRoot(),setKey,hidden](QString* pageTitle){return trophySetRowsAt(root,setKey,hidden,pageTitle);},
+    const int before=pages_.size();
+    openHddPage(tr("Trophy Collection"),[root=assets_.hddRoot(),setKey,hidden,source=steamTrophySource()](QString* pageTitle){return trophySetRowsAt(root,setKey,hidden,pageTitle,source);},
                 tr("Trophy Collection"),tr("No trophies were found in this set."));
+    if(pages_.size()>before)pages_.last().trophyKey=setKey;
+    if(QString appId;isSteamTrophySetKey(setKey,&appId))requestSteamTrophyArt(appId);
 }
 void Shell::openGameDataUtility() {
     const QString title=assets_.text("explore_category_game","msg_gamedata_utility",tr("Game Data Utility"));
@@ -380,7 +390,9 @@ void Shell::probeHddContent() {
         if(request!=hddProbeRequest_)return;
         hddHasTrophies_=found.first;hddHasGameData_=found.second;
     });
-    watcher->setFuture(QtConcurrent::run([root=assets_.hddRoot()]{return qMakePair(hasTrophySets(root),hasGameDataEntries(root));}));
+    watcher->setFuture(QtConcurrent::run([root=assets_.hddRoot(),steamRoot=steamRoot_,steamId=steamId_]{
+        return qMakePair(hasTrophySets(root) || hasSteamAchievementSets(steamRoot,steamId),hasGameDataEntries(root));}));
+    pollSteamTrophies();   // the account is known now: record the unlock baseline (or catch up after a rescan)
 }
 void Shell::stopPreviewAudio() {
     previewDebounce_.stop();
@@ -1916,6 +1928,12 @@ void Shell::startSteamClientDownload(const QString& appId,const QString& title,b
         emit changed();
         return;
     }
+    // +app_install brings Steam's own window forward (its Downloads page) and the XMB loses the foreground. The same
+    // sweep a game launch arms hides that window and hands the foreground back; a Steam window the owner must answer
+    // (an install dialog, a sign-in) is left up and raised instead. With Background Mode off nothing is hidden, but the
+    // XMB still takes the foreground back once Steam has shown its window.
+    if(steamHideActive())armSteamSweep(15000);
+    else QTimer::singleShot(2500,this,[this]{if(!titleRunning())emit foregroundRequested(QStringLiteral("Steam opened its window for a download"));});
     notify(QObject::tr("Download Management"),
            (resume?QObject::tr("Asked Steam to resume %1."):QObject::tr("Asked Steam to download %1.")).arg(title),
            QStringLiteral("tex_notification_info"));
@@ -2778,6 +2796,7 @@ Shell::Shell(QString dataDirectory,Assets& assets,QObject* parent):QObject(paren
     xmb::bootprof::mark("Shell rebuildUsers");
     addInstalledApps();
     xmb::bootprof::mark("Shell addInstalledApps");
+    initSteamTrophies();
     probeHddContent();
     for(const auto& category:categories_)if(category.id=="friends")staticFriendEntries_=category.entries;
     discordFriends_.configure(dataDirectory_);

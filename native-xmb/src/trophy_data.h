@@ -18,6 +18,14 @@ struct TrophyEntry {
     QString name;
     QString detail;
     QString iconPath;
+    double globalPercent = -1;      // Steam: share of players who earned it; -1 = unknown / not Steam
+};
+
+// Where the Steam achievement sets come from (steam_achievements.h). An empty steamRoot or steamId64 means none.
+struct SteamTrophySource {
+    QString steamRoot, steamId64, cacheDir, language;
+    QHash<QString, QString> titles;   // app id -> game name, for a schema that carries no "gamename"
+    QString artworkCacheDir;          // the XMB's own Steam art cache (<data>/cache/steam, "<appid>.image")
 };
 
 struct TrophySet {
@@ -64,9 +72,13 @@ QVector<Entry> gameDataRows(Assets& assets, QString* pageTitle = nullptr);
 
 // Thread-safe forms: they touch only the filesystem under hddRoot (no Assets, whose RCO text cache is
 // GUI-thread state), so the Shell can build a page on a worker and keep the GUI thread free.
-QVector<Entry> trophyCollectionRowsAt(const QString& hddRoot);
+// With a SteamTrophySource the collection also lists the account's Steam games (set key "steam/<appid>"), merged
+// with the RPCS3 sets by latest unlock; a "steam/<appid>" key opens that game's achievements as trophies.
+QVector<Entry> trophyCollectionRowsAt(const QString& hddRoot, const SteamTrophySource& steam = {});
 QVector<Entry> trophySetRowsAt(const QString& hddRoot, const QString& setKey, const QString& hiddenTitle,
-                               QString* pageTitle = nullptr);
+                               QString* pageTitle = nullptr, const SteamTrophySource& steam = {});
+// True when the key names a Steam set ("steam/<appid>"); `appId` receives the id.
+bool isSteamTrophySetKey(const QString& setKey, QString* appId = nullptr);
 QVector<Entry> gameDataRowsAt(const QString& hddRoot);
 
 } // namespace xmb

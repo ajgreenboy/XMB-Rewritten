@@ -80,6 +80,17 @@ namespace {
 // references (audit/FIDELITY-NIGHT-2026-11-30.md section 4): at the full quad the native category and item icons
 // spread 4-5% wider than the console's with the same centres, and the category row scored SSIM 0.89-0.92; at 0.95 it
 // scores 0.99 on root, Settings and Network (0.94 / 0.97 both worse). XMB_THEME_ICON_SCALE overrides it for A/B.
+// A row the shell gave no theme icon id still takes the theme's picture when its firmware texture has one: the console
+// draws a theme's own icon for these rows (Air Paint references: BD Data Utility is icon_gamedata, Search for Media
+// Servers icon_mediaserver_search, Video Editor & Uploader icon_video_upload, Turn Off System icon_poweroff). Without
+// it the plain glyph is drawn, tinted with the theme's pinned month colour (Air Paint: August, a brown-gold).
+QString themeIconForTexture(const QString& texture) {
+    static const QHash<QString,QString> map{
+        {"tex_power_off","icon_poweroff"},{"item_tex_plain_folder","icon_gamedata"},
+        {"item_tex_dlna_scan","icon_mediaserver_search"},{"item_tex_upload","icon_video_upload"},
+        {"tex_playlist","icon_playlist"}};
+    return map.value(texture);
+}
 double themeIconScale() {
     static const double scale=qEnvironmentVariableIsSet("XMB_THEME_ICON_SCALE")?qEnvironmentVariable("XMB_THEME_ICON_SCALE").toDouble():.952;
     return scale;
@@ -3843,7 +3854,7 @@ void View::drawScene(QPainter& p) {
                     const auto fitted=QSizeF(entry.artwork.size()).scaled({iconWidth,iconHeight},Qt::KeepAspectRatio);
                     p.save();p.setOpacity(iconAlpha);p.drawImage(QRectF(QPointF(iconX-fitted.width()/2,y-fitted.height()/2),fitted),entry.artwork);p.restore();
                 }
-                else if(const auto themed=shell_.themeIcon(entry.themeIcon);!themed.isNull()) { // a PS3 theme's icon, on the glass icon's quad
+                else if(const auto themed=shell_.themeIcon(entry.themeIcon.isEmpty()?themeIconForTexture(entry.texture):entry.themeIcon);!themed.isNull()) { // a PS3 theme's icon, on the glass icon's quad
                     const double themedQuad=quad*themeIconScale();
                     p.save();p.setOpacity(iconAlpha);p.drawImage(QRectF(iconX-themedQuad/2,y-themedQuad/2,themedQuad,themedQuad),themed);p.restore();
                 }
@@ -3999,7 +4010,9 @@ void View::drawScene(QPainter& p) {
                     // date, only where Steam recorded one, leads the line under the title; the badge sits at the frame's fixed
                     // offset from the label gutter. A game row that is not focused shows neither.
                     static const bool gameBadgeOn=gameBadge::enabled();
-                    const bool gameBadgeRow=gameBadge::shouldDraw(gameBadgeOn,entry.gameTile,active && level==shell_.depth() && i==column.selection) && !waitCoversNote && !inlineStandIn;
+                    // Trophy Collection rows show a game's picture too, but the console's trophy list carries no format badge.
+                    const bool gameBadgeRow=gameBadge::shouldDraw(gameBadgeOn,entry.gameTile,active && level==shell_.depth() && i==column.selection)
+                        && !waitCoversNote && !inlineStandIn && !entry.id.startsWith(QLatin1String("trophy:"));
                     QString helpText=entry.detail;
                     if(gameBadgeRow) {
                         helpText=gameBadge::composeLine(gameBadge::dateLine(entry.lastPlayed,shell_.dateFormat()),entry.detail);

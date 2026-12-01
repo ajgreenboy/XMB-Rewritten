@@ -1,6 +1,7 @@
 #include "trophy_data.h"
 #include "assets.h"
 #include "shell.h"
+#include "steam_achievements.h"
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
@@ -23,6 +24,121 @@ bool writeBytes(const QString& path, const QByteArray& bytes) {
     QDir().mkpath(QFileInfo(path).absolutePath());
     QFile f(path);
     return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size();
+}
+
+// Binary KeyValues writer for the Steam tests: open/close blocks, strings and int32s.
+struct Kv {
+    QByteArray b;
+    Kv& open(const char* key) { b.append('\0').append(key).append('\0'); return *this; }
+    Kv& close() { b.append('\x08'); return *this; }
+    Kv& str(const char* key, const QString& v) { b.append('\x01').append(key).append('\0').append(v.toUtf8()).append('\0'); return *this; }
+    Kv& i32(const char* key, qint32 v) {
+        b.append('\x02').append(key).append('\0');
+        char raw[4]; qToLittleEndian<qint32>(v, raw); b.append(raw, 4); return *this;
+    }
+};
+
+QByteArray steamSchema(bool withGerman) {
+    Kv k;
+    k.open("480").str("gamename", QStringLiteral("Spacewar")).open("stats");
+    k.open("1").str("type", QStringLiteral("INT")).str("name", QStringLiteral("stat_1")).close();
+    k.open("2").str("type", QStringLiteral("ACHIEVEMENTS")).open("bits");
+    const char* ids[] = {"ACH_WIN", "ACH_TRAVEL", "ACH_SECRET"};
+    for (int i = 0; i < 3; ++i) {
+        k.open(QByteArray::number(i).constData()).str("name", QString::fromLatin1(ids[i])).open("display");
+        k.open("name").str("english", QStringLiteral("Name %1").arg(i));
+        if (withGerman) k.str("german", QStringLiteral("Titel %1").arg(i));
+        k.str("token", QStringLiteral("TOKEN")).close();
+        k.open("desc").str("english", QStringLiteral("Desc %1").arg(i)).close();
+        k.i32("hidden", i == 2 ? 1 : 0).str("icon", QStringLiteral("c%1.jpg").arg(i)).str("icon_gray", QStringLiteral("g%1.jpg").arg(i));
+        k.close().close();   // display, bit
+    }
+    k.close().close();      // bits, stat 2
+    k.close().close();      // stats, app
+    return k.b;
+}
+
+QByteArray steamUserStats(quint32 bits) {
+    Kv k;
+    k.open("cache").i32("crc", 1).i32("PendingChanges", 0);
+    k.open("1").i32("data", 7).close();
+    k.open("2").i32("data", qint32(bits)).open("AchievementTimes");
+    for (int i = 0; i < 3; ++i) if (bits & (1u << i)) k.i32(QByteArray::number(i).constData(), 1700000000 + i * 100);
+    k.close().close().close();
+    return k.b;
+}
+
+void steamAchievementTests(const QString& base) {
+    using namespace xmb;
+    // The owner's grade rule.
+    check(steamAchievementGrade(-1) == QLatin1Char('B'), "steam-grade-unknown-bronze");
+    check(steamAchievementGrade(0.1) == QLatin1Char('G') && steamAchievementGrade(4.99) == QLatin1Char('G'), "steam-grade-gold");
+    check(steamAchievementGrade(5.0) == QLatin1Char('S') && steamAchievementGrade(19.99) == QLatin1Char('S'), "steam-grade-silver");
+    check(steamAchievementGrade(20.0) == QLatin1Char('B') && steamAchievementGrade(100) == QLatin1Char('B'), "steam-grade-bronze");
+
+    check(steamAccountIdFromSteamId64(QStringLiteral("76561197960265729")) == QLatin1String("1"), "steam-account-id");
+    check(steamAccountIdFromSteamId64(QStringLiteral("123")).isEmpty(), "steam-account-id-rejects-small");
+    check(steamAccountIdFromSteamId64(QStringLiteral("abc")).isEmpty(), "steam-account-id-rejects-text");
+    check(steamAchievementIconUrl(QStringLiteral("480"), QStringLiteral("../x.jpg")).isEmpty(), "steam-icon-url-rejects-traversal");
+    check(steamAchievementIconUrl(QStringLiteral("48a"), QStringLiteral("x.jpg")).isEmpty(), "steam-icon-url-rejects-app");
+    check(steamAchievementIconUrl(QStringLiteral("480"), QStringLiteral("x.jpg")).endsWith(QLatin1String("/apps/480/x.jpg")), "steam-icon-url");
+
+    // The binary reader refuses damaged input as a whole.
+    KvNode root;
+    check(parseBinaryKeyValues(steamSchema(false), root) && root.children.size() == 1, "steam-kv-parses");
+    check(!parseBinaryKeyValues(steamSchema(false).left(40), root), "steam-kv-truncated-refused");
+    check(!parseBinaryKeyValues(QByteArray("\x05key\0", 5), root), "steam-kv-unknown-type-refused");
+
+    SteamAchievementSet parsed;
+    check(parseSteamAchievementSchema(steamSchema(true), QStringLiteral("german"), parsed), "steam-schema-parses");
+    check(parsed.gameName == QLatin1String("Spacewar") && parsed.achievements.size() == 3, "steam-schema-three-achievements");
+    check(parsed.achievements.value(0).name == QLatin1String("Titel 0"), "steam-schema-localized");
+    check(parsed.achievements.value(1).description == QLatin1String("Desc 1"), "steam-schema-english-fallback");
+    check(parsed.achievements.value(2).hidden && !parsed.achievements.value(0).hidden, "steam-schema-hidden");
+
+    // A synthetic Steam installation: schema, the account's stats (two of three earned) and percentages.
+    const QString steamRoot = base + QStringLiteral("/steam");
+    const QString cacheDir = base + QStringLiteral("/achcache");
+    const QString steamId = QStringLiteral("76561197960265729");
+    check(writeBytes(steamRoot + QStringLiteral("/appcache/stats/UserGameStatsSchema_480.bin"), steamSchema(false)), "steam-write-schema");
+    check(writeBytes(steamRoot + QStringLiteral("/appcache/stats/UserGameStats_1_480.bin"), steamUserStats(0b011)), "steam-write-stats");
+    check(writeBytes(steamRoot + QStringLiteral("/appcache/stats/UserGameStatsSchema_999.bin"), steamSchema(false)), "steam-write-other-schema");
+    check(writeBytes(cacheDir + QStringLiteral("/480.json"),
+                     QByteArray(R"({"achievementpercentages":{"achievements":[{"name":"ACH_WIN","percent":"3.0"},{"name":"ACH_TRAVEL","percent":12.5}]}})")),
+          "steam-write-rarity");
+    check(writeBytes(steamRoot + QStringLiteral("/userdata/1/config/librarycache/480.json"),
+                     QByteArray(R"([["achievements",{"version":2,"data":{"vecUnachieved":[{"strID":"ACH_SECRET","flAchieved":50.0},{"strID":"ACH_WIN","flAchieved":90.0}]}}]])")),
+          "steam-write-librarycache");
+
+    check(hasSteamAchievementSets(steamRoot, steamId), "steam-sets-detected");
+    check(!hasSteamAchievementSets(steamRoot, QStringLiteral("76561197960265730")), "steam-other-account-has-none");
+    const auto set = readSteamAchievementSet(steamRoot, steamId, QStringLiteral("480"), cacheDir, QStringLiteral("english"));
+    check(set.achievements.size() == 3 && set.unlockedCount == 2, "steam-set-two-earned");
+    check(set.achievements.value(0).grade == QLatin1Char('G') && set.achievements.value(0).globalPercent == 3.0, "steam-set-fetched-wins");
+    check(set.achievements.value(1).grade == QLatin1Char('S'), "steam-set-silver");
+    check(set.achievements.value(2).grade == QLatin1Char('B') && set.achievements.value(2).globalPercent == 50.0, "steam-set-librarycache-fallback");
+    check(set.gold == 1 && set.silver == 1 && set.bronze == 0 && !set.platinum, "steam-set-counts");
+    check(set.latestUnlockUnixSecs == 1700000100 && set.achievements.value(0).unlockedUnixSecs == 1700000000, "steam-set-times");
+    check(scanSteamAchievementSets(steamRoot, steamId, cacheDir, QStringLiteral("english")).size() == 1, "steam-scan-only-own-stats");
+
+    const SteamTrophySource source{steamRoot, steamId, cacheDir, QStringLiteral("english")};
+    const auto collection = trophyCollectionRowsAt(base + QStringLiteral("/nohdd"), source);
+    check(collection.size() == 1 && collection.value(0).value == QLatin1String("steam/480"), "steam-collection-row");
+    check(collection.value(0).title == QLatin1String("Spacewar") && collection.value(0).detail.contains(QLatin1String("2/3")), "steam-collection-detail");
+    check(trophyCollectionRowsAt(base + QStringLiteral("/nohdd")).isEmpty(), "steam-collection-needs-source");
+
+    QString title;
+    auto rows = trophySetRowsAt(base + QStringLiteral("/nohdd"), QStringLiteral("steam/480"), QStringLiteral("Hidden Trophy"), &title, source);
+    check(title == QLatin1String("Spacewar") && rows.size() == 3, "steam-set-rows");
+    check(rows.value(0).detail.startsWith(QLatin1String("Gold")) && rows.value(0).value.contains(QLatin1String("Earned by 3.0%")), "steam-row-gold-rarity");
+    check(rows.value(2).title == QLatin1String("Hidden Trophy"), "steam-row-hidden-masked");
+    check(trophySetRowsAt(base, QStringLiteral("steam/../1"), QStringLiteral("H"), nullptr, source).isEmpty(), "steam-key-refused");
+
+    // Earning the last one completes the game: a Platinum appears first.
+    check(writeBytes(steamRoot + QStringLiteral("/appcache/stats/UserGameStats_1_480.bin"), steamUserStats(0b111)), "steam-write-complete");
+    rows = trophySetRowsAt(base + QStringLiteral("/nohdd"), QStringLiteral("steam/480"), QStringLiteral("Hidden Trophy"), nullptr, source);
+    check(rows.size() == 4 && rows.value(0).detail.startsWith(QLatin1String("Platinum")), "steam-platinum-when-complete");
+    check(rows.value(3).title == QLatin1String("Name 2"), "steam-hidden-shown-once-earned");
 }
 
 QByteArray buildSyntheticSfo(const QString& title, const QString& titleId, const QString& cat, const QString& ver) {
@@ -181,6 +297,9 @@ int main() {
     check(!gdRows[0].backgroundPath.isEmpty() && gdRows[0].backgroundPath.endsWith(QStringLiteral("PIC1.PNG")), "gamedata-pic1");
     check(!gdRows[0].previewAudioPath.isEmpty() && gdRows[0].previewAudioPath.endsWith(QStringLiteral("SND0.WAV")), "gamedata-snd0");
     check(xmb::gameDataRowsAt(hddRoot).size() == gdRows.size(), "gamedata-rows-at-matches");
+
+    // 3. Steam achievements as trophies (steam_achievements.h), from synthetic binary KeyValues files.
+    steamAchievementTests(temp.path());
 
     std::printf("trophy-tests: %s (%d failures)\n", gFailures ? "FAIL" : "PASS", gFailures);
     return gFailures ? 1 : 0;

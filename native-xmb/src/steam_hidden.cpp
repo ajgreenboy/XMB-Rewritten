@@ -213,6 +213,8 @@ bool titleLooksLikeSignIn(const QString& title) {
 }
 bool titleLooksLikeMessage(const QString& title) {
     const QString t = title.toLower();
+    // "Install - <game>": the install-location dialog a download can open; hiding it would stall the download.
+    if (t.startsWith(QLatin1String("install"))) return true;
     for (const char* word : {"error", "warning", "failed", "unable", "cannot", "can't", "problem", "required", "not enough",
                              "disk space", "corrupt", "locked", "must be"})
         if (t.contains(QLatin1String(word))) return true;

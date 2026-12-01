@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(RePS3Native VERSION 0.3.56 LANGUAGES CXX)
+project(RePS3Native VERSION 0.3.57 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -129,6 +129,7 @@ qt_add_executable(re-ps3-native
     src/playlists.cpp src/playlists.h
     src/save_data.cpp src/save_data.h
     src/trophy_data.cpp src/trophy_data.h
+    src/steam_achievements.cpp src/steam_achievements.h src/steam_achievement_fetch.cpp src/steam_achievement_fetch.h src/steam_trophy_shell.cpp
     src/spotify_client.cpp src/spotify_client.h src/spotify_shell.cpp
     src/discord_client.cpp src/discord_client.h
     src/glyphs.cpp src/glyphs.h
@@ -817,6 +818,7 @@ option(XMB_TROPHY_BUILD_TESTS "Build RPCS3 Trophy Collection & Game Data Utility
 if(XMB_TROPHY_BUILD_TESTS)
     qt_add_executable(xmb-trophy-tests tests/trophy_tests.cpp
         src/trophy_data.cpp src/trophy_data.h
+        src/steam_achievements.cpp src/steam_achievements.h src/steam_appinfo.cpp src/steam_appinfo.h
         src/assets.cpp src/assets.h src/rco_parse.cpp src/rco_parse.h
         src/qrc.cpp src/qrc.h
         src/p3t.cpp src/p3t.h
