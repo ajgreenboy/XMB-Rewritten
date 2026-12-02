@@ -4010,8 +4010,23 @@ void Shell::activate() {
     // These two open a mouse-and-keyboard window the pad cannot operate or close: on the appliance (--kiosk) they would
     // trap the owner, so they say so instead and the pad keeps working. ROADMAP-1.0.md section 5.
     case Action::ImportApps:
-        if(kioskMode())showMessage(QObject::tr("Import Games and Apps"),QObject::tr("This needs a keyboard and mouse, which this system does not use. Add games from Steam, or import apps from a PC."),MessageKind::Page);
-        else emit requestImportApps();
+        if(kioskMode()) {
+            // No window the pad cannot drive: every manifest left in <data>/import is imported with the same validated
+            // writer --import-apps uses, then renamed so it is not read twice. A PC drops the file there over the network.
+            const QString title=QObject::tr("Import Games and Apps");
+            QDir inbox(QDir(dataDirectory_).filePath(QStringLiteral("import")));
+            inbox.mkpath(QStringLiteral("."));
+            int imported=0;QStringList failed;
+            for(const QString& name:inbox.entryList({QStringLiteral("*.json")},QDir::Files,QDir::Name)) {
+                const QString path=inbox.filePath(name);QString error;
+                if(ContentRegistry::importFile(path,QDir(dataDirectory_).filePath("apps.json"),error)){QFile::rename(path,path+QStringLiteral(".imported"));++imported;}
+                else failed<<QStringLiteral("%1: %2").arg(name,error);
+            }
+            if(imported)refreshContent();
+            if(!failed.isEmpty())showMessage(title,failed.join(QLatin1Char(0x0A)),MessageKind::Page);
+            else if(imported)showMessage(title,QObject::tr("Imported %n manifest(s).","",imported),MessageKind::Page);
+            else showMessage(title,QObject::tr("Nothing to import. Put a manifest (.json) in %1 and choose this again.").arg(QDir::toNativeSeparators(inbox.absolutePath())),MessageKind::Page);
+        } else emit requestImportApps();
         break;
     case Action::ArtworkSettings:
         if(kioskMode())showMessage(QObject::tr("Artwork Settings"),QObject::tr("This needs a keyboard and mouse, which this system does not use. Artwork is fetched without it."),MessageKind::Page);

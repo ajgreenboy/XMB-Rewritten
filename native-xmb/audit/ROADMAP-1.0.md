@@ -38,7 +38,7 @@ The target: boot the HTPC, pick up a controller, and never need a keyboard or mo
 
 - [ ] First boot and setup, Wi-Fi, Steam sign-in, settings, updates and recovery all pad-only
 - [ ] Every text field has a pad route
-- [x] Import Games and Apps and Artwork Settings open mouse-and-keyboard windows; in kiosk mode they now say so instead of trapping the pad (0.9.1). Open: a pad route for adding apps (needs an XMB file picker)
+- [x] Import Games and Apps and Artwork Settings open mouse-and-keyboard windows; in kiosk mode they no longer trap the pad (0.9.1). Import Games and Apps now imports every manifest left in <data>/import with the validated writer (0.9.2; built, not yet run on a kiosk); Artwork Settings just says it needs a keyboard
 - [ ] Known pad gaps from the 0.9.1 code audit (each hands the owner to a window that needs a mouse or keyboard): Discord sign-in (opens the browser, discord_client.cpp), Open Folder rows (Explorer, release_jobs.cpp), controller-driver install (UAC prompt, controller_mode.cpp), Steam sign-in and Guard windows the XMB raises (Desktop Mode's controller mouse covers these; needs a pad-only check on the HTPC)
 - [ ] Cold-boot check: the pad works without a click
 - [ ] Every error has a visible, pad-only way out
