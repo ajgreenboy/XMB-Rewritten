@@ -12,6 +12,9 @@ The target: boot the HTPC, pick up a controller, and never need a keyboard or mo
 - [ ] No frame hitches on the HTPC in menus, boot, or while a download runs
 - [ ] Sound cues and transitions consistent everywhere, trophies and notifications included
 
+- [ ] Visual gate drift: on the dev PC (2026-12-02) 12 of 37 named gate states fail at ~53 dB / SSIM 1.0000, in the dimmed unfocused category icons only; v0.3.56 built from its tag fails identically, so it is the host or date, not a code regression. Cause not found (month texture and the pinned clock ruled out, driver is from July). Re-baseline only after the cause is known
+- [ ] PSN column: the console shows a lavender backdrop with the PSN promo photo and logo; the native shows the plain background (parity column-psn, A passes, B informative)
+
 ## 2. Steam
 
 - [ ] Sign-in, library, install, update, uninstall, launch, quit and the downloads queue, all from the pad
