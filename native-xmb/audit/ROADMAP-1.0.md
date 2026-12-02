@@ -18,11 +18,11 @@ The target: boot the HTPC, pick up a controller, and never need a keyboard or mo
 - [ ] Steam dialogs (Cloud sync, update prompts, Guard) handled without losing focus; text via on-screen keyboard or phone remote
 - [ ] Trophies verified on real accounts: grades, notifications, Platinum
 - [ ] Steam closed, updating, offline and signed out each have a defined behaviour
-- [ ] Steam download keeps the XMB in front (0.3.57) verified on the HTPC
+- [ ] Steam download keeps the XMB in front (0.3.57): verified on the dev PC with a signed-in client (window hidden, XMB foreground back in under 1 s); still to confirm on the HTPC
 
 ## 3. Launch and return
 
-- [ ] The XMB never takes focus from a game it did not launch (0.3.58) verified on the HTPC
+- [ ] The XMB never takes focus from a game it did not launch (0.3.58): verified on the dev PC with a stand-in full-screen game; still to confirm on the HTPC
 - [ ] PS button always brings the XMB over a running game
 - [ ] Launch, return and quit tested for: Steam game, non-Steam executable, RPCS3 title, emulator
 - [ ] Watchdog restart does not fight a running game
@@ -38,6 +38,7 @@ The target: boot the HTPC, pick up a controller, and never need a keyboard or mo
 
 - [ ] First boot and setup, Wi-Fi, Steam sign-in, settings, updates and recovery all pad-only
 - [ ] Every text field has a pad route
+- [x] Import Games and Apps and Artwork Settings open mouse-and-keyboard windows; in kiosk mode they now say so instead of trapping the pad (0.9.1). Open: a pad route for adding apps (needs an XMB file picker)
 - [ ] Cold-boot check: the pad works without a click
 - [ ] Every error has a visible, pad-only way out
 

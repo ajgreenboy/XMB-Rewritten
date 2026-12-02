@@ -4007,8 +4007,16 @@ void Shell::activate() {
         break;
     case Action::RefreshContent:refreshContent();break;
     case Action::RefreshFriends:refreshDiscordFriends(true);break;
-    case Action::ImportApps:emit requestImportApps();break;
-    case Action::ArtworkSettings:emit requestArtworkSettings();break;
+    // These two open a mouse-and-keyboard window the pad cannot operate or close: on the appliance (--kiosk) they would
+    // trap the owner, so they say so instead and the pad keeps working. ROADMAP-1.0.md section 5.
+    case Action::ImportApps:
+        if(kioskMode())showMessage(QObject::tr("Import Games and Apps"),QObject::tr("This needs a keyboard and mouse, which this system does not use. Add games from Steam, or import apps from a PC."),MessageKind::Page);
+        else emit requestImportApps();
+        break;
+    case Action::ArtworkSettings:
+        if(kioskMode())showMessage(QObject::tr("Artwork Settings"),QObject::tr("This needs a keyboard and mouse, which this system does not use. Artwork is fetched without it."),MessageKind::Page);
+        else emit requestArtworkSettings();
+        break;
     case Action::AddGame:case Action::AddGameChooseExe:case Action::AddGameField:
     case Action::AddGameChooseArtwork:case Action::AddGameSave:case Action::AddGameCancel:
         activateAddGame(entry);break;
