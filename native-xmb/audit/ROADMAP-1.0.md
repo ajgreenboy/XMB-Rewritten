@@ -34,7 +34,7 @@ The target: boot the HTPC, pick up a controller, and never need a keyboard or mo
 
 ## 4. RPCS3 / PS3 side
 
-- [ ] Game list, launch, return and quit from the pad (dev PC 2026-12-02: no PS3 title installed here, games.yml empty, so only the shared launch/track/return path is covered, by CS2 and the stand-in game; a real RPCS3 title still needs a run)
+- [ ] Game list, launch, return and quit from the pad (dev PC 2026-12-02: no PS3 title installed here, games.yml empty, so the shared launch/track/return path is covered by CS2 and the stand-in game. A dummy title (PARAM.SFO plus EBOOT.BIN under a scratch dev_hdd0, with a stand-in rpcs3.exe beside it) was also run in a scripted --kiosk session: it lists in the Game column, launches with --no-gui <EBOOT>, the stand-in takes the foreground, and a PS tap puts the in-game XMB with Quit Game in front. A real RPCS3 title still needs a run)
 - [ ] Trophy sets read and shown with the Steam sets in one collection
 - [ ] Settings changes never alter RPCS3's global config without the owner's say-so
 
