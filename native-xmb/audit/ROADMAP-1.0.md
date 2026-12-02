@@ -27,7 +27,7 @@ The target: boot the HTPC, pick up a controller, and never need a keyboard or mo
 
 - [ ] The XMB never takes focus from a game it did not launch (0.3.58): verified on the dev PC with a stand-in full-screen game; still to confirm on the HTPC
 - [x] A Steam launch that stops on an EULA or update prompt keeps Steam's window in front for the owner (0.9.3): found on the dev PC with a real Steam title (Spacewar, EULA pending); the kiosk boot focus guard used to take the foreground back from that prompt for its first 45 s
-- [ ] PS button always brings the XMB over a running game
+- [x] PS button brings the XMB over a running game: verified on the dev PC with a real Steam title (Counter-Strike 2, launched from the kiosk XMB with pad keys): the game kept the foreground for 48 s untouched, a PS tap put the in-game XMB in front with the Quit Game row; HTPC repeat still wanted
 - [ ] Launch, return and quit tested for: Steam game, non-Steam executable, RPCS3 title, emulator
 - [ ] Watchdog restart does not fight a running game
 - [ ] Update and install swap only at idle, never mid-game
