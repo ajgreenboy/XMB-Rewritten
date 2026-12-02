@@ -131,6 +131,33 @@ static double processAgeMs() {
     return -1;
 #endif
 }
+#ifdef Q_OS_WIN
+// True when a full-screen window of another process that is not Steam's client is in front: a game the owner started
+// (from Steam's own UI, a launcher, anything the XMB did not track). The XMB's automatic foreground grabs (the Steam
+// window sweep, the boot focus guard) must leave such a game alone; only the owner's PS button brings the XMB over it.
+static bool untrackedGameInFront(){
+    const HWND fg=GetForegroundWindow();
+    if(!fg)return false;
+    DWORD pid=0;GetWindowThreadProcessId(fg,&pid);
+    if(!pid||pid==GetCurrentProcessId())return false;
+    RECT r{};if(!GetWindowRect(fg,&r))return false;
+    const HMONITOR mon=MonitorFromWindow(fg,MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};mi.cbSize=sizeof(mi);
+    if(!mon||!GetMonitorInfoW(mon,&mi))return false;
+    if(r.left>mi.rcMonitor.left||r.top>mi.rcMonitor.top||r.right<mi.rcMonitor.right||r.bottom<mi.rcMonitor.bottom)return false;
+    wchar_t cls[64]{};GetClassNameW(fg,cls,63);
+    const QString c=QString::fromWCharArray(cls);
+    if(c==QLatin1String("Progman")||c==QLatin1String("WorkerW")||c==QLatin1String("Shell_TrayWnd"))return false;   // the desktop
+    HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+    if(!h)return true;
+    wchar_t path[MAX_PATH]{};DWORD n=MAX_PATH;
+    const bool ok=QueryFullProcessImageNameW(h,0,path,&n)!=0;
+    CloseHandle(h);
+    if(!ok)return true;
+    const QString exe=QFileInfo(QString::fromWCharArray(path)).fileName().toLower();
+    return !(exe.startsWith(QLatin1String("steam"))||exe==QLatin1String("explorer.exe")||exe==QLatin1String("searchhost.exe")||exe==QLatin1String("shellexperiencehost.exe"));
+}
+#endif
 // D4: kiosk hides the mouse cursor after 3 s without movement and shows it again on the next movement, so a TV
 // that boots to the XMB never shows a stray pointer. App-wide override cursor; only a real position change counts.
 class CursorHider final:public QObject {
@@ -1563,7 +1590,11 @@ int main(int argc,char** argv) {
     // audit/SESSION-POWER.md), this glue is unnecessary and should be deleted.
     // Steam background mode (audit/STEAM-HIDDEN.md): a hidden Steam window had been in front, so the XMB goes back on top; and in
     // kiosk mode the hidden client is brought up once the library scan has found Steam, before a game asks for it.
-    QObject::connect(&shell,&xmb::Shell::foregroundRequested,&window,[&window,view](const QString&){xmb::bringWindowForward(&window,view);});
+    QObject::connect(&shell,&xmb::Shell::foregroundRequested,&window,[&window,view](const QString& why){
+#ifdef Q_OS_WIN
+        if(untrackedGameInFront()){qInfo().noquote()<<"focus: not taking the foreground from a running game ("+why+")";return;}
+#endif
+        xmb::bringWindowForward(&window,view);});
     if(kiosk)shell.startSteamClientInBackground();
     QObject::connect(&shell,&xmb::Shell::requestQuit,&app,[&app,&shell,kiosk]{
         if(shell.psMenuConfirmingOff()) {
@@ -1643,6 +1674,7 @@ int main(int argc,char** argv) {
             const HWND fg=GetForegroundWindow();
             DWORD pid=0;if(fg)GetWindowThreadProcessId(fg,&pid);
             if(fg && pid==GetCurrentProcessId())return;   // the XMB (or one of its own windows) is in front
+            if(untrackedGameInFront()){qInfo().noquote()<<"kiosk: focus guard done, a game is in front";focusGuard->stop();focusGuard->deleteLater();return;}
             wchar_t title[96]{};if(fg)GetWindowTextW(fg,title,95);
             const QString who=fg?QString("pid=%1 title=\"%2\"").arg(pid).arg(QString::fromWCharArray(title)):QStringLiteral("none");
             xmb::bringWindowForward(&window,view);
