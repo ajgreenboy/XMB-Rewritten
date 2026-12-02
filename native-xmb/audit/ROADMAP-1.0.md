@@ -1,0 +1,46 @@
+# Road to 1.0
+
+Version 0.9.x is the release-candidate line. 1.0 ships when every box below is checked on the HTPC (not just in tests),
+then survives a week of daily use with only blocker fixes.
+
+The target: boot the HTPC, pick up a controller, and never need a keyboard or mouse.
+
+## 1. Feel of the XMB
+
+- [ ] Parity harness green on every shipped state and theme (known leftovers: night root date digits, Theme page rows at night)
+- [ ] Photo, Music and Game columns checked under Air Paint after the theme-icon fallback
+- [ ] No frame hitches on the HTPC in menus, boot, or while a download runs
+- [ ] Sound cues and transitions consistent everywhere, trophies and notifications included
+
+## 2. Steam
+
+- [ ] Sign-in, library, install, update, uninstall, launch, quit and the downloads queue, all from the pad
+- [ ] Steam dialogs (Cloud sync, update prompts, Guard) handled without losing focus; text via on-screen keyboard or phone remote
+- [ ] Trophies verified on real accounts: grades, notifications, Platinum
+- [ ] Steam closed, updating, offline and signed out each have a defined behaviour
+- [ ] Steam download keeps the XMB in front (0.3.57) verified on the HTPC
+
+## 3. Launch and return
+
+- [ ] The XMB never takes focus from a game it did not launch (0.3.58) verified on the HTPC
+- [ ] PS button always brings the XMB over a running game
+- [ ] Launch, return and quit tested for: Steam game, non-Steam executable, RPCS3 title, emulator
+- [ ] Watchdog restart does not fight a running game
+- [ ] Update and install swap only at idle, never mid-game
+
+## 4. RPCS3 / PS3 side
+
+- [ ] Game list, launch, return and quit from the pad
+- [ ] Trophy sets read and shown with the Steam sets in one collection
+- [ ] Settings changes never alter RPCS3's global config without the owner's say-so
+
+## 5. No keyboard or mouse
+
+- [ ] First boot and setup, Wi-Fi, Steam sign-in, settings, updates and recovery all pad-only
+- [ ] Every text field has a pad route
+- [ ] Cold-boot check: the pad works without a click
+- [ ] Every error has a visible, pad-only way out
+
+## Not in 1.0
+
+Cross-store library merge, cross-store save backup, deals and wishlists, streaming, RetroArch, screenshots gallery.

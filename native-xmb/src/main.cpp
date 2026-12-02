@@ -1885,6 +1885,7 @@ int main(int argc,char** argv) {
 #endif
             }
             else if(token=="VOLRESTORE"){view->restoreMasterVolume();qInfo()<<"script: volume restore";}
+            else if(token.startsWith("STEAMDL="))shell.scriptSteamDownload(token.mid(8));
             else if(token=="quit")app.quit();
             else if(token.startsWith("pause=")) {
                 // Hold the script clock for N ms without consuming tokens, so real time (an idle Auto-Off, a media

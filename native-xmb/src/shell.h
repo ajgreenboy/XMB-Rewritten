@@ -722,6 +722,8 @@ public:
     // Steam background mode (audit/STEAM-HIDDEN.md): in kiosk mode main.cpp asks for the hidden Steam client to be up
     // before the first game needs it. Runs once the library scan has found Steam; does nothing when the mode is off.
     void startSteamClientInBackground();
+    // Scripted runs only (--script STEAMDL=<appid>): the same path the Download row takes.
+    void scriptSteamDownload(const QString& appId){QString why;const bool hide=steamHideActive(&why);qInfo().noquote()<<"script: steam download"<<appId<<"hide active:"<<hide<<why;startSteamClientDownload(appId,QStringLiteral("Script download %1").arg(appId),false);}
     void beginSetup(bool forced);
     QString desktopHotkey() const { return preferences_.value("desktop/hotkey").toString(); }
     bool keepMusicInDesktop() const { return preferences_.value("desktop/keepMusic").toBool(); }
