@@ -744,6 +744,9 @@ public:
     // running title by the PS button, so the in-game column set, the dimmed backdrop and "Back to Game Screen"
     // apply. setInGame() inserts or removes the firmware's in-game-only rows; the shell clears it when the title ends.
     bool titleRunning() const;
+    // True from the moment a launch is handed off until the title is gone, including a Steam hand-off that has not shown a window
+    // yet (Steam may be waiting for the owner on an EULA or update prompt). The kiosk focus guard stands down for all of it.
+    bool launchInProgress() const { return gameRunning(); }
     // True once the XMB has deliberately brought a Steam sign-in window forward (the owner must answer it): the kiosk focus
     // guard in main.cpp then stops reclaiming the foreground. audit/KIOSK-FOCUS.md.
     bool steamSignInRaised() const { return steamSignInRaised_; }

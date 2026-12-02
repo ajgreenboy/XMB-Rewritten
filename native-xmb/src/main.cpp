@@ -1667,7 +1667,7 @@ int main(int argc,char** argv) {
         auto* focusGuard=new QTimer(&app);
         focusGuard->setInterval(1000);
         QObject::connect(focusGuard,&QTimer::timeout,&app,[focusGuard,&window,view,&shell,ticks=0,lastFg=QString{}]() mutable {
-            if(++ticks>45 || shell.titleRunning() || shell.steamSignInRaised()) {
+            if(++ticks>45 || shell.titleRunning() || shell.launchInProgress() || shell.steamSignInRaised()) {
                 qInfo().noquote()<<QString("kiosk: focus guard done after %1 s").arg(ticks);
                 focusGuard->stop();focusGuard->deleteLater();return;
             }
