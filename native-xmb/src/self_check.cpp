@@ -8,6 +8,7 @@
 #endif
 
 #include "self_check.h"
+#include "firmware_text.h"
 #include "api_keys.h"
 
 #include <QCoreApplication>
@@ -86,10 +87,10 @@ QJsonObject readJsonObject(const QString& path, bool* exists, QString* error) {
 // ---------------------------------------------------------------- app
 
 CheckResult checkVersion(const SelfCheckInputs& in) {
-    QString detail = QStringLiteral("Version %1").arg(in.appVersion.isEmpty() ? QStringLiteral("unknown") : in.appVersion);
+    QString detail = xmb::firmwareText("sysconf_plugin","msg_ver",QStringLiteral("Version %1")).arg(in.appVersion.isEmpty() ? QStringLiteral("unknown") : in.appVersion);
     if (!in.appCommit.isEmpty()) detail += QStringLiteral(", build %1").arg(in.appCommit.left(10));
     detail += QStringLiteral(", Qt %1").arg(QString::fromLatin1(qVersion()));
-    return result(QStringLiteral("app.version"), QStringLiteral("System Software"), Level::Ok, detail);
+    return result(QStringLiteral("app.version"), xmb::firmwareText("sysconf_plugin","msg_system_software",QStringLiteral("System Software")), Level::Ok, detail);
 }
 
 // ---------------------------------------------------------------- dev_flash
@@ -211,7 +212,7 @@ QVector<CheckResult> checkData(const SelfCheckInputs& in) {
             out.push_back(result(id, title, Level::Ok, QStringLiteral("Writable: %1").arg(native(in.dataDirectory))));
     }
     const QStorageInfo storage(in.dataDirectory);
-    const QString sid = QStringLiteral("data.space"), stitle = QStringLiteral("Free Space");
+    const QString sid = QStringLiteral("data.space"), stitle = xmb::firmwareText("explore_plugin_full","msg_space",QStringLiteral("Free Space"));
     if (!storage.isValid() || !storage.isReady()) {
         out.push_back(result(sid, stitle, Level::Warn, QStringLiteral("The drive holding the data folder did not report its size")));
     } else {

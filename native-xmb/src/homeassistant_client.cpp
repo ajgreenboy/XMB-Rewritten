@@ -1,4 +1,5 @@
 #include "homeassistant_client.h"
+#include "firmware_text.h"
 #include "credential_store.h"
 
 #include <QDir>
@@ -444,7 +445,7 @@ void HomeAssistantClient::finish(QNetworkReply* reply, Kind kind, quint64 reques
             return;
         }
         std::stable_sort(groups.begin(), groups.end(), [](const HaGroup& a, const HaGroup& b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
-        HaGroup other{QString(), tr("Other"), {}};
+        HaGroup other{QString(), xmb::firmwareText("explore_plugin_full","msg_others",tr("Other")), {}};
         for (const HaEntity& entity : entities) {
             bool placed = false;
             for (const HaGroup& group : groups) if (areaOf.value(entity.id) == group.id) { placed = true;break; }

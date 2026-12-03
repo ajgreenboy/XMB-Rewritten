@@ -1,4 +1,5 @@
 #include "steam_accounts.h"
+#include "firmware_text.h"
 #include "steam_vdf.h"
 
 #include <QDir>
@@ -574,7 +575,7 @@ SteamSwitchPrompt steamSwitchPlanFor(const SteamAccount& account, const QString&
                             .arg(prompt.accountLabel);
     }
     close.confirmLabel = QStringLiteral("Close Steam");
-    close.cancelLabel = QStringLiteral("Cancel");
+    close.cancelLabel = xmb::firmwareText("explore_plugin_full","msg_cancel",QStringLiteral("Cancel"));
     relaunch.confirmLabel = QStringLiteral("Start Steam");
     relaunch.cancelLabel = QStringLiteral("Not Now");
 

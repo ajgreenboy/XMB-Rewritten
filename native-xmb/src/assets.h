@@ -2,6 +2,7 @@
 #include <QHash>
 #include <QDir>
 #include <QImage>
+#include <QMutex>
 #include <QString>
 #include "qrc.h"
 #include "rco_parse.h"
@@ -103,6 +104,9 @@ private:
     // view.cpp:2742, kept across a frame) would dangle on eviction, so a cap needs image() to return QImage
     // by value first; that is a wider change than the bound is worth until a data set shows the growth.
     std::unordered_map<QString,QImage> images_;
+    // text() is reachable from worker threads through firmwareText(): its cache and parse are under textMutex_ and
+    // touch nothing else (readContainer keeps no shared state), so the image caches stay GUI-thread only.
+    mutable QMutex textMutex_;
     QHash<QString,QHash<QString,QString>> texts_;
     QHash<QString,std::shared_ptr<QrcArchive>> qrcs_;
     int decodedImages_=0;
@@ -127,4 +131,7 @@ private:
     static QImage decodeGim(const QByteArray& bytes,const QString& name={});
     static QImage decodeDds(const QByteArray& bytes);
 };
+// Registers (or, with nullptr, clears) the process-wide source behind firmwareText() (firmware_text.h).
+void setFirmwareTextSource(Assets* source);
+
 }

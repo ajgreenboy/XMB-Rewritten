@@ -11,6 +11,7 @@
 // keyboard accepts them until steamcmd::Run writes them to the child's stdin. They are not settings, not log text,
 // not command-line words and not environment variables; the account NAME is the only account fact that is stored.
 #include "shell.h"
+#include "firmware_text.h"
 #include "assets.h"
 #include "diagnostics.h"
 #include "setup.h"
@@ -215,7 +216,7 @@ static QVector<Entry> mainRows(const SteamCmdUi& ui, const QString& exe, const Q
         rows.push_back(std::move(e));
     }
     if (have) {
-        rows.push_back(fieldRow(QStringLiteral("steamcmd:account"), account.isEmpty() ? QObject::tr("Sign In") : QObject::tr("Account"),
+        rows.push_back(fieldRow(QStringLiteral("steamcmd:account"), account.isEmpty() ? xmb::firmwareText("explore_plugin_full","msg_signin",QObject::tr("Sign In")) : xmb::firmwareText("regcam_plugin","msg_account_psn",QObject::tr("Account")),
             account.isEmpty() ? QObject::tr("Sign in with your Steam account name and password. SteamCMD keeps its own sign-in afterwards.")
                               : QObject::tr("Cross signs in again, for example as another account."),
             QStringLiteral("signin"), account.isEmpty() ? QObject::tr("Not signed in") : account));
@@ -291,14 +292,14 @@ static QVector<Entry> signInRows(const SteamCmdUi& ui) {
     rows.push_back(fieldRow(QStringLiteral("steamcmd:user"), QObject::tr("Steam Account Name"),
         QObject::tr("Cross to type the name you sign in to Steam with (not your email address or display name)."),
         QStringLiteral("field|user"), ui.username.isEmpty() ? QObject::tr("Not set") : ui.username));
-    rows.push_back(fieldRow(QStringLiteral("steamcmd:password"), QObject::tr("Password"),
+    rows.push_back(fieldRow(QStringLiteral("steamcmd:password"), xmb::firmwareText("sysconf_plugin","msg_tool_password",QObject::tr("Password")),
         QObject::tr("Cross to type your password. It is shown as dots."), QStringLiteral("field|password"),
         QString(ui.passwordChars, QChar(0x2022))));
     rows.last().disabled = busy;
     switch (ui.sign) {
     case Sign::Idle: break;
     case Sign::Working:
-        rows.push_back(makeRow(QStringLiteral("steamcmd:state"), QObject::tr("Signing in..."), QObject::tr("Waiting for SteamCMD.")));
+        rows.push_back(makeRow(QStringLiteral("steamcmd:state"), xmb::firmwareText("explore_plugin_full","msg_sigining_in2",QObject::tr("Signing in...")), QObject::tr("Waiting for SteamCMD.")));
         break;
     case Sign::NeedCode: {
         auto e = fieldRow(QStringLiteral("steamcmd:code"), ui.codePrompt, QObject::tr("Cross to type the code Steam sent you."),
@@ -317,13 +318,13 @@ static QVector<Entry> signInRows(const SteamCmdUi& ui) {
     if (!ui.signMessage.isEmpty() && ui.sign != Sign::Failed)
         rows.push_back(makeRow(QStringLiteral("steamcmd:note"), QObject::tr("SteamCMD Says"), ui.signMessage));
     {
-        auto e = makeRow(QStringLiteral("steamcmd:submit"), QObject::tr("Sign In"), QObject::tr("Starts SteamCMD and signs in. The password goes to SteamCMD only."), QStringLiteral("submit"));
+        auto e = makeRow(QStringLiteral("steamcmd:submit"), xmb::firmwareText("explore_plugin_full","msg_signin",QObject::tr("Sign In")), QObject::tr("Starts SteamCMD and signs in. The password goes to SteamCMD only."), QStringLiteral("submit"));
         e.container = QStringLiteral("explore_plugin_full");
         e.texture = QStringLiteral("tex_Sign_In");
         e.disabled = busy;
         rows.push_back(std::move(e));
     }
-    rows.push_back(makeRow(QStringLiteral("steamcmd:cancel"), QObject::tr("Cancel"), QObject::tr("Leaves sign-in and stops SteamCMD."), QStringLiteral("cancel")));
+    rows.push_back(makeRow(QStringLiteral("steamcmd:cancel"), xmb::firmwareText("explore_plugin_full","msg_cancel",QObject::tr("Cancel")), QObject::tr("Leaves sign-in and stops SteamCMD."), QStringLiteral("cancel")));
     return rows;
 }
 

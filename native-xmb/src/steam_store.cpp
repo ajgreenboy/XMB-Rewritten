@@ -1,4 +1,5 @@
 #include "steam_store.h"
+#include "firmware_text.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -246,7 +247,7 @@ QString SteamStore::priceText(const StoreItem& item) {
         return currency.isEmpty() ? amount : amount + QLatin1Char(' ') + currency;
     };
     if (item.finalPriceCents < 0) return {};
-    if (item.finalPriceCents == 0) return QObject::tr("Free");
+    if (item.finalPriceCents == 0) return xmb::firmwareText("newstore_plugin","msg_free_psn",QObject::tr("Free"));
     QString text = money(item.currency, item.finalPriceCents);
     if (item.discounted && item.originalPriceCents > item.finalPriceCents) {
         text = QStringLiteral("%1 (-%2%)")

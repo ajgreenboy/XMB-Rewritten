@@ -1,4 +1,5 @@
 #include "subtitles.h"
+#include "firmware_text.h"
 #include <QByteArray>
 #include <QChar>
 #include <QDir>
@@ -242,6 +243,29 @@ void splitCandidate(const QString& name,const QString& base,QString& extension,Q
     tag=rest.left(dot);
 }
 
+// The firmware spells a language the same way in every player and settings RCO; these are the keys whose English
+// text equals the names below. The English name stays the fallback (and the label when no firmware is loaded).
+QString firmwareLanguage(const QString& english) {
+    struct Key{const char* name;const char* container;const char* key;};
+    static const Key keys[]={
+        {"English","videoplayer_plugin","msg_lang_english"},{"French","videoplayer_plugin","msg_lang_french"},
+        {"German","videoplayer_plugin","msg_lang_german"},{"Spanish","videoplayer_plugin","msg_lang_spanish"},
+        {"Italian","videoplayer_plugin","msg_lang_italian"},{"Japanese","videoplayer_plugin","msg_lang_japan"},
+        {"Korean","videoplayer_plugin","msg_lang_korean"},{"Portuguese","videoplayer_plugin","msg_lang_portuguese"},
+        {"Russian","videoplayer_plugin","msg_lang_russian"},{"Chinese","videoplayer_plugin","msg_lang_chinese"},
+        {"Dutch","videoplayer_plugin","msg_lang_dutch"},{"Swedish","videoplayer_plugin","msg_lang_swedish"},
+        {"Norwegian","videoplayer_plugin","msg_lang_norwegian"},{"Danish","videoplayer_plugin","msg_lang_danish"},
+        {"Finnish","videoplayer_plugin","msg_lang_finnish"},{"Polish","videoplayer_plugin","msg_lang_polish"},
+        {"Turkish","videoplayer_plugin","msg_lang_turkish"},{"Arabic","videoplayer_plugin","msg_lang_arabic"},
+        {"Hebrew","sysconf_plugin","msg_bd_lang_heb"},{"Hindi","sysconf_plugin","msg_bd_lang_hin"},
+        {"Czech","sysconf_plugin","msg_bd_lang_ces"},{"Greek","sysconf_plugin","msg_dvd_lang_el"},
+        {"Hungarian","sysconf_plugin","msg_bd_lang_hun"},{"Romanian","sysconf_plugin","msg_bd_lang_ron"},
+        {"Thai","sysconf_plugin","msg_bd_lang_tha"},{"Ukrainian","sysconf_plugin","msg_bd_lang_ukr"},
+        {"Vietnamese","sysconf_plugin","msg_bd_lang_vie"},{"Indonesian","sysconf_plugin","msg_bd_lang_ind"}};
+    for(const Key& k:keys)if(english==QLatin1String(k.name))return xmb::firmwareText(k.container,k.key,english);
+    return english;
+}
+
 const QHash<QString,QString>& languageNames() {
     static const QHash<QString,QString> names{
         {"en","English"},{"eng","English"},{"fr","French"},{"fra","French"},{"fre","French"},
@@ -396,7 +420,7 @@ QString displayName(const Track& track) {
         const QChar c=track.language.at(i);
         if(c=='.' || c=='_' || c=='-'){head=track.language.left(i);tail=track.language.mid(i+1);break;}
     }
-    const QString name=languageNames().value(head.toLower());
+    const QString name=firmwareLanguage(languageNames().value(head.toLower()));
     QString label;
     if(name.isEmpty())label=track.language; // an unknown tag is shown exactly as the file spells it
     else label=tail.isEmpty()?name:QString("%1 (%2)").arg(name,tail);
