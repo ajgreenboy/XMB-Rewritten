@@ -1,5 +1,6 @@
 #pragma once
 #include "video_panel.h"
+#include "photo_panel.h"
 #include "assets.h"
 #include "coldboot.h"
 #include "gallery_controller.h"
@@ -514,6 +515,18 @@ private:
     // msg_*_with_icon strings, in place of the advice sentence this build wrote out in ASCII.
     void drawVideoHelpStrip(QPainter& painter);
     void drawVideoPanel(QPainter& painter);
+    // The photo viewer's control panels (photo_panel.h): Triangle opens the view panel, or the slideshow panel while a
+    // slideshow runs; Display toggles the photo's information line (hidden by default, as on the console).
+    void drawPhotoPanel(QPainter& painter);
+    void drawGaijiHint(QPainter& painter,const char* container,const char* key,const QString& fallback,qreal centreY);
+    void togglePhotoPanel();
+    void photoPanelMove(int dx,int dy);
+    void photoPanelActivate();
+    int photoPanel_=0;            // 0 closed, 1 view control panel, 2 slideshow control panel
+    int photoPanelFocus_=photopanel::kViewSlideshow;
+    QString photoPanelNotice_;
+    photopanel::Speed slideshowSpeed_=photopanel::Speed::Normal;
+    bool photoInfo_=false;
     void toggleVideoPanel();
     void videoPanelMove(int dx,int dy);
     void videoPanelActivate();

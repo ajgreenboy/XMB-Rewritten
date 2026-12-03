@@ -3338,6 +3338,8 @@ void View::drawScene(QPainter& p) {
         const auto now=clock_.elapsed();
         if(!previousMediaOpen_ || previousMediaTitle_!=shell_.mediaTitle()) {
             mediaControls_.opened(now);
+            // The photo panels stay up while Previous/Next step through photos (the title changes); a new viewer starts closed.
+            if(!previousMediaOpen_){photoPanel_=0;photoInfo_=false;photoPanelNotice_.clear();}
             videoPanelOpen_=false;gotoActive_=false;videoPanelFocus_=videopanel::kPlay;videoPanelNotice_.clear();videoPanelStatus_.clear();videoPanelStatusText_.clear();infoText_.clear();
         }
         previousMediaOpen_=true;previousMediaTitle_=shell_.mediaTitle();
@@ -3406,14 +3408,18 @@ void View::drawScene(QPainter& p) {
         // The title sits above the hint row. Only the video player needs 984: its 16x16 digit row ends at
         // 979. The photo viewer and the audio player have no such row and keep the 970 this build had, so
         // surface D and the audio chrome are unchanged down to the pixel of their text layout.
-        if(!mediaAudioOnly() && !shell_.videoPending() && !(shell_.videoOpen() && videoPanelOpen_)) {
+        if(!mediaAudioOnly() && !shell_.videoPending() && !(shell_.videoOpen() && videoPanelOpen_) && !(shell_.photoOpen() && (!photoInfo_ || photoPanel_))) {
             if(shell_.videoOpen())mediaPanelText(p,{110,984.,1500,38},shell_.mediaTitle(),27,Qt::white,Qt::AlignLeft|Qt::AlignVCenter);
             else text({110,970.,1500,38},shell_.mediaTitle(),27,Qt::white);
         }
-        if(shell_.photoOpen())
-            text({110,1020,1700,35},QString("Circle Back   Cross ")+(shell_.slideshowActive()?"Pause":"Slideshow")+"   L1/R1 or +/- Zoom   Square/0 Reset   Triangle/Q/E Rotate   Arrows Pan when zoomed   [/] Photo",21,QColor(230,230,230));
+        if(shell_.photoOpen()) {
+            // Surface D: the console's own hint (photoviewer_plugin msg_help_control_panel_home_menu, Triangle and PS
+            // gaiji) while no panel is up; the panel draws its own key strip.
+            if(photoPanel_)drawPhotoPanel(p);
+            else drawGaijiHint(p,"photoviewer_plugin","msg_help_control_panel_home_menu",QStringLiteral(": Control Panel\n: Home Menu"),1041.);
+        }
         else if(!shell_.videoOpen() && !mediaAudioOnly() && !shell_.videoPending())
-            text({110,1020,1700,35},"Circle Back   Cross Play/Pause   Left/Right Seek   L1/R1 or [/] Track   Square/M Shuffle   R Repeat   Triangle Control Panel",21,QColor(230,230,230));
+            drawGaijiHint(p,"videoplayer_plugin","msg_help_control_panel_home_menu",QStringLiteral(": Control Panel\n: Home Menu"),1041.);   // a Jellyfin video still opening: the video container's own hint
         if(shell_.busy()) {
             if(shell_.videoOpen())drawVideoBuffering(p,false);
             else text({110,910,1000,45},assets_.text("explore_plugin_full","msg_wait",QStringLiteral("Please wait...")),26,Qt::white);
@@ -3434,7 +3440,6 @@ void View::drawScene(QPainter& p) {
                 else text({110,895,1700,36},queueLine,21,QColor(230,230,230));
             }
         }
-        else if(photoViewport_.valid())text({110,895,1700,36},QString("Zoom %1%").arg(photoViewport_.zoomPercent(),0,'f',0),21,QColor(230,230,230));
         if(shell_.videoOpen() && !shell_.photoOpen()) {
             if(videoPanelOpen_)drawVideoPanel(p);
             // Surface A is the video player's own surface: the firmware's time page and its hint strip.
@@ -4818,7 +4823,7 @@ bool View::triangleAction(const QString& source) {
     if(shell_.optionsOpen()){shell_.toggleOptions();update();return decide(true,"Triangle: options closed");}
     if(shell_.videoOpen()){toggleVideoPanel();return decide(true,"Triangle: video control matrix");}
     if(musicPanelOpen_){closeMusicPanel();update();return decide(true,"Triangle: music panel closed");}
-    if(shell_.photoOpen()){shell_.rotatePhoto(1);update();return decide(true,"Triangle: photo rotated");}
+    if(shell_.photoOpen()){togglePhotoPanel();return decide(true,"Triangle: photo control panel");}
     if(!shell_.mediaOpen() || shell_.videoOpen()){shell_.toggleOptions();update();return decide(true,QString("Triangle: options %1").arg(shell_.optionsOpen()?"opened":"not available here"));}
     if(mediaAudioOnly()){toggleMusicPanel();update();return decide(true,"Triangle: music panel");}
     shell_.cycleMediaRepeat();update();
@@ -5425,6 +5430,140 @@ void View::drawVideoGoto(QPainter& p,const QRectF& bar,double opacity) {
         ?QStringLiteral("Up/Down change   Left/Right field   Cross go   Circle cancel")
         :gotoNotice_;
     mediaPanelText(p,QRectF(520,903,1290,30),line,19,gotoNotice_.isEmpty()?QColor(225,225,225):QColor(255,214,128),Qt::AlignRight|Qt::AlignVCenter);
+}
+// ---- Surface D: the photo viewer's control panels (photo_panel.h) ------------------------------------------------
+namespace {
+QString photoText(Assets& assets,const char* key) {
+    QString value=assets.text("photoviewer_plugin",key,QString::fromLatin1(key));
+    while(!value.isEmpty() && value.back().unicode()>=0xE000 && value.back().unicode()<=0xF8FF)value.chop(1);
+    return value.trimmed();
+}
+}
+// A container's gaiji hint (e.g. msg_help_control_panel_home_menu: Triangle "Control Panel", PS "Home Menu"): each
+// line led by its button glyph from the image font, laid out right-aligned on one row centred at centreY.
+void View::drawGaijiHint(QPainter& p,const char* container,const char* key,const QString& fallback,qreal centreY) {
+    const QStringList lines=assets_.text(container,key,fallback).split(QLatin1Char(0x0A));
+    QFont font(shell_.fontFamily());font.setPixelSize(21);
+    struct Part { QImage glyph; qreal glyphWidth=0; QString text; qreal textWidth=0; };
+    QVector<Part> parts;qreal total=0;
+    for(QString line:lines) {
+        Part part;
+        const ushort code=line.isEmpty()?0:line.front().unicode();
+        if(code>=0xE000 && code<=0xF8FF) {
+            line=line.mid(1);
+            part.glyph=imageFontGlyph(assets_.root(),code);
+            if(!part.glyph.isNull())part.glyphWidth=part.glyph.width()*21./part.glyph.height()+4.;
+        }
+        part.text=line;part.textWidth=QFontMetricsF(font).horizontalAdvance(line)+8.;
+        total+=part.glyphWidth+part.textWidth+(parts.isEmpty()?0.:56.);
+        parts<<part;
+    }
+    qreal x=1810.-total;
+    for(const auto& part:parts) {
+        if(!part.glyph.isNull())p.drawImage(QRectF(x,centreY-10.5,part.glyphWidth-4.,21.),part.glyph);
+        x+=part.glyphWidth;
+        mediaPanelText(p,QRectF(x,centreY-15.,part.textWidth,30),part.text,21,QColor(238,238,238),Qt::AlignLeft|Qt::AlignVCenter);
+        x+=part.textWidth+56.;
+    }
+}
+void View::togglePhotoPanel() {
+    if(!shell_.photoOpen() || !shell_.message().isEmpty())return;
+    if(photoPanel_)photoPanel_=0;
+    else if(shell_.slideshowActive()){photoPanel_=2;photoPanelFocus_=photopanel::kSlideshowPause;}
+    else {photoPanel_=1;photoPanelFocus_=photopanel::kViewSlideshow;}
+    photoPanelNotice_.clear();
+    qInfo()<<"media: photo control panel"<<(photoPanel_==2?"slideshow":photoPanel_?"view":"closed");
+    update();
+}
+void View::photoPanelMove(int dx,int dy) {
+    photoPanelFocus_=photoPanel_==2?photopanel::moveFocus(photopanel::kSlideshow,photoPanelFocus_,dx,dy)
+                                   :photopanel::moveFocus(photopanel::kView,photoPanelFocus_,dx,dy);
+    photoPanelNotice_.clear();update();
+}
+void View::photoPanelActivate() {
+    using photopanel::Command;
+    const auto& b=photoPanel_==2?photopanel::kSlideshow[std::size_t(std::clamp(photoPanelFocus_,0,int(photopanel::kSlideshowCount)-1))]
+                                :photopanel::kView[std::size_t(std::clamp(photoPanelFocus_,0,int(photopanel::kViewCount)-1))];
+    const QString label=photoText(assets_,b.label);
+    if(b.reason){photoPanelNotice_=QString::fromLatin1(b.reason);qInfo().noquote()<<"media: Action::Unavailable"<<label<<"-"<<photoPanelNotice_;update();return;}
+    qInfo().noquote()<<"media: photo button"<<label;
+    photoPanelNotice_.clear();
+    const auto pan=[&](int dx,int dy){if(photoViewport_.canPan())panPhoto(dx,dy);};
+    switch(b.command) {
+    case Command::DisplayMode:shell_.togglePhotoFill();break;
+    case Command::SetAsWallpaper:photoPanel_=0;shell_.setPhotoAsWallpaper();break;
+    case Command::Display:photoInfo_=!photoInfo_;break;
+    case Command::ZoomIn:zoomPhoto(1);break;
+    case Command::ZoomOut:zoomPhoto(-1);break;
+    case Command::RotateLeft:shell_.rotatePhoto(-1);break;
+    case Command::RotateRight:shell_.rotatePhoto(1);break;
+    case Command::Up:pan(0,-1);break;
+    case Command::Down:pan(0,1);break;
+    case Command::Left:pan(-1,0);break;
+    case Command::Right:pan(1,0);break;
+    case Command::Previous:shell_.horizontal(-1);break;
+    case Command::Next:shell_.horizontal(1);break;
+    case Command::Slideshow:photoPanel_=0;if(!shell_.slideshowActive())shell_.togglePlayback();break;
+    case Command::SlideshowSpeed:
+        slideshowSpeed_=photopanel::nextSpeed(slideshowSpeed_);
+        shell_.setSlideshowIntervalMs(photopanel::speedIntervalMs(slideshowSpeed_));
+        photoPanelNotice_=label+QStringLiteral(": ")+photoText(assets_,photopanel::speedKey(slideshowSpeed_));
+        break;
+    case Command::Play:if(!shell_.slideshowActive())shell_.togglePlayback();break;
+    case Command::Pause:if(shell_.slideshowActive())shell_.togglePlayback();break;
+    case Command::Stop:shell_.stopSlideshow();photoPanel_=0;break;
+    case Command::Repeat:
+        shell_.togglePhotoRepeat();
+        photoPanelNotice_=label+QStringLiteral(": ")+assets_.text("explore_plugin_full",shell_.photoRepeat()?"msg_on":"msg_off",shell_.photoRepeat()?QStringLiteral("On"):QStringLiteral("Off"));
+        break;
+    default:break;
+    }
+    update();
+}
+void View::drawPhotoPanel(QPainter& p) {
+    // Cells -7..+7 in steps of 2 (photoviewer_plugin, TRACED); FIT: 60 px per cell unit (120 px between buttons, the
+    // 70 px icons 50 px apart), rows 90 px apart from y=700, a soft scrim under the band (design choice; the container
+    // has no plate for the panel).
+    QLinearGradient scrim(0,600,0,1080);scrim.setColorAt(0,QColor(0,0,0,0));scrim.setColorAt(.35,QColor(0,0,0,170));scrim.setColorAt(1,QColor(0,0,0,210));
+    p.fillRect(QRectF(0,600,1920,480),scrim);
+    const bool slideshow=photoPanel_==2;
+    const int count=slideshow?int(photopanel::kSlideshowCount):int(photopanel::kViewCount);
+    const auto button=[&](int i)->const photopanel::Button&{return slideshow?photopanel::kSlideshow[std::size_t(i)]:photopanel::kView[std::size_t(i)];};
+    const auto rowTop=[&](int y){return slideshow?790.:y==2?700.:y==0?790.:880.;};
+    const double inherited=p.opacity();
+    for(int i=0;i<count;++i) {
+        const auto& b=button(i);
+        const double width=slideshow && i==photopanel::kSlideshowRepeat?98.:70.;
+        // The transport row's cells are one unit apart (-1, 0, +1), the rows above two: same 120 px between buttons.
+        const QRectF box(960.+b.x*(!slideshow && b.y==-1?120.:60.)-width/2.,rowTop(b.y),width,70.);
+        const QString name=QString::fromLatin1(b.icon);
+        p.save();p.setOpacity(inherited*(b.reason?.3:1.));
+        const QImage& shadow=assets_.image("photoviewer_plugin",name+"_shadow");
+        if(!shadow.isNull())p.drawImage(box,shadow);
+        const QImage& art=assets_.image("photoviewer_plugin",name);
+        if(!art.isNull())p.drawImage(box,art);
+        p.restore();
+        if(i==photoPanelFocus_) {
+            const QImage& focus=assets_.image("photoviewer_plugin",name+"_focus");
+            if(!focus.isNull())p.drawImage(box,focus);
+        }
+    }
+    const auto& focused=button(std::clamp(photoPanelFocus_,0,count-1));
+    // button_description_label_incpv / _incps: the focused button's name under the panel.
+    mediaPanelText(p,QRectF(560,962,800,30),photoText(assets_,focused.label),21,Qt::white,Qt::AlignCenter);
+    QString note=photoPanelNotice_;
+    if(note.isEmpty() && focused.reason)note=QString::fromLatin1(focused.reason);
+    if(!note.isEmpty())mediaPanelText(p,QRectF(260,994,1400,26),note,17,QColor(225,225,225),Qt::AlignCenter);
+    // direct_key_icon: the container's 86x30 key art with system_plugin's Back / Enter.
+    const auto word=[&](const char* key){QString v=assets_.text("system_plugin",key);while(!v.isEmpty() && v.back().unicode()>=0xE000 && v.back().unicode()<=0xF8FF)v.chop(1);return v.trimmed();};
+    const struct { const char* art; QString text; } keys[]={{"tex_dki_circle",word("msg_back")},{"tex_dki_cross",word("msg_enter")}};
+    qreal x=110.;
+    for(const auto& k:keys) {
+        const QImage& art=assets_.image("photoviewer_plugin",QString::fromLatin1(k.art));
+        if(!art.isNull())p.drawImage(QRectF(x,1026.,86.,30.),art);
+        mediaPanelText(p,QRectF(x+90.,1026.,200.,30.),k.text,17,QColor(238,238,238),Qt::AlignLeft|Qt::AlignVCenter);
+        x+=300.;
+    }
 }
 void View::drawVideoPanel(QPainter& p) {
     // FIT: 100 px pitch bounds the 70 px icons (30 px separation), 13 columns span 1270 px.
@@ -6713,8 +6852,21 @@ void View::keyPressEvent(QKeyEvent* e) {
         default:break;
         }
     }
+    if(photoPanel_ && shell_.photoOpen() && shell_.message().isEmpty()) {
+        switch(e->key()) {
+        case Qt::Key_Left:photoPanelMove(-1,0);e->accept();return;
+        case Qt::Key_Right:photoPanelMove(1,0);e->accept();return;
+        case Qt::Key_Up:photoPanelMove(0,1);e->accept();return;
+        case Qt::Key_Down:photoPanelMove(0,-1);e->accept();return;
+        case Qt::Key_Return:case Qt::Key_Enter:photoPanelActivate();e->accept();return;
+        case Qt::Key_Escape:case Qt::Key_Backspace:case Qt::Key_T:togglePhotoPanel();e->accept();return;
+        default:break;
+        }
+    }
     if(shell_.photoOpen() && shell_.message().isEmpty()) {
         switch(e->key()) {
+        case Qt::Key_T:togglePhotoPanel();e->accept();return;
+        case Qt::Key_I:photoInfo_=!photoInfo_;update();e->accept();return;
         case Qt::Key_Plus:case Qt::Key_Equal:zoomPhoto(1);e->accept();return;
         case Qt::Key_Minus:zoomPhoto(-1);e->accept();return;
         case Qt::Key_0:resetPhotoView();e->accept();return;
@@ -6915,6 +7067,14 @@ void View::pollController() {
         if(edge&XINPUT_GAMEPAD_A)userCreateInput(2);if(edge&XINPUT_GAMEPAD_B)userCreateInput(3);
         buttons_=buttons;return;
     }
+    if(photoPanel_ && shell_.photoOpen() && shell_.message().isEmpty()) {
+        if(movement&XINPUT_GAMEPAD_DPAD_LEFT)photoPanelMove(-1,0);if(movement&XINPUT_GAMEPAD_DPAD_RIGHT)photoPanelMove(1,0);
+        if(movement&XINPUT_GAMEPAD_DPAD_UP)photoPanelMove(0,1);if(movement&XINPUT_GAMEPAD_DPAD_DOWN)photoPanelMove(0,-1);
+        if(edge&XINPUT_GAMEPAD_A)photoPanelActivate();
+        if(edge&(XINPUT_GAMEPAD_B|XINPUT_GAMEPAD_Y))togglePhotoPanel();
+        if(edge&0x000f)repeatAt_=now+repeatDelay;else if(movement&0x000f)repeatAt_=nextRepeat;
+        buttons_=buttons;return;
+    }
     if(shell_.photoOpen() && shell_.message().isEmpty()) {
         if(photoViewport_.canPan()) {
             if(movement&XINPUT_GAMEPAD_DPAD_LEFT)panPhoto(-1,0);if(movement&XINPUT_GAMEPAD_DPAD_RIGHT)panPhoto(1,0);
@@ -6924,7 +7084,8 @@ void View::pollController() {
             if(movement&XINPUT_GAMEPAD_DPAD_UP)shell_.vertical(-1);if(movement&XINPUT_GAMEPAD_DPAD_DOWN)shell_.vertical(1);
         }
         if(edge&XINPUT_GAMEPAD_LEFT_SHOULDER)zoomPhoto(-1);if(edge&XINPUT_GAMEPAD_RIGHT_SHOULDER)zoomPhoto(1);
-        if(edge&XINPUT_GAMEPAD_X)resetPhotoView();if(edge&XINPUT_GAMEPAD_Y)shell_.rotatePhoto(1);
+        if(edge&XINPUT_GAMEPAD_X)resetPhotoView();if(edge&XINPUT_GAMEPAD_Y)togglePhotoPanel();
+        if(edge&XINPUT_GAMEPAD_BACK){photoInfo_=!photoInfo_;update();}
         if(edge&XINPUT_GAMEPAD_A)shell_.activate();if(edge&XINPUT_GAMEPAD_B)shell_.back();
         if(edge&0x000f)repeatAt_=now+repeatDelay;else if(movement&0x000f)repeatAt_=nextRepeat;
         buttons_=buttons;return;

@@ -237,9 +237,9 @@ re-verified by export in `FIDELITY-MEDIA.md` §4).
 
 | firmware element | native today | verdict |
 |---|---|---|
-| 19-button view panel | **none** | **absent** |
+| 19-button view panel | `photo_panel.h` kView, drawn by `View::drawPhotoPanel` with photoviewer_plugin art and labels (0.9.6); Triangle opens it. Effect, Trimming, Add to Playlist, Print and Delete are dimmed with a reason | **match** (layout pitch FIT) |
 | hint strip | one ASCII sentence at 21 px (110,1020,1700x35): `"Circle Back Cross Slideshow/Pause L1/R1 or +/- Zoom Square/0 Reset Triangle/Q/E Rotate Arrows Pan when zoomed [/] Photo"` | **absent** |
-| slideshow control panel + status planes | a `Pause`/`Slideshow` word inside the sentence only | **absent** |
+| slideshow control panel + status planes | `photo_panel.h` kSlideshow (0.9.6): Triangle during a slideshow; Speed (msg_fast/normal/slow), Play, Pause, Stop, Repeat work; Slideshow Style dimmed. Status planes not drawn | **partial** |
 | thumbnail strip (16 IItem) | none | **absent** |
 | numeric zoom readout | `"Zoom %1%"` at 21 px (110,895,1700x36) — native-only; **no numeric zoom exists in firmware** | **differ** |
 | screen planes | `p.fillRect(QRectF(0,0,1920,1080),Qt::black)` then the image (`view.cpp:2358-2363`) | **match** |

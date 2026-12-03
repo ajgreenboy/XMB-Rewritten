@@ -608,6 +608,14 @@ public:
     // buttons), and this build does not draw that panel; the native keyboard keeps the function on Q/E
     // and the script's ROTATELEFT/ROTATERIGHT tokens. Up/Down no longer rotate (BEHAVIOUR-GAP-AUDIT A32).
     void rotatePhoto(int delta);
+    // The photo viewer's control panels (photo_panel.h): the open photo's file, Set as Wallpaper behind the console's
+    // own overwrite question, and the slideshow's Stop / Speed / Repeat.
+    QString photoPath() const { return photoPath_; }
+    void setPhotoAsWallpaper();
+    void stopSlideshow();
+    void setSlideshowIntervalMs(int ms);
+    bool photoRepeat() const;
+    void togglePhotoRepeat();
     void activate();
     void back();
     void chooseLibrary(const QString& folder);
@@ -1570,6 +1578,8 @@ private:
     QString lastPreferencesError_;
     QString status_;
     QTimer slideshow_,idle_;
+    QString photoPath_;          // the file the photo viewer shows (openFile's photo branch)
+    int slideshowIntervalMs_=0;  // the slideshow panel's speed for this session; 0: the Settings interval
     QStringList galleryPaths_;int galleryIndex_=0; // the Photo Gallery pile the viewer is stepping through
     QElapsedTimer activity_;
     qint64 idleTimeOverride_=-1;

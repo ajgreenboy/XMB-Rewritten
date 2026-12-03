@@ -6951,7 +6951,7 @@ void Shell::openDirectory(const QString& path,bool libraryRoot) {
 void Shell::openFile(const Entry& entry) {
     jellyfinQueue_=false;
     if(categories_[category_].id=="photo") {
-        const auto request=++photoRequest_;loading_=true;photoRotation_=0;photo_={};emit mediaFrame({});
+        const auto request=++photoRequest_;loading_=true;photoRotation_=0;photo_={};photoPath_=entry.value;emit mediaFrame({});
         auto* watcher=new QFutureWatcher<QImage>(this);
         connect(watcher,&QFutureWatcher<QImage>::finished,this,[this,watcher,request]{
             watcher->deleteLater();if(request!=photoRequest_ || !mediaOpen_)return;
@@ -7839,9 +7839,22 @@ void Shell::stepPhoto(int delta) {
     }
     slideshow_.stop();
 }
+void Shell::setPhotoAsWallpaper() {
+    if(!photoOpen() || photoPath_.isEmpty())return;
+    const QString path=photoPath_;
+    // photoviewer_plugin msg_wallpaper_overwrite_ask: the console asks before the current wallpaper is replaced.
+    showConfirm(assets_.text("photoviewer_plugin","msg_set_as_wallpaper",tr("Set as Wallpaper")),
+        assets_.text("photoviewer_plugin","msg_wallpaper_overwrite_ask",tr("Do you want to overwrite the wallpaper?")),
+        [this,path]{chooseWallpaper(path);qInfo().noquote()<<"photo: set as wallpaper"<<QDir::toNativeSeparators(path);});
+    emit changed();
+}
+void Shell::stopSlideshow(){if(slideshow_.isActive()){slideshow_.stop();emit changed();}}
+void Shell::setSlideshowIntervalMs(int ms){slideshowIntervalMs_=std::max(0,ms);if(slideshow_.isActive() && ms>0)slideshow_.setInterval(ms);emit changed();}
+bool Shell::photoRepeat() const { return preferences_.value("media/repeat").toBool(); }
+void Shell::togglePhotoRepeat(){preferences_.setValue("media/repeat",!photoRepeat());emit changed();}
 void Shell::togglePlayback(){
     touch();if(!mediaOpen_)return;
-    if(photoOpen()){if(slideshow_.isActive())slideshow_.stop();else slideshow_.start(preferences_.value("photo/interval").toInt());emit changed();return;}
+    if(photoOpen()){if(slideshow_.isActive())slideshow_.stop();else slideshow_.start(slideshowIntervalMs_>0?slideshowIntervalMs_:preferences_.value("photo/interval").toInt());emit changed();return;}
     if(player_->playbackState()==QMediaPlayer::PlayingState)player_->pause();else if(!player_->source().isEmpty()){status_.clear();if(player_->playbackState()==QMediaPlayer::StoppedState)player_->setPosition(0);player_->play();}
     emit changed();
 }
