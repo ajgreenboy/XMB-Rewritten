@@ -23,6 +23,7 @@
 #include "firmware_extract.h"
 #include "firmware_install.h"
 #include <QApplication>
+#include <QThreadPool>
 #include <QClipboard>
 #include <QUrl>
 #include "boot_profile.h"
@@ -1133,6 +1134,10 @@ int main(int argc,char** argv) {
     xmb::bootprof::mark("prelude-to-assets");
     // ZF4: a real window follows (interactive start or a script): start the independent work on workers now (boot_prefetch.h).
     if(interactiveLaunch || parser.isSet("script"))xmb::boot::startPrefetch(data);
+    // Every return from here on (an argument refused below, a report run, or the normal end) must not leave the prefetch
+    // workers running while QApplication tears the platform plugin down: an early "return 2" used to crash in the OpenGL
+    // warm-up thread (qt_plugin_query_metadata_v2). Declared after app, so it runs first; joining twice is harmless.
+    struct PrefetchJoin { ~PrefetchJoin(){ xmb::boot::joinOpenGlWarmup(); QThreadPool::globalInstance()->waitForDone(5000); } } prefetchJoin;
     xmb::Assets assets(devFlashPath);
     xmb::bootprof::mark("Assets ctor");
     if(parser.isSet("motion-report")) {
