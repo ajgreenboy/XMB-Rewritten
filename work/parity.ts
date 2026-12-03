@@ -53,6 +53,7 @@
 import { decodePng, psnr, ssim, type Crop, type PngImage } from './ab-compare';
 import { textScore } from './text-metric';
 import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -909,10 +910,39 @@ async function captureCell(catalogue: Catalogue, refs: ReferenceDoc, opts: Retur
       record.height = Number(sidecar.height) || 0;
     } catch { /* the assertion pass reports a broken sidecar */ }
   }
+  if (existsSync(png) && process.env.PARITY_DOWNSCALE_2X === '1' && record.width === cell.resolution.width * 2 &&
+      record.height === cell.resolution.height * 2 && downscale2xInPlace(png, files.sidecar, cell.resolution.width, cell.resolution.height)) {
+    record.width = cell.resolution.width; record.height = cell.resolution.height;
+  }
   if (!existsSync(png)) record.error = 'no frame written';
   else if (record.width && (record.width !== cell.resolution.width || record.height !== cell.resolution.height))
     record.error = `frame is ${record.width}x${record.height}, the cell is ${cell.resolution.width}x${cell.resolution.height}`;
   return record;
+}
+
+
+// A 4K television at 200% scaling gives a 1920x1080 window whose frame is 3840x2160. With PARITY_DOWNSCALE_2X=1 such a
+// frame is box-filtered to the cell size (the full frame is kept as frame-2x.png) so a living-room display can be scored
+// against the 1080p references. Scores from a downscaled frame are an approximation, not the dev-PC contract.
+function downscale2xInPlace(png: string, sidecar: string, width: number, height: number) {
+  const src = decodePng(png);
+  if (src.w !== width * 2 || src.h !== height * 2) return false;
+  copyFileSync(png, png.replace(/.png$/, '-2x.png'));
+  const out = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) for (let c = 0; c < 4; c++) {
+    const i = ((y * 2) * src.w + x * 2) * 4 + c, r = src.w * 4;
+    out[(y * width + x) * 4 + c] = (src.rgba[i] + src.rgba[i + 4] + src.rgba[i + r] + src.rgba[i + r + 4] + 2) >> 2;
+  }
+  const raw = Buffer.alloc((width * 4 + 1) * height);
+  for (let y = 0; y < height; y++) { raw[y * (width * 4 + 1)] = 0; Buffer.from(out.buffer, y * width * 4, width * 4).copy(raw, y * (width * 4 + 1) + 1); }
+  const crcTable = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = (n >>> 1) ^ ((n & 1) ? 0xedb88320 : 0); return n >>> 0; });
+  const crc = (b: Buffer) => { let c = 0xffffffff; for (const v of b) c = crcTable[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type: string, data: Buffer) => { const head = Buffer.alloc(8); head.writeUInt32BE(data.length, 0); head.write(type, 4, 'latin1');
+    const tail = Buffer.alloc(4); tail.writeUInt32BE(crc(Buffer.concat([head.subarray(4), data])), 0); return Buffer.concat([head, data, tail]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 6;
+  writeFileSync(png, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+  try { const side = JSON.parse(readFileSync(sidecar, 'utf8')); side.width = width; side.height = height; side.downscaled2x = true; writeFileSync(sidecar, JSON.stringify(side, null, 2)); } catch { /* none */ }
+  return true;
 }
 
 // The discovery dump is per data seed: a column's rows depend on the profile the capture runs with

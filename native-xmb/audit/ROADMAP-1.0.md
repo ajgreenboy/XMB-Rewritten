@@ -7,6 +7,7 @@ The target: boot the HTPC, pick up a controller, and never need a keyboard or mo
 
 ## 1. Feel of the XMB
 
+- [x] Parity harness run on the HTPC (2026-12-02, 0.9.3, TV at 2160p/200% scaling, frames box-filtered to 1080p with PARITY_DOWNSCALE_2X=1): same result as the dev PC cell for cell (1/38 pass A+B+C, the same Tier A/C failures: options-panel Tier C, the network pages row count, theme-list, column-friends); the canonical layer gate passes (5 layers + 1 informative). Named-state gates score 34 to 63 dB / SSIM 0.984+ against the dev baselines (a 4K frame scaled down cannot reach their tight floors) except the Auto-Off idle state (20.7 dB, SSIM 0.935): idle dimming at 70 s renders differently on the HTPC, not yet explained
 - [ ] Parity harness green on every shipped state and theme (known leftovers: night root date digits, Theme page rows at night)
 - [ ] Photo, Music and Game columns checked under Air Paint after the theme-icon fallback
 - [ ] No frame hitches on the HTPC in menus, boot, or while a download runs

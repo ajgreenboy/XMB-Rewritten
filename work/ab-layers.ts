@@ -550,7 +550,19 @@ function checkCropInImage(layer: Layer, image: PngImage) {
 
 function decodeChecked(path: string, label: string): PngImage {
   try {
-    return decodePng(path);
+    const image = decodePng(path);
+    // PARITY_DOWNSCALE_2X=1: a 4K display at 200% scaling captures 3840x2160 for a 1920x1080 window; box-filter that to
+    // 1920x1080 (an approximation for living-room hardware, not the dev-PC contract). References are 1080p, so only
+    // captures ever hit this.
+    if (process.env.PARITY_DOWNSCALE_2X === '1' && image.w === 3840 && image.h === 2160) {
+      const w = 1920, h = 1080, out = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
+        const i = ((y * 2) * image.w + x * 2) * 4 + c, r = image.w * 4;
+        out[(y * w + x) * 4 + c] = (image.rgba[i] + image.rgba[i + 4] + image.rgba[i + r] + image.rgba[i + r + 4] + 2) >> 2;
+      }
+      return { w, h, rgba: out };
+    }
+    return image;
   } catch (error) {
     fail(`${label} ${path}: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -596,6 +608,9 @@ async function captureFrame(t: Thresholds, opts: ReturnType<typeof parseArgs>) {
     // No real API key may reach a capture: a key in this machine's AppData made the Steam owned list (and so the
     // frame) depend on the live account. An empty scratch key folder and blank key variables keep every run offline.
     env: { ...process.env, XMB_STEAM_ROOT: steamRoot, XMB_API_KEY_DIR: scratchKeyDir(captureDir), XMB_STEAM_SHORTCUTS: '0',
+           // The state captures already pin both: this host's Steam artwork cache and play records must not reach the frame
+           // (a game's hero art becomes the background; a living-room PC with a populated library scored 11 dB against the reference).
+           XMB_STEAM_ARTWORK: '0', XMB_STEAM_ACTIVITY: '0',
            STEAM_WEB_API_KEY: '', RAWG_API_KEY: '', SPOTIFY_CLIENT_ID: '' },
   });
   const stderrText = new Response(proc.stderr).text();
