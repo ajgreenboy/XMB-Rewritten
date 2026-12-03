@@ -42,7 +42,12 @@ QVector<Item> drives();
 Listing list(const QString& path,int limit=2000,const QStringList& filePatterns={});
 
 // True when `fileName` matches one of the wildcard `patterns` ("*.png"), ignoring case. No pattern matches nothing.
+// The executableFilesPattern() token is not a wildcard and matches no name here.
 bool matchesFilter(const QString& fileName,const QStringList& patterns);
+
+// A filePatterns entry for list() that also accepts any file with an execute permission bit (the Linux Add a Game
+// picker: a game binary often has no extension).
+QString executableFilesPattern();
 
 // "812 KB", "3.4 MB": the size line of a file row.
 QString fileSizeText(qint64 bytes);

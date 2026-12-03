@@ -1,4 +1,5 @@
 #include "folder_browser.h"
+#include "desktop_entry.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -150,6 +151,67 @@ int main(int argc,char** argv) {
         "the .exe filter ignores case and rejects non-executables");
     check(names(fb::list(exes,2000,{QStringLiteral("*.exe")}))==QStringList({"helper.exe","Launcher.EXE","setup.exe"}),
         "the .exe filter lists only executables, in natural case-blind order");
+    check(!fb::matchesFilter(fb::executableFilesPattern(),{fb::executableFilesPattern()}),"the executable-files token matches no name");
+#ifndef Q_OS_WIN
+    {
+        const QString bin=exes+QStringLiteral("/game-binary");
+        QFile f(bin);if(f.open(QIODevice::WriteOnly)){f.write("x");f.close();}
+        QFile::setPermissions(bin,QFile::permissions(bin)|QFileDevice::ExeOwner);
+        const auto lx=fb::list(exes,2000,{QStringLiteral("*.desktop"),fb::executableFilesPattern()});
+        check(names(lx).contains(QStringLiteral("game-binary")) && !names(lx).contains(QStringLiteral("notes.txt")),
+            "the executable-files token lists a file with its execute bit and no extension");
+    }
+#endif
+
+    // Linux desktop entries and AppImages (issue #10)
+    namespace de=xmb::desktopentry;
+    {
+        QStringList w;
+        check(de::splitExec(QStringLiteral("steam steam://rungameid/620"),w) && w==QStringList{QStringLiteral("steam"),QStringLiteral("steam://rungameid/620")},
+            "Exec= splits on spaces");
+        check(de::splitExec(QStringLiteral("/opt/My\\sGame/run %U"),w)==true,"Exec= with a field code splits");
+        check(de::splitExec(QStringLiteral("firefox %u --new-window"),w) && w==QStringList{QStringLiteral("firefox"),QStringLiteral("--new-window")},
+            "a field code on its own is dropped");
+        check(de::splitExec(QStringLiteral("\"/opt/My Game/run\" --title \"a \\\"b\\\"\" 100%%"),w)
+            && w==QStringList{QStringLiteral("/opt/My Game/run"),QStringLiteral("--title"),QStringLiteral("a \"b\""),QStringLiteral("100%")},
+            "quoted words keep spaces and escapes, and %% is a percent sign");
+        check(de::splitExec(QStringLiteral("prog \"\""),w) && w==QStringList{QStringLiteral("prog"),QString()},"an empty quoted word is an empty argument");
+        check(!de::splitExec(QStringLiteral("prog \"open"),w),"an unclosed quote is refused");
+        check(de::splitExec(QStringLiteral("prog --file=%f"),w) && w==QStringList{QStringLiteral("prog"),QStringLiteral("--file=")},
+            "a field code inside a word is removed from it");
+    }
+    {
+        const auto e=de::parse(QStringLiteral("# comment\n[Desktop Entry]\nType=Application\nName=Some Game\nName[de]=Ein Spiel\n"
+            "Exec=env WINEDEBUG=-all \"/home/deck/Games/Some Game/run.sh\" %F\nPath=/home/deck/Games/Some Game\n"
+            "[Desktop Action other]\nExec=other\nName=Other\n"));
+        check(e.error.isEmpty() && e.name==QStringLiteral("Some Game") && e.program==QStringLiteral("env")
+            && e.arguments==QStringList{QStringLiteral("WINEDEBUG=-all"),QStringLiteral("/home/deck/Games/Some Game/run.sh")}
+            && e.workingDirectory==QStringLiteral("/home/deck/Games/Some Game"),
+            "a desktop entry gives its name, Exec= command and Path=, ignoring other groups and localised keys");
+        check(!de::parse(QStringLiteral("[Desktop Entry]\nType=Link\nName=Site\nURL=https://example.com\n")).error.isEmpty(),"a Link entry is refused");
+        check(!de::parse(QStringLiteral("[Desktop Entry]\nName=No Exec\n")).error.isEmpty(),"an entry without Exec= is refused");
+        check(!de::parse(QStringLiteral("Exec=prog\n")).error.isEmpty(),"text without a [Desktop Entry] group is refused");
+        const auto crlf=de::parse(QStringLiteral("[Desktop Entry]\r\nName=Two\\sWords\r\nExec=prog --x\r\n"));
+        check(crlf.name==QStringLiteral("Two Words") && crlf.program==QStringLiteral("prog") && crlf.arguments==QStringList{QStringLiteral("--x")},
+            "CRLF lines and the \\s escape are read");
+    }
+    {
+        const QString file=exes+QStringLiteral("/game.desktop");
+        QFile f(file);if(f.open(QIODevice::WriteOnly)){f.write("[Desktop Entry]\nType=Application\nName=Game\nExec=/usr/bin/game --fullscreen %u\n");f.close();}
+        const auto t=de::resolve(file,{QStringLiteral("--extra")},exes);
+        check(t.error.isEmpty() && t.program==QStringLiteral("/usr/bin/game") && t.arguments==QStringList{QStringLiteral("--fullscreen"),QStringLiteral("--extra")}
+            && t.workingDirectory==exes,"a .desktop target runs its Exec= command with the row's own arguments after it");
+        check(!de::resolve(exes+QStringLiteral("/missing.desktop"),{},exes).error.isEmpty(),"a missing .desktop file is an error, not a launch");
+        const auto plain=de::resolve(exes+QStringLiteral("/setup.exe"),{QStringLiteral("-a")},exes);
+        check(plain.error.isEmpty() && plain.program==exes+QStringLiteral("/setup.exe") && plain.arguments==QStringList{QStringLiteral("-a")},"other programs pass through unchanged");
+        const QString app=exes+QStringLiteral("/Some.AppImage");
+        QFile a(app);if(a.open(QIODevice::WriteOnly)){a.write("x");a.close();}
+        const auto at=de::resolve(app,{},exes);
+        check(at.error.isEmpty() && at.program==app,"an AppImage runs as itself");
+#ifndef Q_OS_WIN
+        check(QFileInfo(app).isExecutable(),"an AppImage gets its execute bit before it starts");
+#endif
+    }
 
     std::printf("%s (%d failure%s)\n",failures?"FAILED":"ALL PASS",failures,failures==1?"":"s");
     return failures?1:0;

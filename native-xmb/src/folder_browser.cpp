@@ -77,8 +77,11 @@ QString parentOf(const QString& path) {
     return clean(c.left(slash).size()==2?c.left(slash)+QLatin1Char('/'):c.left(slash));
 }
 
+QString executableFilesPattern() {return QStringLiteral("<executable>");}
+
 bool matchesFilter(const QString& fileName,const QStringList& patterns) {
     for(const QString& pattern:patterns) {
+        if(pattern==executableFilesPattern())continue;
         const QRegularExpression re(QRegularExpression::wildcardToRegularExpression(pattern.trimmed()),QRegularExpression::CaseInsensitiveOption);
         if(re.isValid() && re.match(fileName).hasMatch())return true;
     }
@@ -112,8 +115,9 @@ Listing list(const QString& path,int limit,const QStringList& filePatterns) {
         const int r=collator.compare(a.name,b.name);return r!=0?r<0:a.name<b.name;});
     if(!filePatterns.isEmpty()) {
         QVector<Item> files;
+        const bool anyExecutable=filePatterns.contains(executableFilesPattern());
         for(const QFileInfo& f:QDir(listing.path).entryInfoList(QDir::Files|QDir::NoDotAndDotDot|QDir::NoSymLinks)) {
-            if(f.isHidden() || !matchesFilter(f.fileName(),filePatterns))continue;
+            if(f.isHidden() || !(matchesFilter(f.fileName(),filePatterns) || (anyExecutable && f.isExecutable())))continue;
             const QString p=clean(f.absoluteFilePath());
             if(isSystemFolder(p))continue;
             Item item;item.name=f.fileName();item.path=p;item.isFile=true;item.note=fileSizeText(f.size());

@@ -18,7 +18,9 @@
 #include "shell.h"
 #include "assets.h"
 #include "folder_browser.h"
+#include "desktop_entry.h"
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QUuid>
 #include <algorithm>
@@ -117,7 +119,17 @@ void Shell::chooseAddGameExe(const QString& file) {
     if(file.isEmpty())return;
     addGameDraft_.executable=QFileInfo(file).absoluteFilePath();
     // The name defaults to the executable's base name once; a name the user has since typed is kept.
-    if(!addGameTitleEdited_)addGameDraft_.title=QFileInfo(file).completeBaseName();
+    if(!addGameTitleEdited_) {
+        addGameDraft_.title=QFileInfo(file).completeBaseName();
+        // A Linux desktop entry names its application (issue #10): "Firefox", not "org.mozilla.firefox".
+        if(desktopentry::isDesktopFile(file)) {
+            QFile entryFile(file);
+            if(entryFile.open(QIODevice::ReadOnly)) {
+                const auto entry=desktopentry::parse(QString::fromUtf8(entryFile.readAll()));
+                if(!entry.name.isEmpty())addGameDraft_.title=entry.name;
+            }
+        }
+    }
     qInfo().noquote()<<"add game: executable chosen \""<<QDir::toNativeSeparators(addGameDraft_.executable)<<"\"";
     refreshAddGamePage();emit changed();
 }

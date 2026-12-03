@@ -144,7 +144,7 @@ qt_add_executable(re-ps3-native
     src/file_ops.cpp src/file_ops.h
     src/osk_paste.cpp src/osk_paste.h src/osk_predict.h
     src/zi8_dictionary.cpp src/zi8_dictionary.h
-    src/folder_browser.cpp src/folder_browser.h src/folder_browse_shell.cpp
+    src/folder_browser.cpp src/folder_browser.h src/folder_browse_shell.cpp src/desktop_entry.cpp src/desktop_entry.h
     src/weather_client.cpp src/weather_client.h src/weather_shell.cpp
     src/self_check.cpp src/self_check.h src/system_check_shell.cpp
     src/updater.cpp src/updater.h src/updater_shell.cpp
@@ -413,7 +413,7 @@ if(XMB_RAF_BUILD_TESTS)
 endif()
 option(XMB_FOLDER_BROWSER_BUILD_TESTS "Build the in-XMB folder browser listing and navigation tests" OFF)
 if(XMB_FOLDER_BROWSER_BUILD_TESTS)
-    qt_add_executable(xmb-folder-browser-tests tests/folder_browser_tests.cpp src/folder_browser.cpp src/folder_browser.h)
+    qt_add_executable(xmb-folder-browser-tests tests/folder_browser_tests.cpp src/folder_browser.cpp src/folder_browser.h src/desktop_entry.cpp src/desktop_entry.h)
     target_include_directories(xmb-folder-browser-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(xmb-folder-browser-tests PRIVATE Qt6::Core)
 endif()

@@ -32,7 +32,13 @@ const QStringList& filePatterns(const QString& picker) {
     // plus the Add a Game pickers: "Applications (*.exe)" and the same image set for artwork.
     static const QStringList wallpaper{QStringLiteral("*.png"),QStringLiteral("*.jpg"),QStringLiteral("*.jpeg"),QStringLiteral("*.bmp"),QStringLiteral("*.webp")};
     static const QStringList theme{QStringLiteral("*.p3t")};
+#ifdef Q_OS_WIN
     static const QStringList game{QStringLiteral("*.exe")};
+#else
+    // Linux (issue #10): AppImages, desktop entries, shell scripts, and any other file with its execute bit set.
+    static const QStringList game{QStringLiteral("*.AppImage"),QStringLiteral("*.desktop"),QStringLiteral("*.sh"),QStringLiteral("*.x86_64"),
+        folderbrowser::executableFilesPattern()};
+#endif
     static const QStringList none;
     if(picker==QLatin1String("wallpaper")||picker==QLatin1String("artwork"))return wallpaper;
     if(picker==QLatin1String("theme"))return theme;
@@ -73,7 +79,11 @@ QVector<Entry> Shell::browseRows(const QString& path) const {
     if(fileMode && listing.problem.isEmpty() && listing.items.isEmpty())
         rows.push_back(browseRow(QStringLiteral("browse:empty"),tr("No Matching Files"),Action::Information,
             picker==QLatin1String("theme")?tr("This folder has no theme files (.p3t) and no folders inside it. Circle goes back up one folder.")
+#ifdef Q_OS_WIN
             :picker==QLatin1String("game")?tr("This folder has no executables (.exe) and no folders inside it. Circle goes back up one folder.")
+#else
+            :picker==QLatin1String("game")?tr("This folder has no programs (AppImage, .desktop or executable files) and no folders inside it. Circle goes back up one folder.")
+#endif
                 :tr("This folder has no images (png, jpg, bmp or webp) and no folders inside it. Circle goes back up one folder."),QString()));
     else if(listing.problem.isEmpty() && listing.items.isEmpty())
         rows.push_back(browseRow(QStringLiteral("browse:empty"),tr("No Folders Inside"),Action::Information,

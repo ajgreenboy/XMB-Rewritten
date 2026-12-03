@@ -1,5 +1,6 @@
 #include "shell.h"
 #include "game_badge.h"
+#include "desktop_entry.h"
 #include "psn_pages.h"
 #include "friends_ui.h"
 #include "pending_installers.h"
@@ -702,6 +703,14 @@ bool Shell::startTracked(const QString& program,const QStringList& arguments,con
         std::function<bool(const std::function<void(const QString&)>&)> successor) {
     stopPreviewAudio();
     if(!game_.isNull()){showMessage(QObject::tr("A title is already running."),MessageKind::Page);return false;}
+    // A Linux .desktop entry runs its Exec= command and an AppImage gets its execute bit (desktop_entry.h, issue #10).
+    const auto target=desktopentry::resolve(program,arguments,workingDirectory);
+    if(!target.error.isEmpty()) {
+        showErrorPage(title,QObject::tr("This title could not be started.")+QLatin1Char(' ')+target.error,
+            {QObject::tr("Check that the application is still installed, then try again.")});
+        emit changed();
+        return false;
+    }
     // D9: the title's own resolution / refresh / HDR, applied before it starts and put back exactly when it ends however it
     // ends (the restore state is on disk before the first change; audit/DISPLAY-MODES.md). An unsupported request is logged
     // and skipped by the controller, never forced.
@@ -709,9 +718,9 @@ bool Shell::startTracked(const QString& program,const QStringList& arguments,con
     const bool displayChanged=displayController && displayController->apply(displaySpec,title);
     const auto restoreDisplay=[displayController,displayChanged](const QString& why){if(displayChanged)displayController->restore(why);};
     auto* process=new QProcess(this);
-    process->setProgram(program);
-    process->setArguments(arguments);
-    if(!workingDirectory.isEmpty())process->setWorkingDirectory(workingDirectory);
+    process->setProgram(target.program);
+    process->setArguments(target.arguments);
+    if(!target.workingDirectory.isEmpty())process->setWorkingDirectory(target.workingDirectory);
     process->setProcessChannelMode(QProcess::ForwardedChannels);
     connect(process,&QProcess::errorOccurred,this,[this,process,title,restoreDisplay](QProcess::ProcessError error){
         if(error!=QProcess::FailedToStart)return;
@@ -766,7 +775,7 @@ bool Shell::startTracked(const QString& program,const QStringList& arguments,con
     gameTitle_=title;
     gameCategory_=categories_.value(category_).id;
     activity_.start();
-    qInfo().noquote()<<"launch:"<<program<<arguments.join(' ')<<"(tracked)";
+    qInfo().noquote()<<"launch:"<<target.program<<target.arguments.join(' ')<<"(tracked)"<<(target.program==program?QString():QStringLiteral("from ")+program);
     emit changed();
     return true;
 }
