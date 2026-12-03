@@ -20,10 +20,10 @@ QString nativeOptionCount(const GameResult& game) {
 void Shell::openGameDetails(const GameResult& game,const QImage& artwork) {
     if(pages_.size()>=32)return;
     Page page;page.title=game.name;page.gameDetails=true;page.identity=++pageIdentityCounter_;page.downloadResults={game};
-    Entry download=nativeGameRow(QStringLiteral("game:detail:download"),tr("Download"),Action::GameDetailsDownload);
+    Entry download=nativeGameRow(QStringLiteral("game:detail:download"),assets_.text("friendim_plugin","msg_download",tr("Download")),Action::GameDetailsDownload);
     download.detail=nativeOptionCount(game);download.gameTile=true;download.artwork=artwork;download.artworkUrl=game.coverUrl;page.entries.append(download);
-    page.entries.append(nativeGameRow(QStringLiteral("game:detail:description"),tr("Description"),Action::Unavailable));
-    page.entries.append(nativeGameRow(QStringLiteral("game:detail:genre"),tr("Genre"),Action::Unavailable));
+    page.entries.append(nativeGameRow(QStringLiteral("game:detail:description"),assets_.text("explore_plugin_full","msg_video_description",tr("Description")),Action::Unavailable));
+    page.entries.append(nativeGameRow(QStringLiteral("game:detail:genre"),assets_.text("explore_plugin_full","msg_genre",tr("Genre")),Action::Unavailable));
     page.entries.append(nativeGameRow(QStringLiteral("game:detail:year"),tr("Release Year"),Action::Unavailable));
     page.entries.append(nativeGameRow(QStringLiteral("game:detail:developer"),tr("Developer"),Action::Unavailable));
     page.entries.append(nativeGameRow(QStringLiteral("game:detail:publisher"),tr("Publisher"),Action::Unavailable));

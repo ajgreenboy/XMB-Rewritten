@@ -16,6 +16,7 @@
 // app is the same ContentApp (kind "game", category "game") the column already lists and launches through
 // Action::LaunchApp / Shell::startTracked.
 #include "shell.h"
+#include "assets.h"
 #include "folder_browser.h"
 #include <QDir>
 #include <QFileInfo>
@@ -59,7 +60,7 @@ QVector<Entry> Shell::addGameRows() const {
         tr("Cross to rename the game."),d.title.isEmpty()?tr("Not set"):d.title);
     field(QStringLiteral("addgame:artwork"),tr("Artwork Path"),QStringLiteral("artwork"),
         tr("Cross to type or paste the path of a picture already on this PC."),
-        d.artwork.isEmpty()?tr("None"):folderbrowser::elidePath(d.artwork,44));
+        d.artwork.isEmpty()?assets_.text("explore_category_friend","msg_none",tr("None")):folderbrowser::elidePath(d.artwork,44));
     {
         rows.push_back(addGameRow(QStringLiteral("addgame:art"),tr("Choose Artwork"),Action::AddGameChooseArtwork,
             tr("Cross to browse for a picture (png, jpg, bmp or webp).")));
@@ -71,7 +72,7 @@ QVector<Entry> Shell::addGameRows() const {
         rows.push_back(std::move(e));
     }
     {
-        rows.push_back(addGameRow(QStringLiteral("addgame:cancel"),tr("Cancel"),Action::AddGameCancel,
+        rows.push_back(addGameRow(QStringLiteral("addgame:cancel"),assets_.text("explore_plugin_full","msg_cancel",tr("Cancel")),Action::AddGameCancel,
             tr("Leaves without adding the game.")));
     }
     return rows;

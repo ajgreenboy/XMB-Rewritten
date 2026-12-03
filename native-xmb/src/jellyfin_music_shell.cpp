@@ -13,6 +13,7 @@
 // library of any size never blocks the page. Covers are the server's Primary pictures, fetched at most 60 a page and
 // cached on disk by the client (jellyfin_client.cpp).
 #include "shell.h"
+#include "assets.h"
 #include "glyphs.h"
 #include "service_icons.h"
 #include "media_controls.h"
@@ -137,10 +138,10 @@ QVector<Entry> Shell::jellyfinMusicRootRows(const QString& library) {
     };
     node(QStringLiteral("artists"),tr("Artists"),QStringLiteral("artists"),tr("Album artists, A to Z"),glyphs::library(QStringLiteral("music")));
     node(QStringLiteral("albums"),tr("Albums"),QStringLiteral("albums"),tr("Every album, A to Z"),glyphs::library(QStringLiteral("music")));
-    node(QStringLiteral("playlists"),tr("Playlists"),QStringLiteral("playlists"),tr("Your audio playlists"),glyphs::library(QStringLiteral("playlists")));
+    node(QStringLiteral("playlists"),assets_.text("explore_plugin_full","msg_playlists",tr("Playlists")),QStringLiteral("playlists"),tr("Your audio playlists"),glyphs::library(QStringLiteral("playlists")));
     node(QStringLiteral("songs"),tr("Songs"),QStringLiteral("songs"),tr("Every song, A to Z"),glyphs::library(QStringLiteral("music")));
     node(QStringLiteral("favorites"),tr("Favourites"),QStringLiteral("favorites"),tr("Songs and albums you flagged"),glyphs::likedSongs());
-    node(QStringLiteral("played"),tr("Recently Played"),QStringLiteral("played"),tr("Songs you played last, newest first"),glyphs::library(QStringLiteral("music")));
+    node(QStringLiteral("played"),assets_.text("explore_plugin_full","msg_start_date_f",tr("Recently Played")),QStringLiteral("played"),tr("Songs you played last, newest first"),glyphs::library(QStringLiteral("music")));
     node(QStringLiteral("mostplayed"),tr("Most Played"),QStringLiteral("mostplayed"),tr("Songs by how often you played them"),glyphs::library(QStringLiteral("music")));
     node(QStringLiteral("recent"),tr("Recently Added"),QStringLiteral("recent"),tr("Newest albums first"),glyphs::library(QStringLiteral("music")));
     node(QStringLiteral("random"),tr("Random Albums"),QStringLiteral("random"),tr("Fifty albums, drawn fresh each time"),glyphs::library(QStringLiteral("music")));

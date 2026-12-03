@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "assets.h"
 #include "release_job_state.h"
 #include "release_archive_cleanup.h"
 #include "archive_extract.h"
@@ -660,7 +661,7 @@ void Shell::pauseAllReleaseJobs() {
         else if(canPause(job.state) && releaseJobs_->control && releaseJobs_->control->requestPause())
             job.state=State::Pausing;
     }
-    if(!saveReleaseJobs())notify(tr("Download Management"),tr("Could not save the paused queue."));
+    if(!saveReleaseJobs())notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),tr("Could not save the paused queue."));
     refreshReleaseJobRows();
 }
 
@@ -674,7 +675,7 @@ void Shell::resumeAllReleaseJobs() {
     }
     if(!saveReleaseJobs()) {
         for(auto* job:resumed)job->state=State::Paused;
-        notify(tr("Download Management"),tr("Could not save the resumed queue."));
+        notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),tr("Could not save the resumed queue."));
         return;
     }
     refreshReleaseJobRows();
@@ -797,7 +798,7 @@ bool Shell::enqueueReleaseGame(const QString& title,const QString& releaseTitle,
         emit changed();
         return false;
     }
-    notify(tr("Download Management"),tr("%1 queued").arg(title));
+    notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),tr("%1 queued").arg(title));
     refreshReleaseJobRows();
     pumpReleaseJobs();
     // A successful enqueue opens Download Management so the new job is visible immediately. Reuse the
@@ -816,7 +817,7 @@ void Shell::pumpReleaseJobs() {
     next->state = State::Resolving;
     if(!saveReleaseJobs()) {
         next->state=State::Queued;
-        notify(tr("Download Management"),tr("Could not save the download queue."));
+        notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),tr("Could not save the download queue."));
         return;
     }
     const QString id = next->id;
@@ -925,8 +926,8 @@ void Shell::pumpReleaseJobs() {
         const QString title = job->request.title;
         const QString state = statusText(*job);
         if(complete)forgetReleaseJob(id);
-        if(!saveReleaseJobs())notify(tr("Download Management"),tr("Could not save the download queue."));
-        notify(tr("Download Management"),tr("%1 · %2").arg(title,state));
+        if(!saveReleaseJobs())notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),tr("Could not save the download queue."));
+        notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),tr("%1 · %2").arg(title,state));
         refreshReleaseJobRows();
         pumpReleaseJobs();
     });
@@ -976,7 +977,7 @@ void Shell::activateReleaseJob(const Entry& entry) {
         if(!retryable || diagnostics::safeMode())return;
         if(destinationReady(job->request,installedDirectory(*job)) && QFileInfo::exists(installedDirectory(*job))) {
             if(!registerDownloadedGame(dataDirectory_,*job,readInstallReceipt(*job),job->result.error)) {
-                notify(tr("Download Management"),job->result.error);
+                notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),job->result.error);
                 refreshReleaseJobRows();
                 return;
             }
@@ -1013,7 +1014,7 @@ void Shell::activateReleaseJob(const Entry& entry) {
         emit changed();
         return;
     }
-    if(!saveReleaseJobs())notify(tr("Download Management"),tr("Could not save the download queue."));
+    if(!saveReleaseJobs())notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),tr("Could not save the download queue."));
     if(!pages_.isEmpty() && !pages_.last().downloads)pages_.removeLast();
     refreshReleaseJobRows();
     pumpReleaseJobs();

@@ -367,8 +367,8 @@ void Shell::openTrophyCollection() {
 void Shell::openTrophySet(const QString& setKey) {
     const QString hidden=assets_.text("explore_category_psn","msg_trophy_hidden",tr("Hidden Trophy"));
     const int before=pages_.size();
-    openHddPage(tr("Trophy Collection"),[root=assets_.hddRoot(),setKey,hidden,source=steamTrophySource()](QString* pageTitle){return trophySetRowsAt(root,setKey,hidden,pageTitle,source);},
-                tr("Trophy Collection"),tr("No trophies were found in this set."));
+    openHddPage(assets_.text("explore_plugin_full","msg_trophy_collection",tr("Trophy Collection")),[root=assets_.hddRoot(),setKey,hidden,source=steamTrophySource()](QString* pageTitle){return trophySetRowsAt(root,setKey,hidden,pageTitle,source);},
+                assets_.text("explore_plugin_full","msg_trophy_collection",tr("Trophy Collection")),tr("No trophies were found in this set."));
     if(pages_.size()>before)pages_.last().trophyKey=setKey;
     if(QString appId;isSteamTrophySetKey(setKey,&appId))requestSteamTrophyArt(appId);
 }
@@ -1903,7 +1903,7 @@ QVector<Entry> Shell::steamDownloadRows(QString& error,bool seerr) {
         }
         QFile file(qEnvironmentVariable("XMB_DUMP_ENTRIES")+".dl.json");
         if(file.open(QIODevice::WriteOnly))file.write(QJsonDocument(QJsonObject{{"page","dl"},
-            {"title",QObject::tr("Download Management")},{"rows",list},{"count",list.size()},
+            {"title",assets_.text("explore_plugin_full","msg_download_control",QObject::tr("Download Management"))},{"rows",list},{"count",list.size()},
             {"error",error},{"message",message}}).toJson());
     }
     return rows;
@@ -1912,7 +1912,7 @@ void Shell::openSteamDownloads(bool seerr) {
     if(seerr)refreshSeerrDownloads();
     QString error;
     auto rows=steamDownloadRows(error,seerr);
-    const QString title=seerr?QObject::tr("Seerr Downloads"):QObject::tr("Download Management");
+    const QString title=seerr?QObject::tr("Seerr Downloads"):assets_.text("explore_plugin_full","msg_download_control",QObject::tr("Download Management"));
     if(!error.isEmpty()) {
         qWarning().noquote()<<"steam downloads: page unavailable:"<<error;
         showMessage(title,error,MessageKind::Page);
@@ -1959,7 +1959,7 @@ void Shell::startSteamClientDownload(const QString& appId,const QString& title,b
     // XMB still takes the foreground back once Steam has shown its window.
     if(steamHideActive())armSteamSweep(15000);
     else QTimer::singleShot(2500,this,[this]{if(!titleRunning())emit foregroundRequested(QStringLiteral("Steam opened its window for a download"));});
-    notify(QObject::tr("Download Management"),
+    notify(assets_.text("explore_plugin_full","msg_download_control",QObject::tr("Download Management")),
            (resume?QObject::tr("Asked Steam to resume %1."):QObject::tr("Asked Steam to download %1.")).arg(title),
            QStringLiteral("tex_notification_info"));
     QTimer::singleShot(3000,this,[this]{reloadSteamDownloads();});
@@ -2129,7 +2129,7 @@ void Shell::openSteamStoreItemPage(const QString& appId,const QString& fallbackT
         if(itemData.discounted && itemData.discountPercent>0)
             infoRows<<QObject::tr("Discount: -%1%").arg(itemData.discountPercent);
         infoRows<<QObject::tr("Status: %1").arg(isInstalled?QObject::tr("Installed"):isOwned?QObject::tr("In Steam Library"):QObject::tr("Store Title"));
-        infoRows<<QObject::tr("Platform: %1").arg(itemData.windows?QObject::tr("Windows"):QObject::tr("Other"));
+        infoRows<<QObject::tr("Platform: %1").arg(itemData.windows?QObject::tr("Windows"):assets_.text("explore_plugin_full","msg_others",QObject::tr("Other")));
         infoRows<<QObject::tr("Steam App ID: %1").arg(appId);
         auto details=item("store-info:"+appId,QObject::tr("Game Details"),"item_tex_plain_folder","explore_plugin_full",
                           Action::Information,title+QStringLiteral("\n\n")+infoRows.join('\n'));
@@ -2652,16 +2652,16 @@ Shell::Shell(QString dataDirectory,Assets& assets,QObject* parent):QObject(paren
     const QString sys="explore_category_sysconf",full="explore_plugin_full";
     const auto friendText=[&assets](const QString& id,const QString& fallback){return assets.text("explore_category_friend",id,fallback);};
     categories_={
-        {"user","Users",full,"user_tex_load",{item("new-user","Create New User","item_tex_NewUser"),item("user","User","user_tex_login")}},
-        {"settings","Settings","qgl/icontex","2n",{
-            item("update","System Update","tex_update",sys,Action::SettingsPage,"update"),item("game","Game Settings","tex_game",sys,Action::SettingsPage,"game"),
-            item("video","Video Settings","tex_bddvd",sys,Action::SettingsPage,"video"),item("music","Music Settings","tex_music",sys,Action::SettingsPage,"music"),
-            item("chat","Chat Settings","tex_chat",sys,Action::SettingsPage,"chat"),item("system","System Settings","tex_console",sys,Action::SettingsPage,"system"),
-            item("theme","Theme Settings","tex_thema",sys,Action::SettingsPage,"theme"),item("date","Date and Time Settings","tex_datetime",sys,Action::SettingsPage,"date"),
-            item("power","Power Save Settings","tex_power",sys,Action::SettingsPage,"power"),item("device","Accessory Settings","tex_pd",sys,Action::SettingsPage,"device"),
-            item("print","Printer Settings","tex_printer",sys,Action::SettingsPage,"print"),item("display","Display Settings","tex_display",sys,Action::SettingsPage,"display"),
-            item("sound","Sound Settings","tex_sound",sys,Action::SettingsPage,"sound"),item("security","Security Settings","tex_security",sys,Action::SettingsPage,"security"),
-            item("remote","Remote Play Settings","tex_remote",sys,Action::SettingsPage,"remote"),item("network","Network Settings","tex_network",sys,Action::SettingsPage,"network")}},
+        {"user",assets_.text("explore_plugin_full","msg_user","Users"),full,"user_tex_load",{item("new-user",assets_.text("explore_plugin_full","msg_new_user_create","Create New User"),"item_tex_NewUser"),item("user","User","user_tex_login")}},
+        {"settings",assets_.text("explore_plugin_full","msg_setting","Settings"),"qgl/icontex","2n",{
+            item("update",assets_.text("explore_category_sysconf","msg_update","System Update"),"tex_update",sys,Action::SettingsPage,"update"),item("game",assets_.text("explore_category_sysconf","msg_game_setting","Game Settings"),"tex_game",sys,Action::SettingsPage,"game"),
+            item("video",assets_.text("explore_category_sysconf","msg_video_setting","Video Settings"),"tex_bddvd",sys,Action::SettingsPage,"video"),item("music",assets_.text("explore_category_sysconf","msg_music_setting","Music Settings"),"tex_music",sys,Action::SettingsPage,"music"),
+            item("chat",assets_.text("explore_category_sysconf","msg_chat_setting","Chat Settings"),"tex_chat",sys,Action::SettingsPage,"chat"),item("system",assets_.text("explore_category_sysconf","msg_console_setting","System Settings"),"tex_console",sys,Action::SettingsPage,"system"),
+            item("theme",assets_.text("explore_category_sysconf","msg_theme_settings","Theme Settings"),"tex_thema",sys,Action::SettingsPage,"theme"),item("date",assets_.text("explore_category_sysconf","msg_datetime_setting","Date and Time Settings"),"tex_datetime",sys,Action::SettingsPage,"date"),
+            item("power",assets_.text("explore_category_sysconf","msg_power_saving_setting","Power Save Settings"),"tex_power",sys,Action::SettingsPage,"power"),item("device",assets_.text("explore_category_sysconf","msg_pd_setting","Accessory Settings"),"tex_pd",sys,Action::SettingsPage,"device"),
+            item("print",assets_.text("explore_category_sysconf","msg_printer_settings","Printer Settings"),"tex_printer",sys,Action::SettingsPage,"print"),item("display",assets_.text("explore_category_sysconf","msg_display_setting","Display Settings"),"tex_display",sys,Action::SettingsPage,"display"),
+            item("sound",assets_.text("explore_category_sysconf","msg_sound_setting","Sound Settings"),"tex_sound",sys,Action::SettingsPage,"sound"),item("security",assets_.text("explore_category_sysconf","msg_security_setting","Security Settings"),"tex_security",sys,Action::SettingsPage,"security"),
+            item("remote",assets_.text("explore_category_sysconf","msg_remoteplay_setting","Remote Play Settings"),"tex_remote",sys,Action::SettingsPage,"remote"),item("network",assets_.text("explore_category_sysconf","msg_net_setting","Network Settings"),"tex_network",sys,Action::SettingsPage,"network")}},
         // ---- The three media columns ------------------------------------------------------------------
         // The console's own row sets, in its own order, then this build's host-folder rows LAST and marked
         // native (Entry::source = "native"). FIDELITY-MEDIA V1/M1/P1 measured 0 of the console's 8 media-column
@@ -2672,26 +2672,26 @@ Shell::Shell(QString dataDirectory,Assets& assets,QObject* parent):QObject(paren
         // icons from the definition's icon_rsc where it carries one); this table is both the fallback for a
         // flash image without them and the declaration of the native rows. Order is the whole point, so the
         // console's rows come first even in the fallback.
-        {"photo","Photo","qgl/icontex","3n",{
-            item("dlna-scan","Search for Media Servers","item_tex_dlna_scan","explore_category_photo",Action::DlnaScan),
-            item("gallery","Photo Gallery","","file",Action::PhotoGallery),
-            item("playlists","Playlists","tex_playlist","explore_category_photo"),
+        {"photo",assets_.text("explore_plugin_full","msg_photo","Photo"),"qgl/icontex","3n",{
+            item("dlna-scan",assets_.text("explore_plugin_full","msg_scan_mediaserver","Search for Media Servers"),"item_tex_dlna_scan","explore_category_photo",Action::DlnaScan),
+            item("gallery",assets_.text("explore_plugin_full","msg_photo_gallery","Photo Gallery"),"","file",Action::PhotoGallery),
+            item("playlists",assets_.text("explore_plugin_full","msg_playlists","Playlists"),"tex_playlist","explore_category_photo"),
             // Native rows (FIDELITY-MEDIA P1's "10 native-only rows"): the library folder, the one settings page
             // that has no other surface (the folder picker is the first row inside the library page). They stay because each is a feature's only door.
             item("library","Photo Library","item_tex_plain_folder",full,Action::Library),
-            item("options","Photo Settings","tex_photo",full,Action::SettingsPage,"photo")}},
+            item("options",assets_.text("explore_category_sysconf","msg_photo_setting","Photo Settings"),"tex_photo",full,Action::SettingsPage,"photo")}},
         {"music","Music","qgl/icontex","4n",{
-            item("dlna-scan","Search for Media Servers","item_tex_dlna_scan","explore_category_music",Action::DlnaScan),
-            item("playlists","Playlists","tex_playlist","explore_category_music"),
+            item("dlna-scan",assets_.text("explore_plugin_full","msg_scan_mediaserver","Search for Media Servers"),"item_tex_dlna_scan","explore_category_music",Action::DlnaScan),
+            item("playlists",assets_.text("explore_plugin_full","msg_playlists","Playlists"),"tex_playlist","explore_category_music"),
             // Native rows: the library (its Choose Media Folder row lives inside it). Music Settings is dropped from this column because the
             // Settings column's own "Music Settings" row opens the same page (id "music", Action::SettingsPage).
             item("library","Music Library","item_tex_plain_folder",full,Action::Library),
             // Spotify (spotify_shell.cpp): browse the account's library and play on a Spotify Connect device.
             item("spotify","Spotify","item_tex_plain_folder",full,Action::SpotifyApp)}},
         {"video","Video","qgl/icontex","5n",{
-            item("bddata","BD Data Utility","item_tex_plain_folder","explore_category_video"),
-            item("dlna-scan","Search for Media Servers","item_tex_dlna_scan","explore_category_video",Action::DlnaScan),
-            item("video-editor","Video Editor & Uploader","item_tex_upload","explore_category_video"),
+            item("bddata",assets_.text("explore_plugin_full","msg_bd_data_utility","BD Data Utility"),"item_tex_plain_folder","explore_category_video"),
+            item("dlna-scan",assets_.text("explore_plugin_full","msg_scan_mediaserver","Search for Media Servers"),"item_tex_dlna_scan","explore_category_video",Action::DlnaScan),
+            item("video-editor",assets_.text("explore_plugin_full","msg_video_editor_and_upload","Video Editor & Uploader"),"item_tex_upload","explore_category_video"),
             // Native rows. Continue Watching is the surface a couch user wants first and the one row that works
             // before any library folder has been chosen; Action::Library is the existing "open a collection of
             // this column's own content" action and Shell::activate() recognises this row by id and builds the
@@ -2699,34 +2699,34 @@ Shell::Shell(QString dataDirectory,Assets& assets,QObject* parent):QObject(paren
             // Video Settings is dropped here for the same reason as Music Settings above.
             item("continue","Continue Watching","item_tex_plain_folder",full,Action::Library),
             item("library","Video Library","item_tex_plain_folder",full,Action::Library)}},
-        {"tv","TV/Video Services","qgl/icontex","35n", /* normal-mapped like the others; tex_video is 46 px */{item("services","My Channels","tex_video")}},
-        {"game","Game","qgl/icontex","6n",{
+        {"tv",assets_.text("explore_plugin_full","msg_tv_video_service","TV/Video Services"),"qgl/icontex","35n", /* normal-mapped like the others; tex_video is 46 px */{item("services","My Channels","tex_video")}},
+        {"game",assets_.text("explore_plugin_full","msg_game","Game"),"qgl/icontex","6n",{
             // Row art is the firmware's own `icon_rsc` per segment view of category_game.xml, read this pass.
             // The PS Vita and minis/PSP utility rows are dropped (this build runs no handheld content), so
             // the column keeps Game Data, Memory Card and the PS2/PS3 Saved Data utilities plus the Store and
             // Artwork Settings. The remaining folders keep the firmware's own textures (audit FIDELITY-SURFACES 3.1b).
-            item("data","Game Data Utility","tex_album_icon","explore_plugin_full"),
+            item("data",assets_.text("explore_plugin_full","msg_gamedata_utility","Game Data Utility"),"tex_album_icon","explore_plugin_full"),
             item("memory",saveDataTitle(assets_,"memory"),"item_tex_ps12util","explore_plugin_full",Action::SaveData,"memory"),
             item("ps2",saveDataTitle(assets_,"ps2"),"item_tex_ps3util","explore_plugin_full",Action::SaveData,"ps2"),
             item("ps3",saveDataTitle(assets_,"ps3"),"item_tex_ps3util","explore_plugin_full",Action::SaveData,"ps3"),
             item("store","PlayStation Store","item_tex_ps_store","explore_plugin_full"),
             item("artwork-settings",QObject::tr("Artwork Settings"),"item_tex_plain_folder","explore_plugin_full",Action::ArtworkSettings)}},
-        {"network","Network","qgl/icontex","7n",{
-            item("manual","Online Instruction Manuals","tex_onlinemanual","explore_category_network"),
-            item("remote","Remote Play","tex_premo","explore_category_network"),
-            item("browser","Internet Browser","tex_browser","explore_category_network"),
-            item("search","Internet Search","tex_kensaku","explore_category_network"),
-            item("downloads","Download Management","tex_dl_manage","explore_category_network",Action::SteamDownloads)}},
+        {"network",assets_.text("explore_plugin_full","msg_net","Network"),"qgl/icontex","7n",{
+            item("manual",assets_.text("explore_plugin_full","msg_onlinemanual","Online Instruction Manuals"),"tex_onlinemanual","explore_category_network"),
+            item("remote",assets_.text("explore_plugin_full","msg_psp_connection","Remote Play"),"tex_premo","explore_category_network"),
+            item("browser",assets_.text("explore_plugin_full","msg_browser","Internet Browser"),"tex_browser","explore_category_network"),
+            item("search",assets_.text("explore_plugin_full","msg_internet_search","Internet Search"),"tex_kensaku","explore_category_network"),
+            item("downloads",assets_.text("explore_plugin_full","msg_download_control","Download Management"),"tex_dl_manage","explore_category_network",Action::SteamDownloads)}},
         {"psn","PlayStation Network","xmb_plugin_normal","tex_psn", /* 128x128; explore_plugin_full holds a 46x46 copy */{
             // Sign In opens the older firmware's sign-in page and always ends in the truthful "not connected" page; Account
             // Management pushes the older firmware's sub-list, every leaf of which says what connection it would need
             // (psn_shell.cpp). The old column listed one or the other depending on the sign-in state; this build is never
             // signed in, so both rows stay.
-            item("signin","Sign In","tex_Sign_In","explore_plugin_full",Action::PsnSignIn),
+            item("signin",assets_.text("explore_plugin_full","msg_signin","Sign In"),"tex_Sign_In","explore_plugin_full",Action::PsnSignIn),
             [&]{auto row=item("account",assets.text("explore_category_psn","msg_account_manage","Account Management"),"item_tex_account","explore_category_psn",Action::PsnPage,"root");
                 row.detail=assets.text("explore_category_psn","msg_can_change_psn_account_psstore_setteing","Adjust settings for your account or for purchases made at PlayStation(R)Store.");return row;}(),
-            item("trophy","Trophy Collection","item_tex_trophy"),item("store","PlayStation Store","item_tex_ps_store","explore_plugin_full")}},
-        {"friends","Friends","qgl/icontex","8n",{
+            item("trophy",assets_.text("explore_plugin_full","msg_trophy_collection","Trophy Collection"),"item_tex_trophy"),item("store","PlayStation Store","item_tex_ps_store","explore_plugin_full")}},
+        {"friends",assets_.text("explore_plugin_full","msg_friend","Friends"),"qgl/icontex","8n",{
             // category_friend.xml: items, icons and titles are the firmware's (explore_category_friend); PSN-backed
             // features answer with the firmware's own empty-state messages.
             // Row order and fixed rows are the older firmware's (recording m2, 45 s): Block List, Add a Friend, Players Met,
@@ -3262,7 +3262,7 @@ Shell::Shell(QString dataDirectory,Assets& assets,QObject* parent):QObject(paren
     if(!preferences_.error().isEmpty())showMessage(preferences_.error(),MessageKind::Page);
     // A damaged (truncated) settings file was moved aside and replaced with defaults: one ordinary notice, no page.
     if(!preferences_.healedBackup().isEmpty())
-        notify(QObject::tr("Settings"),QObject::tr("Your settings file was damaged and has been replaced with defaults. The damaged file was kept as %1.").arg(preferences_.healedBackup()),"tex_notification_caution");
+        notify(assets_.text("explore_plugin_full","msg_setting",QObject::tr("Settings")),QObject::tr("Your settings file was damaged and has been replaced with defaults. The damaged file was kept as %1.").arg(preferences_.healedBackup()),"tex_notification_caution");
     if(!profiles_.error().isEmpty())showMessage(profiles_.error(),MessageKind::Page);
     connect(video_.get(),&QVideoSink::videoFrameChanged,this,[this](const QVideoFrame& frame){emit mediaFrame(frame.toImage());});
     // The text of an embedded subtitle stream, when one is the active choice (appendEmbeddedSubtitles).
@@ -3514,7 +3514,7 @@ int Shell::boxChoiceSlot() const {
         (messageBoxChoice_==BoxChoice::Yes?0:1):-1;
 }
 void Shell::horizontal(int delta) {
-    if(delta && setupCaptureInput(delta<0?QStringLiteral("Left"):QStringLiteral("Right")))return;   // D8 pad test
+    if(delta && setupCaptureInput(delta<0?assets_.text("bdp_plugin","msg_left",QStringLiteral("Left")):assets_.text("bdp_plugin","msg_right",QStringLiteral("Right"))))return;   // D8 pad test
     touch();if(!delta)return;
     columnSink_=0;
     if(!message_.isEmpty()) {
@@ -3647,7 +3647,7 @@ void Shell::activate() {
         case Action::Launch:case Action::LaunchSteam:case Action::LaunchApp:case Action::File:case Action::OpenUrl:
         case Action::SteamStoreBrowse:case Action::JellyfinPlay:
             showConfirm(assets_.text("explore_category_game","msg_need_quit_game_to_operate_ask",
-                QStringLiteral("To perform this operation, you must quit the game.\nDo you want to quit the game now?")).replace(QStringLiteral("\\n"),QStringLiteral("\n")),
+                assets_.text("explore_category_game","msg_need_quit_game_to_operate_ask",QStringLiteral("To perform this operation, you must quit the game.\nDo you want to quit the game now?"))).replace(QStringLiteral("\\n"),QStringLiteral("\n")),
                 QString(),[this]{quitRunningTitle();});
             emit changed();
             return;
@@ -3718,7 +3718,7 @@ void Shell::activate() {
         // firmware (RPCS3 capture, parity sweep 6b) shows "Do you want to turn off the system?" with Yes focused
         // and No beside it, the Enter/Back legend under the rules. Unlike the other boxes this one starts on Yes.
         // The confirmed branch is still the one psConfirmOff_ path main.cpp's requestQuit handler reads.
-        showConfirm(QObject::tr("Do you want to turn off the system?"),QString(),[this]{
+        showConfirm(assets_.text("explore_plugin_full","msg_turnoff_system_ask",QObject::tr("Do you want to turn off the system?")),QString(),[this]{
             psConfirmOff_=true;
             emit requestQuit();
             psConfirmOff_=false;
@@ -3933,7 +3933,7 @@ void Shell::activate() {
             page.entries.push_back(std::move(e));
         }
         {
-            auto e=item("steam-downloads",QObject::tr("Download Management"),"tex_dl_manage",
+            auto e=item("steam-downloads",assets_.text("explore_plugin_full","msg_download_control",QObject::tr("Download Management")),"tex_dl_manage",
                 "explore_category_network",Action::SteamDownloads,QString());
             const int activeDl=int(watchedSteamDownloads_.size());
             e.detail=activeDl>0?QObject::tr("%1 active or queued").arg(activeDl):QObject::tr("Steam and SteamCMD download queue");
@@ -4194,7 +4194,7 @@ void Shell::psHeld() {
 QStringList Shell::psMenuItems() const {
     QStringList items;
     if(titleRunning())items<<QObject::tr("Quit Game");
-    items<<QObject::tr("Turn Off the System")<<QObject::tr("Turn Off the Controller");
+    items<<QObject::tr("Turn Off the System")<<assets_.text("impose_plugin","msg_power_off_controller",QObject::tr("Turn Off the Controller"));
     return items;
 }
 void Shell::psMenuMove(int delta) {
@@ -4224,7 +4224,7 @@ void Shell::psMenuActivate() {
     }
     // The console powers the controller off itself; a Bluetooth/USB pad on a PC is owned by Windows, so
     // say so instead of pretending.
-    showMessage(QObject::tr("Turn Off the Controller"),QObject::tr("A controller connected to this PC is managed by Windows and stays on. Disconnect or power it off from the system."),MessageKind::Page);
+    showMessage(assets_.text("impose_plugin","msg_power_off_controller",QObject::tr("Turn Off the Controller")),QObject::tr("A controller connected to this PC is managed by Windows and stays on. Disconnect or power it off from the system."),MessageKind::Page);
     psMenu_=false;
     emit changed();
 }
@@ -4601,20 +4601,20 @@ QString Shell::entryKind(const Entry& entry) const {
     if(entry.id=="continue")return QObject::tr("In progress");
     if(entry.id.startsWith("continue:"))return categories_[category_].id=="music"?QObject::tr("Music"):QObject::tr("Video");
     switch(entry.action) {
-    case Action::Folder:case Action::Library:case Action::SteamFolder:case Action::JellyfinFolder:case Action::JellyfinMusicApp:case Action::JellyfinMusicNode:return QObject::tr("Folder");
+    case Action::Folder:case Action::Library:case Action::SteamFolder:case Action::JellyfinFolder:case Action::JellyfinMusicApp:case Action::JellyfinMusicNode:return assets_.text("explore_plugin_full","msg_folder",QObject::tr("Folder"));
     case Action::TrophySet:return QObject::tr("Trophy Set");
     case Action::File: {
         const auto& kind=categories_[category_].id;
-        return kind=="photo"?QObject::tr("Image"):kind=="music"?QObject::tr("Music"):QObject::tr("Video");
+        return kind=="photo"?assets_.text("explore_plugin_full","msg_image",QObject::tr("Image")):kind=="music"?QObject::tr("Music"):QObject::tr("Video");
     }
-    case Action::Launch:case Action::LaunchApp:return QObject::tr("Game");
+    case Action::Launch:case Action::LaunchApp:return assets_.text("explore_plugin_full","msg_game",QObject::tr("Game"));
     case Action::LaunchSteam:return QObject::tr("Steam game");
-    case Action::SettingsPage:case Action::SettingChoices:return QObject::tr("Settings");
+    case Action::SettingsPage:case Action::SettingChoices:return assets_.text("explore_plugin_full","msg_setting",QObject::tr("Settings"));
     case Action::Unavailable:return QObject::tr("Unavailable");
     case Action::SteamDownloads:return QObject::tr("Downloads");
-    case Action::Information:return entry.id.startsWith("download:")?QObject::tr("Download"):QObject::tr("Item");
+    case Action::Information:return entry.id.startsWith("download:")?assets_.text("friendim_plugin","msg_download",QObject::tr("Download")):QObject::tr("Item");
     case Action::JellyfinApp:case Action::JellyfinPlay:return QObject::tr("Jellyfin media");
-    case Action::JellyfinSearch:return QObject::tr("Search");
+    case Action::JellyfinSearch:return assets_.text("newstore_plugin","msg_search_psn",QObject::tr("Search"));
     default:return QObject::tr("Item");
     }
 }
@@ -4755,7 +4755,7 @@ void Shell::buildOptions() {
             options_.last().submenu=true;options_.last().gateBadge=true;
         }
         const int actionGroup=options_.size();
-        addOption(entry.action==Action::InstallSteam?OptionLabel{"","Install"}:OptionLabel{"msg_game_start","Start"},OptionCommand::Activate,"game-title");
+        addOption(entry.action==Action::InstallSteam?OptionLabel{"",assets_.text("explore_plugin_full","msg_install","Install")}:OptionLabel{"msg_game_start","Start"},OptionCommand::Activate,"game-title");
         // A Steam title: the Steam client's own pages and commands for it, as steam:// hand-offs (this build's
         // rows; the console has no Steam). Played time and the last session ride on the Library row's note.
         bool steamId=false;entry.value.toULongLong(&steamId);
@@ -4898,7 +4898,7 @@ void Shell::buildOptions() {
         options_.last().submenu=true;
         int files=0;for(const auto& row:entries())if(row.action==Action::File && optionIsLocalContent(row))++files;
         if(files>1) {
-            addOption({"","Add All"},OptionCommand::AddAllToPlaylist,"local-media");
+            addOption({"",assets_.text("explore_plugin_full","msg_add_all_playlist","Add All")},OptionCommand::AddAllToPlaylist,"local-media");
             options_.last().title=assets_.text("playlist_plugin","msg_add_all_playlist","Add All");
             options_.last().note=tr("Adds the %1 files in this folder to a playlist.").arg(files);
             options_.last().submenu=true;
@@ -5729,7 +5729,7 @@ void Shell::optionsActivate() {
                         "and other information will also be deleted.\nAre you sure you want to continue?"),QString(),
             [this,id]{
                 showConfirm(assets_.text("explore_plugin_full","msg_user_del_2nd_ask",
-                                "Are you sure you want to delete the user?"),QString(),
+                                assets_.text("explore_plugin_full","msg_user_del_2nd_ask","Are you sure you want to delete the user?")),QString(),
                     [this,id]{
                         showMessage(assets_.text("explore_plugin_full","msg_wait","Please wait..."),MessageKind::Box);
                         emit changed();
@@ -5863,7 +5863,7 @@ void Shell::optionsActivate() {
             // the same generic string single Delete asks, so the plural confirm stays kind-agnostic (the
             // firmware's msg_del_images_ask is the Photo column's own wording).
             showConfirm(assets_.text("explore_plugin_full","msg_del_content_ask",
-                            QObject::tr("The content will be deleted.\nAre you sure you want to continue?")),
+                            assets_.text("explore_plugin_full","msg_del_content_ask",QObject::tr("The content will be deleted.\nAre you sure you want to continue?"))),
                         QObject::tr("%1 files will be moved to the Recycle Bin.").arg(sources.size()),
                         [this]{runPluralDelete();});
             emit changed();
@@ -6367,7 +6367,7 @@ void Shell::refreshAudioTracks() {
         if(label.isEmpty())label=data.value(QMediaMetaData::Title).toString().trimmed();
         if(label.isEmpty())label=codec;
         else if(!codec.isEmpty())label+=" ("+codec+")";
-        if(label.isEmpty())label=QObject::tr("Track %1").arg(i+1);
+        if(label.isEmpty())label=assets_.text("explore_plugin_full","msg_track_number_value",QObject::tr("Track %1")).arg(i+1);
         AudioTrackInfo track;
         track.label=label;
         if(audioRejected_.contains(i)){track.switchable=false;track.reason=audioRejected_.value(i);}
@@ -6419,7 +6419,7 @@ void Shell::chooseAudioTrack(int index) {
 // shows, so a backend that keeps its old rate is reported as it is. There is no audio delay (A/V sync offset): Qt Multimedia exposes
 // no such setting on QMediaPlayer or QAudioOutput, so no row is offered.
 void Shell::openSpeedList() {
-    optionsParent_=options_;optionsNested_=true;optionsTitle_=tr("Playback Speed");
+    optionsParent_=options_;optionsNested_=true;optionsTitle_=assets_.text("videoeditor_plugin","msg_playback_speed_video_editor",tr("Playback Speed"));
     options_.clear();optionsSelection_=0;
     const auto& steps=jfplayer::speedSteps();
     for(int i=0;i<steps.size();++i) {
@@ -6464,7 +6464,7 @@ void Shell::appendEmbeddedSubtitles() {
         const QString title=reported[i].value(QMediaMetaData::Title).toString().trimmed();
         if(label.isEmpty())label=title;
         else if(!title.isEmpty() && title.compare(label,Qt::CaseInsensitive)!=0)label+=" ("+title+")";
-        if(label.isEmpty())label=tr("Track %1").arg(i+1);
+        if(label.isEmpty())label=assets_.text("explore_plugin_full","msg_track_number_value",tr("Track %1")).arg(i+1);
         subtitles::Track track;
         track.embedded=i;track.path=QStringLiteral("embedded#%1").arg(i);track.name=tr("%1 (embedded)").arg(label);track.format=QStringLiteral("embedded");
         subtitleTracks_.push_back(track);
@@ -6570,7 +6570,7 @@ void Shell::showEntryInformation(const Entry& entry) {
             const auto& item=storeItemsById_.value(entry.value);
             if(item.discounted && item.discountPercent>0)
                 rows<<QObject::tr("Discount: -%1%").arg(item.discountPercent);
-            rows<<QObject::tr("Platform: %1").arg(item.windows?QObject::tr("Windows"):QObject::tr("Other"));
+            rows<<QObject::tr("Platform: %1").arg(item.windows?QObject::tr("Windows"):assets_.text("explore_plugin_full","msg_others",QObject::tr("Other")));
         }
         rows<<QObject::tr("Steam App ID: %1").arg(entry.value);
         rows<<QObject::tr("Store: Steam");
@@ -7245,7 +7245,7 @@ void Shell::beginSettingWrite(const Entry& entry) {
     if(write.host) {
         // Accept-a-setting: the settings plugin's own ask body. Its second line is dropped (no revert timer).
         const QString ask=sysconf("msg_setting_ask_back_prev_setting",
-            QObject::tr("Do you want to accept this setting?\nIf you do not press any buttons, the system will automatically go back to the previous setting."));
+            assets_.text("sysconf_plugin","msg_setting_ask_back_prev_setting",QObject::tr("Do you want to accept this setting?\nIf you do not press any buttons, the system will automatically go back to the previous setting.")));
         write.askBody=firstLine(ask);
         if(write.askBody.isEmpty())write.askBody=QObject::tr("Do you want to accept this setting?");
     }
@@ -7266,7 +7266,7 @@ void Shell::beginSettingWrite(const Entry& entry) {
     if(!settingsWrite_.askBody.isEmpty()) {
         settingsWrite_.stage=WriteStage::Ask;
         interactionAudio_.play(InteractionAudio::Cue::Confirm);
-        showConfirm(QObject::tr("Settings"),settingsWrite_.askBody,[this]{startSettingsWritePage();});
+        showConfirm(assets_.text("explore_plugin_full","msg_setting",QObject::tr("Settings")),settingsWrite_.askBody,[this]{startSettingsWritePage();});
         emit changed();
         return;
     }
@@ -7284,7 +7284,7 @@ void Shell::beginResetWrite() {
     ++settingsWriteToken_;
     SettingsWrite write;
     write.key=QStringLiteral("settings/restoreDefaults");
-    write.label=QObject::tr("Restore Default Settings");
+    write.label=assets_.text("sysconf_plugin","msg_init_setting",QObject::tr("Restore Default Settings"));
     write.resetAll=true;write.slow=true;write.popBand=false;
     const QString ask1=sysconf("msg_setting_init_ask1",QObject::tr("The settings below will be restored:"));
     const QString ask2=sysconf("msg_setting_init_ask2",QObject::tr("Are you sure you want to restore settings?"));
@@ -7467,7 +7467,7 @@ void Shell::completeSettingWrite(bool ok,const QString& error) {
         .arg(ok?QStringLiteral("finish-ok"):QStringLiteral("finish-failed"),settingsWrite_.key,
              settingsWrite_.valueText,
              ok?QString{}:QStringLiteral(" error=\"")+error+QStringLiteral("\""));
-    const QString title=settingsWrite_.label.isEmpty()?QObject::tr("Settings"):settingsWrite_.label;
+    const QString title=settingsWrite_.label.isEmpty()?assets_.text("explore_plugin_full","msg_setting",QObject::tr("Settings")):settingsWrite_.label;
     showMessage(title,ok?settingsWrite_.okText+"\n\n"+settingsWrite_.valueText
                         :settingsWrite_.failText+"\n\n"+error,MessageKind::Page);
     emit changed();
@@ -8029,7 +8029,7 @@ void Shell::buildMultiSelectOptions() {
     resetOptions();
     const bool copy=multiSelectKind_==QLatin1String("copy");
     optionsTitle_=assets_.text("explore_plugin_full",copy?"msg_copy_plural":"msg_del_plural",
-                               copy?"Copy Multiple":"Delete Multiple");
+                               copy?assets_.text("explore_plugin_full","msg_copy_plural","Copy Multiple"):assets_.text("explore_plugin_full","msg_del_plural","Delete Multiple"));
     // msg_select_all / msg_deselect_all / msg_fix are the firmware's own decide-button labels
     // (RCO-OBJECT-MODEL.md: cmdbtn_select_all / cmdbtn_deselect_all / cmdbtn_decide_src -> "OK").
     addOption({"msg_select_all","Select All"},OptionCommand::SelectAll,"multi-select");
@@ -8105,8 +8105,8 @@ void Shell::rebuildUsers(){
         keepFocus=users[at].value;
     // category_user.xml's root view: #seg_poweroff, then user://localhost/create, then the users (console frame
     // col-users-r00 / users-row1-turn-off-system). The power row's art is explore_category_user:tex_power_off.
-    users={item("poweroff",QObject::tr("Turn Off System"),"tex_power_off","explore_category_user",Action::TurnOffSystem),
-           item("new-user","Create New User","item_tex_NewUser","explore_category_user",Action::CreateUser)};
+    users={item("poweroff",assets_.text("explore_plugin_full","msg_power_off_console2",QObject::tr("Turn Off System")),"tex_power_off","explore_category_user",Action::TurnOffSystem),
+           item("new-user",assets_.text("explore_plugin_full","msg_new_user_create","Create New User"),"item_tex_NewUser","explore_category_user",Action::CreateUser)};
     users[1].themeIcon="icon_newuser";
     // Host extensions after the power row: the PC's own Restart and Sleep (system_power.h). Sleep is listed only
     // when the PC has a sleep state. Both ask first; the console's own Turn Off stays the first row.
@@ -8423,7 +8423,7 @@ void Shell::createUser(const QString& name){profiles_.create(name);}
 QString Shell::playlistCountText(const QString& type,int count) const {
     const bool photo=type=="photo";
     const char* key=count==1?(photo?"msg_image_count_value":"msg_track_count_value"):(photo?"msg_images_count_value":"msg_tracks_count_value");
-    const QString fallback=count==1?(photo?"%1 Image":"%1 Track"):(photo?"%1 Images":"%1 Tracks");
+    const QString fallback=count==1?(photo?assets_.text("explore_plugin_full","msg_image_count_value","%1 Image"):assets_.text("explore_plugin_full","msg_track_count_value","%1 Track")):(photo?assets_.text("explore_plugin_full","msg_images_count_value","%1 Images"):assets_.text("explore_plugin_full","msg_tracks_count_value","%1 Tracks"));
     return assets_.text("playlist_plugin",key,fallback).arg(count);
 }
 QVector<Entry> Shell::playlistsRows(const QString& type) {
@@ -8590,7 +8590,7 @@ void Shell::renameUser(const QString& id,const QString& name) {
     for(const auto& profile:profiles_.profiles())
         if(profile.id!=id && profile.name.toCaseFolded()==folded) {
             showMessage(assets_.text("explore_plugin_full","msg_error_other_username_create_pls",
-                "The name you entered has already been used.\nEnter a different user name."),MessageKind::Box);
+                assets_.text("explore_plugin_full","msg_error_other_username_create_pls","The name you entered has already been used.\nEnter a different user name.")),MessageKind::Box);
             emit changed();
             return;
         }
@@ -8877,7 +8877,7 @@ void Shell::refreshJellyfinSignInPage() {
         QObject::tr("Cross to type the server address this app was registered with."),signInServer_);
     field(QStringLiteral("jellyfin-signin:username"),QObject::tr("Username"),QStringLiteral("username"),
         QObject::tr("Cross to type your Jellyfin user name."),signInUser_);
-    field(QStringLiteral("jellyfin-signin:password"),QObject::tr("Password"),QStringLiteral("password"),
+    field(QStringLiteral("jellyfin-signin:password"),assets_.text("sysconf_plugin","msg_tool_password",QObject::tr("Password")),QStringLiteral("password"),
         QObject::tr("Cross to type your password. It is shown as dots."),maskedValue(signInPassword_));
     {
         // The explicit opt-in. It is a row like every other one, so the pad reaches it; the value on the
@@ -8889,7 +8889,7 @@ void Shell::refreshJellyfinSignInPage() {
         page.entries.push_back(std::move(e));
     }
     {
-        auto e=item(QStringLiteral("jellyfin-signin:submit"),QObject::tr("Sign In"),"tex_Sign_In","explore_plugin_full",
+        auto e=item(QStringLiteral("jellyfin-signin:submit"),assets_.text("explore_plugin_full","msg_signin",QObject::tr("Sign In")),"tex_Sign_In","explore_plugin_full",
             Action::JellyfinSignInSubmit);
         // One place carries the outcome: the page's own status line (drawn under the rows), where the loading
         // line already lives. The focused row keeps its static help, so a failure is stated once, in full.
@@ -8897,7 +8897,7 @@ void Shell::refreshJellyfinSignInPage() {
         page.entries.push_back(std::move(e));
     }
     {
-        auto e=item(QStringLiteral("jellyfin-signin:cancel"),QObject::tr("Cancel"),"23n","qgl/icontex",
+        auto e=item(QStringLiteral("jellyfin-signin:cancel"),assets_.text("explore_plugin_full","msg_cancel",QObject::tr("Cancel")),"23n","qgl/icontex",
             Action::JellyfinSignInCancel);
         e.detail=QObject::tr("Leaves sign-in and cancels a request that is still running.");
         page.entries.push_back(std::move(e));

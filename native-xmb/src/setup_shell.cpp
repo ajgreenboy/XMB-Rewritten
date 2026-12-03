@@ -80,7 +80,7 @@ void Shell::setupPush(const QString& step) {
     Page page;
     page.title=step==QLatin1String("welcome")?assets_.text("sysconf_plugin","msg_initsetup",tr("Initial Setup"))   // TRACED: sysconf_plugin msg_initsetup
         :step==QLatin1String("firmware")?tr("Firmware Folder"):step==QLatin1String("library")?tr("Library Folders")
-        :step==QLatin1String("display")?tr("Display"):step==QLatin1String("pad")?tr("Controller")
+        :step==QLatin1String("display")?assets_.text("sysconf_plugin","msg_display_on",tr("Display")):step==QLatin1String("pad")?assets_.text("deviceconf_plugin","msg_controller",tr("Controller"))
         :step==QLatin1String("autostart")?tr("Start at Sign-in"):step==QLatin1String("autologon")?tr("Windows Automatic Sign-in"):step==QLatin1String("services")?tr("Services")
         :step==QLatin1String("debrid")?tr("Download Manager"):tr("Setup Complete");
     page.entries=setupRows(step);
@@ -131,7 +131,7 @@ QVector<Entry> Shell::setupRows(const QString& step) {
     QVector<Entry> rows;
     const QString prefix=QStringLiteral("setup:")+step;
     const auto cont=[&](const QString& title=QString(),const QString& detail=QString()){
-        return row(prefix+QStringLiteral(":next"),title.isEmpty()?tr("Continue"):title,QStringLiteral("next"),
+        return row(prefix+QStringLiteral(":next"),title.isEmpty()?assets_.text("campaign_plugin","msg_continue",tr("Continue")):title,QStringLiteral("next"),
                    detail.isEmpty()?tr("Goes to the next step. Circle goes back to the one before."):detail);
     };
     const auto skip=[&]{return row(prefix+QStringLiteral(":skip"),tr("Skip This Step"),QStringLiteral("next"),
@@ -187,7 +187,7 @@ QVector<Entry> Shell::setupRows(const QString& step) {
             const QString path=current(QLatin1String(kind));
             rows<<row(prefix+QStringLiteral(":")+QLatin1String(kind),libraryTitle(QLatin1String(kind)),QStringLiteral("lib:browse|")+QLatin1String(kind),
                 tr("The folder the %1 column lists. Cross picks it with the controller; the keyboard can type a path there too.")
-                    .arg(QLatin1String(kind)==QLatin1String("photo")?tr("Photo"):QLatin1String(kind)==QLatin1String("music")?tr("Music"):tr("Video")),
+                    .arg(QLatin1String(kind)==QLatin1String("photo")?assets_.text("explore_plugin_full","msg_photo",tr("Photo")):QLatin1String(kind)==QLatin1String("music")?tr("Music"):tr("Video")),
                 path.isEmpty()?tr("Not set"):nativePath(path));
         }
         rows<<cont()<<skip();
@@ -260,7 +260,7 @@ QVector<Entry> Shell::setupRows(const QString& step) {
         // TRACED: sysconf_plugin msg_initsetup_set2, "Press the %e button to finish initial setup." (%e is the enter-button icon).
         QString finish=assets_.text("sysconf_plugin","msg_initsetup_set2",tr("Press the %e button to finish initial setup."));
         finish.replace(QStringLiteral("%e"),QStringLiteral("Cross"));
-        rows<<row(prefix,tr("Finish"),QStringLiteral("finish"),
+        rows<<row(prefix,assets_.text("sysconf_plugin","msg_quit_setting",tr("Finish")),QStringLiteral("finish"),
             finish+(restart?QLatin1Char(' ')+tr("The XMB restarts once to load the new dev_flash."):QString()),restart?tr("Restarts"):QString());
         rows<<row(prefix+QStringLiteral(":sum-fw"),tr("dev_flash"),QStringLiteral("none"),{},setup::checkFirmware(root).ok?nativePath(root):tr("not set"),false);
         rows<<row(prefix+QStringLiteral(":sum-photo"),tr("Photo Folder"),QStringLiteral("none"),{},path("photo"),false);
@@ -340,7 +340,7 @@ void Shell::activateSetup(const Entry& entry) {
         if(setup::saveConfig(setup::configPath(),config,&error)) {
             qInfo().noquote()<<"setup: display"<<argument<<"saved to"<<nativePath(setup::configPath());
             interactionAudio_.play(InteractionAudio::Cue::Accept);
-        } else showMessage(tr("Display"),tr("Could not save the choice to %1:\n%2").arg(nativePath(setup::configPath()),error),MessageKind::Page);
+        } else showMessage(assets_.text("explore_plugin_full","msg_display_on",tr("Display")),tr("Could not save the choice to %1:\n%2").arg(nativePath(setup::configPath()),error),MessageKind::Page);
         setupRefresh();emit changed();return;
     }
     if(command==QLatin1String("pad:refresh")) {emit changed();return;}
@@ -421,7 +421,7 @@ void Shell::setupUseFolder(const QString& folder) {
         interactionAudio_.play(InteractionAudio::Cue::Accept);
     } else {
         if(!QFileInfo(folder).isDir()) {
-            showMessage(tr("Folder"),tr("%1 does not exist.").arg(nativePath(folder)),MessageKind::Page);
+            showMessage(assets_.text("explore_plugin_full","msg_folder",tr("Folder")),tr("%1 does not exist.").arg(nativePath(folder)),MessageKind::Page);
             emit changed();return;
         }
         preferences_.setValue(QStringLiteral("library/")+kind,QDir::cleanPath(folder));
@@ -476,7 +476,7 @@ void Shell::setupText(const QString& field,const QString& value) {
     if(setupStepOfTopPage()==QLatin1String("browse")) {
         // Typed into a chooser: a folder that exists opens in it, one that does not says so.
         if(QFileInfo(path).isDir()){setup_.browsePath=path;setupChooserList();}
-        else showMessage(tr("Folder"),tr("%1 does not exist.").arg(nativePath(path)),MessageKind::Page);
+        else showMessage(assets_.text("explore_plugin_full","msg_folder",tr("Folder")),tr("%1 does not exist.").arg(nativePath(path)),MessageKind::Page);
         emit changed();return;
     }
     // Typed on the Firmware page itself (no chooser): use it straight away.

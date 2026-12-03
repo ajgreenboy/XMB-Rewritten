@@ -115,7 +115,7 @@ QVector<Entry> saveDataRows(Assets& assets,const QString& kind) {
                     if(QFileInfo::exists(pic1))row.backgroundPath=pic1;
                     row.previewAudioPath=findPreviewAudio(saveInfo.absoluteFilePath());
                     QStringList infoRows;
-                    infoRows<<QObject::tr("Title: %1").arg(row.title);
+                    infoRows<<assets.text("newstore_plugin","msg_title_variable",QObject::tr("Title: %1")).arg(row.title);
                     if(!subTitle.isEmpty())infoRows<<QObject::tr("Subtitle: %1").arg(subTitle);
                     if(!detailText.isEmpty())infoRows<<QObject::tr("Details: %1").arg(detailText);
                     if(latestModified.isValid())infoRows<<QObject::tr("Updated: %1").arg(latestModified.toString(QStringLiteral("yyyy/MM/dd HH:mm")));

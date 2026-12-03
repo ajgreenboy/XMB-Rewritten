@@ -1,4 +1,5 @@
 #include "view.h"
+#include "assets.h"
 #include "design_space.h"
 #include "gallery_view.h"
 #include <QDir>
@@ -319,7 +320,7 @@ void View::drawGalleryChrome(QPainter& p) {
             {"slideshow", "msg_slideshow"}, {"add_to_playlist", "msg_add_to_playlist"}};
         const QString id = items[c.menuFocus()].id;
         // The firmware strip has no caption for Quit (its string is not in hknw_plugin.rco): the native word.
-        const QString label = keys.contains(id) ? galleryText(keys.value(id), capitalised(id)) : tr("Quit");
+        const QString label = keys.contains(id) ? galleryText(keys.value(id), capitalised(id)) : assets_.text("impose_plugin","msg_quit2",tr("Quit"));
         text(QRectF(strip.left(), strip.bottom() + 8, strip.width(), 44), label, 32, Qt::white, Qt::AlignHCenter | Qt::AlignVCenter);
     }
 
@@ -336,8 +337,8 @@ void View::drawGalleryChrome(QPainter& p) {
             QRectF r = (flags & Qt::AlignRight) ? QRectF(x - 520, y - 22, 500, 44) : (flags & Qt::AlignHCenter) ? QRectF(x - 260, y, 520, 44) : QRectF(x + 20, y - 22, 520, 44);
             text(r, value, 28, Qt::white, flags | Qt::AlignVCenter);
         };
-        label(133, 8, tr("Zoom Out"), Qt::AlignRight);
-        label(404, 8, tr("Zoom In"), Qt::AlignLeft);
+        label(133, 8, assets_.text("photoviewer_plugin","msg_zoom_out",tr("Zoom Out")), Qt::AlignRight);
+        label(404, 8, assets_.text("photoviewer_plugin","msg_zoom_in",tr("Zoom In")), Qt::AlignLeft);
         label(540, 88, plainHelp(galleryText("msg_menu", tr("Menu"))), Qt::AlignLeft);
         label(540, 138, plainHelp(galleryText("msg_back", tr("Back"))), Qt::AlignLeft);
         label(540, 192, plainHelp(galleryText("msg_enter", tr("Enter"))), Qt::AlignLeft);

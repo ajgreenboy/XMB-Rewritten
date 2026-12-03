@@ -60,7 +60,7 @@ QVector<Entry> Shell::tailscaleRows(const QString& kind) const {
     QVector<Entry> rows;
     const auto& s=tailscaleStatus_;
     if(kind==QLatin1String("exit")) {
-        auto none=tsRow(QStringLiteral("ts:exit:none"),tr("None"),Action::TailscaleExitNode,QString(),tr("Use this PC's own internet connection."));
+        auto none=tsRow(QStringLiteral("ts:exit:none"),assets_.text("explore_category_friend","msg_none",tr("None")),Action::TailscaleExitNode,QString(),tr("Use this PC's own internet connection."));
         if(s.exitNodeId.isEmpty())none.detail+=tr(" (current)");
         rows.push_back(none);
         for(const auto& p:s.peers) {
@@ -88,7 +88,7 @@ QVector<Entry> Shell::tailscaleRows(const QString& kind) const {
         on?tailscaleSummary()+(s.tailnetName.isEmpty()?QString():QStringLiteral(" - ")+s.tailnetName):tr("Cross turns it on.")),serviceIcons::tailscale()));
     if(!on)return rows;
     rows.push_back(withIcon(tsRow(QStringLiteral("ts:exit"),tr("Exit Node"),Action::TailscaleExitNodes,QString(),
-        s.exitNodeName.isEmpty()?tr("None"):s.exitNodeName),glyphs::more()));
+        s.exitNodeName.isEmpty()?assets_.text("explore_category_friend","msg_none",tr("None")):s.exitNodeName),glyphs::more()));
     for(const auto& p:s.peers) {
         QStringList detail;
         detail<<(p.online?tr("Online"):tr("Offline"));
