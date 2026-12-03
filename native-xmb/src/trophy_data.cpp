@@ -1,4 +1,5 @@
 #include "trophy_data.h"
+#include "firmware_text.h"
 #include "assets.h"
 #include "shell.h"
 #include "steam_achievements.h"
@@ -36,11 +37,11 @@ int trophyGradePoints(QChar grade) {
 
 QString trophyGradeLabel(QChar grade) {
     switch (grade.toUpper().toLatin1()) {
-    case 'P': return QObject::tr("Platinum");
-    case 'G': return QObject::tr("Gold");
-    case 'S': return QObject::tr("Silver");
-    case 'B': return QObject::tr("Bronze");
-    default: return QObject::tr("Unknown");
+    case 'P': return xmb::firmwareText("explore_plugin_full","msg_trophy_platinum",QObject::tr("Platinum"));
+    case 'G': return xmb::firmwareText("explore_plugin_full","msg_trophy_gold",QObject::tr("Gold"));
+    case 'S': return xmb::firmwareText("explore_plugin_full","msg_trophy_silver",QObject::tr("Silver"));
+    case 'B': return xmb::firmwareText("explore_plugin_full","msg_trophy_bronze",QObject::tr("Bronze"));
+    default: return xmb::firmwareText("explore_plugin_full","msg_unknown_data",QObject::tr("Unknown"));
     }
 }
 
@@ -275,7 +276,7 @@ QVector<Entry> setRows(const TrophySet& set, const QString& hiddenTitle) {
                 ? QDateTime::fromSecsSinceEpoch(t.unlockedUnixSecs).toString(QStringLiteral("yyyy/MM/dd HH:mm"))
                 : QString();
             const QString statusLine = t.unlocked
-                ? (when.isEmpty() ? QObject::tr("Earned") : QObject::tr("Earned %1").arg(when))
+                ? (when.isEmpty() ? xmb::firmwareText("explore_plugin_full","msg_gain_date",QObject::tr("Earned")) : QObject::tr("Earned %1").arg(when))
                 : QObject::tr("Not Earned");
             row.detail = gradeStr + QStringLiteral("  ·  ") + statusLine;
             if (!t.iconPath.isEmpty()) {
@@ -609,9 +610,9 @@ QVector<Entry> gameDataRowsAt(const QString& hddRoot) {
         row.previewAudioPath = findPreviewAudio(info.absoluteFilePath());
 
         QStringList infoRows;
-        infoRows << QObject::tr("Title: %1").arg(row.title);
+        infoRows << xmb::firmwareText("newstore_plugin","msg_title_variable",QObject::tr("Title: %1")).arg(row.title);
         if (!titleId.isEmpty()) infoRows << QObject::tr("Title ID: %1").arg(titleId);
-        if (!version.isEmpty()) infoRows << QObject::tr("Version %1").arg(version);
+        if (!version.isEmpty()) infoRows << xmb::firmwareText("sysconf_plugin","msg_ver",QObject::tr("Version %1")).arg(version);
         if (!cat.isEmpty()) infoRows << QObject::tr("Category: %1").arg(cat);
         if (latestModified.isValid())
             infoRows << QObject::tr("Updated: %1").arg(latestModified.toString(QStringLiteral("yyyy/MM/dd HH:mm")));

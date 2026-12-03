@@ -1,4 +1,5 @@
 #include "app_editor.h"
+#include "firmware_text.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -28,7 +29,7 @@ QString categoryLabel(const QString& category) {
     if (category == QStringLiteral("tv")) return QStringLiteral("TV & video");
     if (category == QStringLiteral("music")) return QStringLiteral("Music");
     if (category == QStringLiteral("video")) return QStringLiteral("Video");
-    return QStringLiteral("Network");
+    return xmb::firmwareText("print_plugin","msg_network_connection",QStringLiteral("Network"));
 }
 
 } // namespace
@@ -87,7 +88,7 @@ AppEditor::AppEditor(QString registryPath, QWidget* parent)
     form->addRow(QStringLiteral("Name"), titleEdit_);
     kindCombo_ = new QComboBox(this);
     kindCombo_->setObjectName(QStringLiteral("appKindCombo"));
-    kindCombo_->addItem(QStringLiteral("Game"), QStringLiteral("game"));
+    kindCombo_->addItem(xmb::firmwareText("explore_plugin_full","msg_game",QStringLiteral("Game")), QStringLiteral("game"));
     kindCombo_->addItem(QStringLiteral("Web app"), QStringLiteral("web"));
     kindCombo_->addItem(QStringLiteral("Jellyfin"), QStringLiteral("jellyfin"));
     form->addRow(QStringLiteral("Kind"), kindCombo_);
@@ -97,7 +98,7 @@ AppEditor::AppEditor(QString registryPath, QWidget* parent)
     categoryCombo_->addItem(QStringLiteral("TV & video"), QStringLiteral("tv"));
     categoryCombo_->addItem(QStringLiteral("Music"), QStringLiteral("music"));
     categoryCombo_->addItem(QStringLiteral("Video"), QStringLiteral("video"));
-    categoryCombo_->addItem(QStringLiteral("Network"), QStringLiteral("network"));
+    categoryCombo_->addItem(xmb::firmwareText("explore_plugin_full","msg_net",QStringLiteral("Network")), QStringLiteral("network"));
     form->addRow(QStringLiteral("Category"), categoryCombo_);
     targetLabel_ = new QLabel(QStringLiteral("Executable"), this);
     targetEdit_ = new QLineEdit(this);
@@ -139,7 +140,7 @@ AppEditor::AppEditor(QString registryPath, QWidget* parent)
     windowCombo_ = new QComboBox(this);
     windowCombo_->setObjectName(QStringLiteral("appWindowCombo"));
     windowCombo_->addItem(QStringLiteral("App window"), QStringLiteral("app"));
-    windowCombo_->addItem(QStringLiteral("Full Screen"), QStringLiteral("kiosk"));
+    windowCombo_->addItem(xmb::firmwareText("explore_category_sysconf","msg_full_screen",QStringLiteral("Full Screen")), QStringLiteral("kiosk"));
     windowCombo_->addItem(QStringLiteral("Default browser"), QStringLiteral("browser"));
     form->addRow(QStringLiteral("Window style"), windowCombo_);
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
@@ -159,7 +160,7 @@ AppEditor::AppEditor(QString registryPath, QWidget* parent)
     auto* saveButton = new QPushButton(QStringLiteral("Save registration"), this);
     saveButton->setObjectName(QStringLiteral("saveRegistrationButton"));
     saveButton->setDefault(true);
-    auto* closeButton = new QPushButton(QStringLiteral("Close"), this);
+    auto* closeButton = new QPushButton(xmb::firmwareText("hknw_plugin","msg_close",QStringLiteral("Close")), this);
     closeButton->setObjectName(QStringLiteral("closeAppEditorButton"));
     footer->addWidget(importButton);
     footer->addWidget(removeButton);
@@ -361,7 +362,7 @@ void AppEditor::addWebApp() {
     app.category = QStringLiteral("tv");
     if (!jellyfin) {
         const QStringList labels = {QStringLiteral("TV & video"), QStringLiteral("Music"),
-                                    QStringLiteral("Video"), QStringLiteral("Network")};
+                                    QStringLiteral("Video"), xmb::firmwareText("print_plugin","msg_network_connection",QStringLiteral("Network"))};
         const QStringList values = {QStringLiteral("tv"), QStringLiteral("music"),
                                     QStringLiteral("video"), QStringLiteral("network")};
         const QString chosen = QInputDialog::getItem(this, QStringLiteral("Add media app"), QStringLiteral("Category"),

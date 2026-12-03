@@ -36,7 +36,7 @@ for(const f of files){
   const raw=execFileSync('git',['show','HEAD:native-xmb/src/'+f],{maxBuffer:1<<28}).toString('utf8');
   const lines=raw.split('\n'); // keep trailing \r in each line
   const rows=match.filter(l=>l.startsWith('| '+f+':')).map(l=>{const c=l.split(/ \| /);return {ln:+c[0].split(':')[1],ours:unesc(c[2])};});
-  const seen=new Set<string>();let n=0;
+  const seen=new Set<string>();let n=0;let usedGlobal=false;
   for(const {ln,ours} of rows){
     const k=ln+'\0'+ours;if(seen.has(k))continue;seen.add(k);
     const id=`${f}:${ln}`;const o=ov.get(id)??[];
@@ -100,15 +100,17 @@ for(const f of files){
     }
     if(st){skip('static initialiser');continue;}
     const acc=(o.find(x=>x.startsWith('acc='))?.slice(4))??accessorFor(lines,ln-1);
-    if(!acc){skip("no Assets in the enclosing function");continue;}
-    const repl=`${acc}.text("${pick.container}","${pick.key}",$&)`;
-    let newLine=line.replace(re,m0=>`${acc}.text("${pick!.container}","${pick!.key}",${m0})`);
+    const GL=!acc;
+    
+    if(GL)usedGlobal=true;
+    let newLine=line.replace(re,m0=>GL?`xmb::firmwareText("${pick!.container}","${pick!.key}",${m0})`:`${acc}.text("${pick!.container}","${pick!.key}",${m0})`);
     // QStringLiteral(")..") with matched close paren: pre and close both set, already whole expr
     if(newLine===line){skip('no change');continue;}
     lines[ln-1]=newLine;n++;
     report.push(`CONV ${id} ${pick.container}:${pick.key} <- ${ours.slice(0,50)}`);
   }
-  if(n&&!lines.some(l=>/#include\s+"assets\.h"/.test(l))){
+  if(usedGlobal&&!lines.some(l=>/#include\s+"firmware_text\.h"/.test(l))){const at=lines.findIndex(l=>/^#include\s+"/.test(l));if(at>=0)lines.splice(at+1,0,'#include "firmware_text.h"'+(lines[at].endsWith('\r')?'\r':''));}
+  if(n&&!usedGlobal&&!lines.some(l=>/#include\s+"assets\.h"/.test(l))){
     const at=lines.findIndex(l=>/^#include\s+"/.test(l));
     if(at>=0)lines.splice(at+1,0,'#include "assets.h"'+(lines[at].endsWith('\r')?'\r':''));
   }

@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "firmware_text.h"
 #include "assets.h"
 #include "release_job_state.h"
 #include "release_archive_cleanup.h"
@@ -269,9 +270,9 @@ QVector<Entry> jobActions(const Job& job) {
     const auto add = [&](const QString& command,const QString& title) {
         rows.append(jobRow(prefix + command,title,command));
     };
-    if(canPause(job.state))add(QStringLiteral("pause"),QObject::tr("Pause"));
-    if(job.state==State::Paused)add(QStringLiteral("resume"),QObject::tr("Resume"));
-    if(canCancel(job.state))add(QStringLiteral("cancel"),QObject::tr("Cancel Download"));
+    if(canPause(job.state))add(QStringLiteral("pause"),xmb::firmwareText("explore_plugin_full","msg_pause",QObject::tr("Pause")));
+    if(job.state==State::Paused)add(QStringLiteral("resume"),xmb::firmwareText("explore_plugin_full","msg_resume",QObject::tr("Resume")));
+    if(canCancel(job.state))add(QStringLiteral("cancel"),xmb::firmwareText("explore_plugin_full","msg_download_cancel",QObject::tr("Cancel Download")));
     // Only a failed job lingers for a manual decision (Retry or Dismiss). Finished and Cancelled jobs are
     // auto-forgotten once finalized, so they never reach their detail page.
     if(job.state==State::Failed)add(QStringLiteral("retry"),QObject::tr("Retry Download"));

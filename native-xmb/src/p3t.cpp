@@ -1,4 +1,5 @@
 #include "p3t.h"
+#include "firmware_text.h"
 #include "assets.h"
 #include "edge_decode.h"
 #include "gtf_decode.h"
@@ -299,9 +300,9 @@ int P3t::selection(const QString& element) const {
 int P3t::fontSelection() const {return selection(QStringLiteral("font"));}
 QString P3t::fontSelectionName() const {
     switch(fontSelection()) {
-    case 0:return QStringLiteral("Original");
-    case 1:return QStringLiteral("Rounded");
-    case 2:return QStringLiteral("Pop");
+    case 0:return xmb::firmwareText("sysconf_plugin","msg_original",QStringLiteral("Original"));
+    case 1:return xmb::firmwareText("sysconf_plugin","msg_font_01",QStringLiteral("Rounded"));
+    case 2:return xmb::firmwareText("sysconf_plugin","msg_font_02",QStringLiteral("Pop"));
     case -1:return QString{};
     default:return QStringLiteral("Font %1").arg(fontSelection());
     }
@@ -309,7 +310,7 @@ QString P3t::fontSelectionName() const {
 int P3t::colorSelection() const {return selection(QStringLiteral("color"));}
 QString P3t::colorSelectionName() const {
     const int value=colorSelection();
-    if(value==0)return QStringLiteral("Original");
+    if(value==0)return xmb::firmwareText("sysconf_plugin","msg_original",QStringLiteral("Original"));
     if(value>=1 && value<=12)return monthName(value);
     return value<0?QString{}:QStringLiteral("Color %1").arg(value);
 }

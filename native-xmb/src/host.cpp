@@ -1,4 +1,5 @@
 #include "host.h"
+#include "firmware_text.h"
 #ifndef XMB_APP_VERSION
 #error "XMB_APP_VERSION must come from project(VERSION ...) in CMakeLists.txt"
 #endif
@@ -1202,12 +1203,12 @@ int hostChoiceIndex(const QString& key) {
     return -1;
 }
 QString hostChoiceName(const QString& key) {
-    if(key==QLatin1String("host/audioOutput"))return QStringLiteral("Audio Output Settings");
+    if(key==QLatin1String("host/audioOutput"))return xmb::firmwareText("sysconf_plugin","msg_sound_output_setting",QStringLiteral("Audio Output Settings"));
     if(key==QLatin1String("host/startAtSignIn"))return QStringLiteral("Start at Sign-in");
-    if(key==QLatin1String("host/keyRepeatDelay"))return QStringLiteral("Key Repeat Interval");
-    if(key==QLatin1String("host/keyRepeatSpeed"))return QStringLiteral("Key Repeat Speed");
-    if(key==QLatin1String("host/mouseButtons"))return QStringLiteral("Mouse Type");
-    if(key==QLatin1String("host/pointerSpeed"))return QStringLiteral("Pointer Speed");
+    if(key==QLatin1String("host/keyRepeatDelay"))return xmb::firmwareText("sysconf_plugin","msg_keyrepeat_starttime",QStringLiteral("Key Repeat Interval"));
+    if(key==QLatin1String("host/keyRepeatSpeed"))return xmb::firmwareText("sysconf_plugin","msg_keyboard_speed",QStringLiteral("Key Repeat Speed"));
+    if(key==QLatin1String("host/mouseButtons"))return xmb::firmwareText("sysconf_plugin","msg_mouse_type",QStringLiteral("Mouse Type"));
+    if(key==QLatin1String("host/pointerSpeed"))return xmb::firmwareText("sysconf_plugin","msg_pointer_speed",QStringLiteral("Pointer Speed"));
     return {};
 }
 bool setHostChoice(const QString& key,int index) {
@@ -1736,8 +1737,8 @@ QString proxyText() {
     QString text;
     if(!getProxy(&config))text=QStringLiteral("not readable");
     else if(config.proxy && *config.proxy)text=wide(config.proxy);
-    else if(config.autoDetect || config.autoConfigUrl)text=QStringLiteral("Automatic");
-    else text=QStringLiteral("Do Not Use");
+    else if(config.autoDetect || config.autoConfigUrl)text=xmb::firmwareText("explore_category_sysconf","msg_auto",QStringLiteral("Automatic"));
+    else text=xmb::firmwareText("sysconf_plugin","msg_not_use",QStringLiteral("Do Not Use"));
     if(config.proxy)GlobalFree(config.proxy);
     if(config.proxyBypass)GlobalFree(config.proxyBypass);
     if(config.autoConfigUrl)GlobalFree(config.autoConfigUrl);
@@ -1793,7 +1794,7 @@ QVector<StatusRow> networkStatusList(const Label& label) {
         adapter?linkSpeedText(adapter->linkSpeed):QString{},
         "win32",adapter?QStringLiteral("the negotiated transmit rate; the host exposes no duplex field"):noAdapter);
     row("address_settings",text("msg_address_settings","Address Settings"),
-        adapter?(adapter->dhcp?QStringLiteral("Automatic"):QStringLiteral("Manual")):QString{},
+        adapter?(adapter->dhcp?xmb::firmwareText("explore_category_sysconf","msg_auto",QStringLiteral("Automatic")):xmb::firmwareText("sysconf_plugin","msg_manual",QStringLiteral("Manual"))):QString{},
         "win32",adapter?QStringLiteral("the interface's DHCP flag (IP_ADAPTER_DHCP_ENABLED)"):noAdapter);
     row("ip",text("msg_ipaddress","IP Address"),ipv4(),"win32",
         adapter?QStringLiteral("IP_ADAPTER_ADDRESSES.FirstUnicastAddress"):noAdapter);
@@ -1869,7 +1870,7 @@ QJsonObject networkTest(bool probe) {
 QString audioOutput() {
     const auto& state=snapshot();
     const QString name=firstOutputName(state);
-    QStringList lines{QStringLiteral("Audio Output Settings"),QString{},
+    QStringList lines{xmb::firmwareText("sysconf_plugin","msg_sound_output_setting",QStringLiteral("Audio Output Settings")),QString{},
         QStringLiteral("Output Device: ")+(name.isEmpty()?QStringLiteral("no playback device"):name)};
     for(const auto& device:state.audioOutputs) {
         QStringList detail;
@@ -1889,7 +1890,7 @@ QString audioOutput() {
 
 QString displayOutput() {
     const auto& state=snapshot();
-    QStringList lines{QStringLiteral("Video Output Settings"),QString{}};
+    QStringList lines{xmb::firmwareText("sysconf_plugin","msg_display_output_setting",QStringLiteral("Video Output Settings")),QString{}};
     if(state.displays.isEmpty())lines<<QStringLiteral("No display was reported.");
     for(const auto& display:state.displays) {
         lines<<(display.primary?QStringLiteral("Primary display"):QStringLiteral("Display"));
@@ -2304,7 +2305,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     if(pageId==QLatin1String("system")) {
         if(rowId==QLatin1String("windows_autologon"))return autologon::pageText(autologon::current());   // ZF3
         if(rowId==QLatin1String("console_lang"))
-            return lines({QStringLiteral("System Language"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_console_lang",QStringLiteral("System Language")),
                 QStringLiteral("Language: ")+state.clock.language,
                 QStringLiteral("Locale: ")+state.clock.localeName,
                 QStringLiteral("Region: ")+state.clock.country,
@@ -2315,7 +2316,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
                 ,QStringLiteral("ships one interface language, so the row reports the host's and changes nothing.")
                 });
         if(rowId==QLatin1String("disc_utility")) {
-            QStringList body{QStringLiteral("Format Utility")};
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_disc_utility",QStringLiteral("Format Utility"))};
             for(const auto& volume:state.volumes)
                 body<<volume.label+QStringLiteral(": ")+bytesText(volume.totalBytes)+QStringLiteral(" (")+
                     volume.kind+QStringLiteral(", ")+volume.filesystem+QStringLiteral(", ")+bytesText(volume.freeBytes)+
@@ -2327,14 +2328,14 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
             return lines(body);
         }
         if(rowId==QLatin1String("backup_utility"))
-            return lines({QStringLiteral("Backup Utility"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_backup_utility",QStringLiteral("Backup Utility")),
                 QStringLiteral("Data directory: ")+QDir::toNativeSeparators(state.dataDirectory),
                 QStringLiteral("Size: ")+state.dataDirectorySize,
                 QString{},
                 QStringLiteral("This directory holds every preference, profile and resume point this build keeps."),
                 QStringLiteral("It is the only state a backup would need to copy; no backup was made from here.")});
         if(rowId==QLatin1String("init_console"))
-            return lines({QStringLiteral("Restore PS3 System"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_init_console",QStringLiteral("Restore PS3 System")),
                 QStringLiteral("Withheld: not performed"),
                 QString{},
                 QStringLiteral("The console's Restore PS3 System deletes the system storage and every user's data."),
@@ -2342,7 +2343,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
                 QStringLiteral("and the user profiles, which is destructive and irreversible."),
                 QStringLiteral("Settings > Restore Default Settings resets this app's own settings instead.")});
         if(rowId==QLatin1String("ex_os_install"))
-            return lines({QStringLiteral("Install Other OS"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_ex_os_install",QStringLiteral("Install Other OS")),
                 QStringLiteral("This row has no equivalent on a computer"),
                 QString{},
                 QStringLiteral("The console row installs a second operating system into a reserved partition."),
@@ -2362,7 +2363,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- network ----------------------------------------------------------------------------------
     if(pageId==QLatin1String("network")) {
         if(rowId==QLatin1String("net_internet")) {
-            QStringList body{QStringLiteral("Internet Connection")};
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_internet_connect",QStringLiteral("Internet Connection"))};
             if(state.adapters.isEmpty())body<<QStringLiteral("No network adapter was found.");
             for(const auto& adapter:state.adapters)body<<adapterLine(adapter);
             body<<QString{}
@@ -2371,7 +2372,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
             return lines(body);
         }
         if(rowId==QLatin1String("net_internet_setting")) {
-            QStringList body{QStringLiteral("Internet Connection Settings")};
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_internet_connect_setting",QStringLiteral("Internet Connection Settings"))};
             for(const auto& adapter:state.adapters) {
                 body<<adapter.name+QStringLiteral(" (")+adapter.description+QLatin1Char(')');
                 body<<QStringLiteral("Addressing: ")+(adapter.dhcp?QStringLiteral("DHCP"):QStringLiteral("Static"));
@@ -2394,7 +2395,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
             // no address, gateway, DNS server or adapter state changes (SETTINGS 3.5/AT-21).
             invalidateSnapshot();
             const auto test=networkTest(true);
-            QStringList body{QStringLiteral("Internet Connection Test"),
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_internet_connect_test",QStringLiteral("Internet Connection Test")),
                 QStringLiteral("Result: ")+(test.value("ok").toBool()?QStringLiteral("Connected"):QStringLiteral("Not connected")),
                 QStringLiteral("Detail: ")+test.value("detail").toString(),
                 QStringLiteral("Interface: ")+test.value("interface").toString(),
@@ -2405,7 +2406,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
             return lines(body);
         }
         if(rowId==QLatin1String("net_media_server"))
-            return lines({QStringLiteral("Media Server Connection"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_mediaserver_connection",QStringLiteral("Media Server Connection")),
                 QStringLiteral("Windows media sharing service (WMPNetworkSvc): ")+state.dlnaService,
                 QString{},
                 QStringLiteral("The console row joins a DLNA media server. On this computer that service is"),
@@ -2422,14 +2423,14 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
                 QStringLiteral("can carry a \"display\" request (width, height, refresh, hdr); the XMB applies it while that title"),
                 QStringLiteral("runs and puts this mode back when it ends, even after a crash or a restart of the XMB.")});
         if(rowId==QLatin1String("cross_color_filter"))
-            return lines({QStringLiteral("Cross Color Reduction Filter"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_cross_color_filter",QStringLiteral("Cross Color Reduction Filter")),
                 QStringLiteral("A composite-video filter with no digital counterpart"),
                 QString{},
                 QStringLiteral("The console filter suppresses cross-colour artefacts of a composite (CVBS) cable."),
                 QStringLiteral("A PC drives its display over DisplayPort, HDMI, DVI or the panel's own link, where"),
                 QStringLiteral("that artefact does not exist, so there is nothing to filter and no value to show.")});
         if(rowId==QLatin1String("rgb_full_range"))
-            return lines({QStringLiteral("RGB Full Range (HDMI)"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_rgb_full_range_hdmi",QStringLiteral("RGB Full Range (HDMI)")),
                 QStringLiteral("The display driver holds this setting; Windows exposes no API for it"),
                 QStringLiteral("Display: ")+displayProfileText(state),
                 QString{},
@@ -2437,14 +2438,14 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
                 QStringLiteral("Windows exposes no public per-output API for it, so the row cannot read the value"),
                 QStringLiteral("the graphics driver holds. The driver's control panel is where it is set.")});
         if(rowId==QLatin1String("super_white"))
-            return lines({QStringLiteral("Y Pb/Cb Pr/Cr Super-White (HDMI)"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_ycbcr_super_white_hdmi",QStringLiteral("Y Pb/Cb Pr/Cr Super-White (HDMI)")),
                 QStringLiteral("The display driver holds this setting; Windows exposes no API for it"),
                 QString{},
                 QStringLiteral("Super-white passes the values above video white (235) in a YCbCr signal."),
                 QStringLiteral("Like the RGB range it is a driver-owned HDMI setting with no Windows API, so the"),
                 QStringLiteral("row reports that it cannot be read rather than inventing a value.")});
         if(rowId==QLatin1String("deep_color")) {
-            QStringList body{QStringLiteral("Deep Color Output (HDMI)")};
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_deep_color_output_hdmi",QStringLiteral("Deep Color Output (HDMI)"))};
             for(const auto& display:state.displays) {
                 body<<QStringLiteral("Mode: ")+QStringLiteral("%1 x %2 at %3 Hz").arg(display.resolution.width())
                     .arg(display.resolution.height())
@@ -2462,7 +2463,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     if(pageId==QLatin1String("sound")) {
         if(rowId==QLatin1String("sound_output_setting"))return audioOutput();
         if(rowId==QLatin1String("audio_multi_output"))
-            return lines({QStringLiteral("Audio Multi-Output"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_audio_multi_output",QStringLiteral("Audio Multi-Output")),
                 QStringLiteral("This build plays to one endpoint"),
                 QString{},
                 QStringLiteral("The console can send one stream to two outputs at once. Windows Core Audio plays to"),
@@ -2484,7 +2485,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- power ------------------------------------------------------------------------------------
     if(pageId==QLatin1String("power")) {
         if(rowId==QLatin1String("idle")) {
-            QStringList body{QStringLiteral("System Auto-Off"),
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_system_auto_power_off",QStringLiteral("System Auto-Off")),
                 QStringLiteral("Power scheme: ")+(state.powerScheme.isEmpty()?QStringLiteral("not readable"):state.powerScheme),
                 QStringLiteral("Monitor off (plugged in): ")+(state.monitorTimer.acMinutes<0?QStringLiteral("not readable"):
                     state.monitorTimer.acMinutes?QStringLiteral("%1 minutes").arg(state.monitorTimer.acMinutes):QStringLiteral("never")),
@@ -2497,7 +2498,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
             return lines(body);
         }
         if(rowId==QLatin1String("controller"))
-            return lines({QStringLiteral("Controller Auto-Off"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_controller_auto_power_off",QStringLiteral("Controller Auto-Off")),
                 QStringLiteral("Attached: ")+padText(state),
                 QString{},
                 QStringLiteral("The console powers a controller down after an idle period. A PlayStation controller's"),
@@ -2507,7 +2508,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- accessory --------------------------------------------------------------------------------
     if(pageId==QLatin1String("device")) {
         if(rowId==QLatin1String("pd_keyboard_type"))
-            return lines({QStringLiteral("Keyboard Type"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_keyboardtype",QStringLiteral("Keyboard Type")),
                 QStringLiteral("Active layout: ")+(state.keyboard.layoutName.isEmpty()?QStringLiteral("not reported"):state.keyboard.layoutName),
                 QStringLiteral("Layout id: ")+(state.keyboard.layoutId.isEmpty()?QStringLiteral("not reported"):state.keyboard.layoutId),
                 QStringLiteral("Locale: ")+(state.keyboard.layoutLocale.isEmpty()?QStringLiteral("not reported"):state.keyboard.layoutLocale),
@@ -2516,13 +2517,13 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
                 QStringLiteral("Windows switches keyboard layouts per window and per user; an application cannot"),
                 QStringLiteral("change the system layout, so the row reports the active one and writes nothing.")});
         if(rowId==QLatin1String("pd_keyboard_input"))
-            return lines({QStringLiteral("Keyboard Entry Method"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_keyboard_input_mode",QStringLiteral("Keyboard Entry Method")),
                 QStringLiteral("Active layout: ")+(state.keyboard.layoutName.isEmpty()?QStringLiteral("not reported"):state.keyboard.layoutName),
                 QString{},
                 QStringLiteral("The console's row chooses direct kana input or romaji for Japanese. The text this"),
                 QStringLiteral("build receives is whatever the focused Windows layout produces.")});
         if(rowId==QLatin1String("pd_keyrepeat_start"))
-            return lines({QStringLiteral("Key Repeat Interval"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_keyrepeat_starttime",QStringLiteral("Key Repeat Interval")),
                 QStringLiteral("Current: ")+QStringLiteral("%1 of 3 (SPI_GETKEYBOARDDELAY %2)").arg(QString::number(state.keyboard.repeatDelay+1))
                     .arg(state.keyboard.repeatDelay),
                 QString{},
@@ -2530,69 +2531,69 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
                 QStringLiteral("SystemParametersInfo. The change is immediate, applies to this user and needs no"),
                 QStringLiteral("administrator rights; picking the current value writes it again unchanged.")});
         if(rowId==QLatin1String("pd_keyrepeat_speed"))
-            return lines({QStringLiteral("Key Repeat Speed"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_keyboard_speed",QStringLiteral("Key Repeat Speed")),
                 QStringLiteral("Current: SPI_GETKEYBOARDSPEED %1 of 31").arg(state.keyboard.repeatSpeed),
                 QString{},
                 QStringLiteral("This row writes the Windows keyboard repeat rate through SystemParametersInfo."),
                 QStringLiteral("Fast is 31, Normal 16 and Slow 4 on the 0-31 scale; the change is immediate and needs"),
                 QStringLiteral("no administrator rights.")});
         if(rowId==QLatin1String("pd_mouse_type"))
-            return lines({QStringLiteral("Mouse Type"),
-                QStringLiteral("Current: ")+(state.mouse.swapped?QStringLiteral("Left-Handed"):QStringLiteral("Right-Handed")),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_mouse_type",QStringLiteral("Mouse Type")),
+                QStringLiteral("Current: ")+(state.mouse.swapped?xmb::firmwareText("sysconf_plugin","msg_left_hand",QStringLiteral("Left-Handed")):xmb::firmwareText("sysconf_plugin","msg_right_hand",QStringLiteral("Right-Handed"))),
                 QStringLiteral("Buttons: ")+QString::number(state.mouse.buttons),
                 QString{},
                 QStringLiteral("This row swaps the primary and secondary mouse buttons through SwapMouseButton."),
                 QStringLiteral("The change is immediate, system-wide and reversible by picking the other item.")});
         if(rowId==QLatin1String("pd_pointer_speed"))
-            return lines({QStringLiteral("Pointer Speed"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_pointer_speed",QStringLiteral("Pointer Speed")),
                 QStringLiteral("Current: SPI_GETMOUSESPEED %1 of 20").arg(state.mouse.speed),
                 QString{},
                 QStringLiteral("This row sets the pointer speed through SystemParametersInfo (Fast 18, Normal 10,"),
                 QStringLiteral("Slow 4 on Windows' 1-20 scale). The change is immediate and needs no administrator"),
                 QStringLiteral("rights.")});
         if(rowId==QLatin1String("pd_calibrate_motion_controller"))
-            return lines({QStringLiteral("Calibrate Motion Controller"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_calibrate_motion_controller",QStringLiteral("Calibrate Motion Controller")),
                 QStringLiteral("Attached: ")+padText(state),
                 QString{},
                 QStringLiteral("Motion calibration is stored in the controller's own firmware and is performed by"),
                 QStringLiteral("Windows' HID stack when the pad enumerates. This build reads the pad's input and"),
                 QStringLiteral("battery only, so the row reports what is attached.")});
         if(rowId==QLatin1String("pd_pad_assign"))
-            return lines({QStringLiteral("Reassign Controllers"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_controller_assign2",QStringLiteral("Reassign Controllers")),
                 QStringLiteral("Attached: ")+padText(state),
                 QString{},
                 QStringLiteral("Controller numbering is the XInput slot Windows assigns on enumeration.")});
         if(rowId==QLatin1String("pd_pad_vibration"))
-            return lines({QStringLiteral("Controller Vibration Function"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_controller_vibration_function2",QStringLiteral("Controller Vibration Function")),
                 QStringLiteral("Attached: ")+padText(state),
                 QString{},
                 QStringLiteral("The app sends no vibration reports, so the function is off for every pad. Windows"),
                 QStringLiteral("does not let an application switch another application's vibration off.")});
         if(rowId==QLatin1String("pd_bdremote_reg"))
-            return lines({QStringLiteral("Register BD Remote Control"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_bdremote_registration",QStringLiteral("Register BD Remote Control")),
                 QStringLiteral("Windows lists a BD Remote: ")+(pad::presentDevices().contains(QStringLiteral("BD Remote"))?QStringLiteral("yes"):QStringLiteral("no")),
                 QString{},
                 QStringLiteral("Pair the remote in Windows Settings (Bluetooth & devices); this build has no pairing"),
                 QStringLiteral("flow of its own. Once Windows lists it, its keys work here.")});
         if(rowId==QLatin1String("pd_bt_utility"))
-            return lines({QStringLiteral("Manage Bluetooth Devices"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_bt_device_utility",QStringLiteral("Manage Bluetooth Devices")),
                 QStringLiteral("Attached: ")+padText(state),
                 QString{},
                 QStringLiteral("Bluetooth pairing is Windows' (Settings > Bluetooth and devices). This build reads"),
                 QStringLiteral("the HID devices that are already paired.")});
         if(rowId==QLatin1String("pd_camera"))
-            return lines({QStringLiteral("Camera Device Settings"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_camera_device_setting",QStringLiteral("Camera Device Settings")),
                 QStringLiteral("Cameras reported: ")+(state.cameras.isEmpty()?QStringLiteral("none"):state.cameras.join(QStringLiteral(", "))),
                 QString{},
                 QStringLiteral("The list is what Windows' media devices enumerate for this session.")});
         if(rowId==QLatin1String("pd_audio_setting"))
-            return lines({QStringLiteral("Audio Device Settings"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_audio_device_setting",QStringLiteral("Audio Device Settings")),
                 QStringLiteral("Default input: ")+(firstInputName(state).isEmpty()?QStringLiteral("no input device"):firstInputName(state)),
                 QStringLiteral("Input devices: ")+QString::number(state.audioInputs.size()),
                 QString{},
                 QStringLiteral("Windows owns the default recording device; it is set in Settings > System > Sound.")});
         if(rowId==QLatin1String("pd_voice_changer"))
-            return lines({QStringLiteral("Voice Changer"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_voice_changer",QStringLiteral("Voice Changer")),
                 QStringLiteral("This build applies no voice effect"),
                 QString{},
                 QStringLiteral("The console row processes microphone audio for chat. This build plays media and has")});
@@ -2600,7 +2601,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- date and time ----------------------------------------------------------------------------
     if(pageId==QLatin1String("date")) {
         if(rowId==QLatin1String("autodate"))
-            return lines({QStringLiteral("Set Automatically"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_automatic_datetime_setting",QStringLiteral("Set Automatically")),
                 QStringLiteral("State: ")+(state.clock.automatic?QStringLiteral("On"):QStringLiteral("Off")),
                 QStringLiteral("Detail: ")+state.clock.autoDetail,
                 QStringLiteral("Time zone: ")+state.clock.timeZoneId+QStringLiteral(" (")+clockOffsetText(state.clock.utcOffsetSeconds)+QLatin1Char(')'),
@@ -2609,8 +2610,8 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
                 QStringLiteral("stopping that service needs administrator rights, so this row reports the state"),
                 QStringLiteral("and never changes it. The console's own automatic setting has no host equivalent.")});
         if(rowId==QLatin1String("summertime"))
-            return lines({QStringLiteral("Daylight Saving"),
-                QStringLiteral("Now: ")+(state.clock.daylight?QStringLiteral("Daylight Saving"):QStringLiteral("Standard")),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_summertime",QStringLiteral("Daylight Saving")),
+                QStringLiteral("Now: ")+(state.clock.daylight?xmb::firmwareText("sysconf_plugin","msg_summertime",QStringLiteral("Daylight Saving")):xmb::firmwareText("sysconf_plugin","msg_time_standard",QStringLiteral("Standard"))),
                 QStringLiteral("Zone: ")+state.clock.timeZoneId,
                 QStringLiteral("Standard name: ")+(state.clock.standardName.isEmpty()?QStringLiteral("not reported"):state.clock.standardName),
                 QStringLiteral("Daylight name: ")+(state.clock.daylightName.isEmpty()?QStringLiteral("not reported"):state.clock.daylightName),
@@ -2621,7 +2622,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- security ---------------------------------------------------------------------------------
     if(pageId==QLatin1String("security")) {
         if(rowId==QLatin1String("pw_change"))
-            return lines({QStringLiteral("Change Password"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_pw_change",QStringLiteral("Change Password")),
                 QStringLiteral("Windows account: ")+(state.windowsAccount.isEmpty()?QStringLiteral("not reported"):state.windowsAccount),
                 QStringLiteral("Display name: ")+(state.windowsDisplayName.isEmpty()?QStringLiteral("not reported"):state.windowsDisplayName),
                 QStringLiteral("Account SID: ")+(state.windowsSid.isEmpty()?QStringLiteral("not reported"):state.windowsSid),
@@ -2631,20 +2632,20 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
                 QStringLiteral("account's own flow (Windows Settings or Ctrl+Alt+Del) and would lock this session out"),
                 QStringLiteral("if it failed, so the row names the account and changes nothing.")});
         if(rowId==QLatin1String("bd_pc") || rowId==QLatin1String("dvd_pc") || rowId==QLatin1String("gameetc_pc"))
-            return lines({QStringLiteral("Parental Control"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_gameetc_pc",QStringLiteral("Parental Control")),
                 QStringLiteral("This build applies no content restriction"),
                 QString{},
                 QStringLiteral("The console's level list rates disc and game content it launches itself. This build"),
                 QStringLiteral("launches titles through their own launchers, applies no rating of its own, and"),
                 QStringLiteral("Windows' family controls live in the Microsoft account's settings.")});
         if(rowId==QLatin1String("bd_dvd_pcregion"))
-            return lines({QStringLiteral("BD/DVD - Parental Control Region Code"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_bd_dvd_use_pcregion",QStringLiteral("BD/DVD - Parental Control Region Code")),
                 QStringLiteral("Optical drive: ")+opticalText(state),
                 QString{},
                 QStringLiteral("The region code is stored in the disc drive's firmware and can be changed only a"),
                 QStringLiteral("few times. This computer has no drive to hold one, so the row reports that.")});
         if(rowId==QLatin1String("pc_browser"))
-            return lines({QStringLiteral("Internet Browser Start Control"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_pc_browser",QStringLiteral("Internet Browser Start Control")),
                 QStringLiteral("Default browser: ")+(state.defaultBrowser.isEmpty()?QStringLiteral("not set"):state.defaultBrowser),
                 QString{},
                 QStringLiteral("The console row blocks the built-in browser. On this computer the Network column's"),
@@ -2654,13 +2655,13 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- remote play ------------------------------------------------------------------------------
     if(pageId==QLatin1String("remote")) {
         if(rowId==QLatin1String("device_registration") || rowId==QLatin1String("device_registration_list"))
-            return lines({QStringLiteral("Remote Play Device"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_remoteplay_device_psp",QStringLiteral("Remote Play Device")),
                 QStringLiteral("Registered devices: none"),
                 QString{},
                 QStringLiteral("Remote Play needs a PS Vita, PSP or Sony phone as the client, and this build runs no"),
                 QStringLiteral("remote-play server. No device can be registered, so the list is empty.")});
         if(rowId==QLatin1String("custom_connection_setting")) {
-            QStringList body{QStringLiteral("Custom Connection Settings")};
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_custom_connection_setting",QStringLiteral("Custom Connection Settings"))};
             for(const auto& adapter:state.adapters)body<<adapterLine(adapter);
             body<<QString{}
                 <<QStringLiteral("Remote Play's manual connection settings have no host counterpart: the app runs no")
@@ -2668,13 +2669,13 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
             return lines(body);
         }
         if(rowId==QLatin1String("remote_start"))
-            return lines({QStringLiteral("Remote Start"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_remote_start",QStringLiteral("Remote Start")),
                 QStringLiteral("The app opens no listener and reserves no port"),
                 QString{},
                 QStringLiteral("Remote start would let a remote client wake and start this system. Nothing on this"),
                 QStringLiteral("computer listens for a remote-play connection, so there is no state to enable.")});
         if(rowId==QLatin1String("audio_output_device"))
-            return lines({QStringLiteral("Audio Output Device"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_audio_output_device",QStringLiteral("Audio Output Device")),
                 QStringLiteral("Current: ")+(firstOutputName(state).isEmpty()?QStringLiteral("no output device"):firstOutputName(state)),
                 QStringLiteral("Devices: ")+QString::number(state.audioOutputs.size()),
                 QString{},
@@ -2684,7 +2685,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- printer ----------------------------------------------------------------------------------
     if(pageId==QLatin1String("print")) {
         if(rowId==QLatin1String("printer_selection") || rowId==QLatin1String("printer_manager")) {
-            QStringList body{QStringLiteral("Printer Settings")};
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_printer_settings",QStringLiteral("Printer Settings"))};
             if(state.printers.isEmpty())body<<QStringLiteral("No printer is installed for this account.");
             for(const auto& printer:state.printers) {
                 body<<printer.name+(printer.isDefault?QStringLiteral(" (default)"):QString{});
@@ -2701,20 +2702,20 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- chat -------------------------------------------------------------------------------------
     if(pageId==QLatin1String("chat")) {
         if(rowId==QLatin1String("av_chat_start"))
-            return lines({QStringLiteral("Voice/Video Chat Start"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_av_chat_start",QStringLiteral("Voice/Video Chat Start")),
                 QStringLiteral("This build has no chat transport"),
                 QString{},
                 QStringLiteral("The console row chooses whether a chat sends video or the avatar when it starts."),
                 QStringLiteral("This build has no voice or video chat service, so the choice has no event to act"),
                 QStringLiteral("on and nothing is stored.")});
         if(rowId==QLatin1String("audio_device_setting"))
-            return lines({QStringLiteral("Audio Device Settings"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_audio_device_setting",QStringLiteral("Audio Device Settings")),
                 QStringLiteral("Default input: ")+(firstInputName(state).isEmpty()?QStringLiteral("no input device"):firstInputName(state)),
                 QStringLiteral("Input devices: ")+QString::number(state.audioInputs.size()),
                 QString{},
                 QStringLiteral("Windows owns the default recording device; there is no chat client here to bind it.")});
         if(rowId==QLatin1String("camera_device_setting"))
-            return lines({QStringLiteral("Camera Device Settings"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_camera_device_setting",QStringLiteral("Camera Device Settings")),
                 QStringLiteral("Cameras: ")+(state.cameras.isEmpty()?QStringLiteral("none"):state.cameras.join(QStringLiteral(", "))),
                 QString{},
                 QStringLiteral("The list is what Windows reports; this build has no video-chat consumer for it.")});
@@ -2722,7 +2723,7 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- game -------------------------------------------------------------------------------------
     if(pageId==QLatin1String("game")) {
         if(rowId.startsWith(QLatin1String("game_psp_emu")))
-            return lines({QStringLiteral("PSP Remaster"),
+            return lines({xmb::firmwareText("explore_plugin_full","msg_psp_emu",QStringLiteral("PSP Remaster")),
                 QStringLiteral("No PSP emulator is installed or supported by this build"),
                 QString{},
                 QStringLiteral("These rows configure the console's PSP remaster emulator: its view mode, 3D display"),
@@ -2766,19 +2767,19 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- music ------------------------------------------------------------------------------------
     if(pageId==QLatin1String("music")) {
         if(rowId==QLatin1String("import_musiccd"))
-            return lines({QStringLiteral("Audio CD Import"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_import_musiccd",QStringLiteral("Audio CD Import")),
                 QStringLiteral("Optical drive: ")+opticalText(state),
                 QString{},
                 QStringLiteral("The row sets the codec and bit rate an audio CD is imported at. This build has no CD"),
                 QStringLiteral("ripper and the machine has no optical drive, so there is nothing to import.")});
         if(rowId==QLatin1String("crossfade_play"))
-            return lines({QStringLiteral("Crossfade Playback"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_crossfade_play",QStringLiteral("Crossfade Playback")),
                 QStringLiteral("No crossfade is applied"),
                 QString{},
                 QStringLiteral("The console overlaps the end of one track with the next. This build's player stops the"),
                 QStringLiteral("current file and starts the next, so there is no crossfade length to set.")});
         if(rowId==QLatin1String("output_frequency")) {
-            QStringList body{QStringLiteral("Output Frequency")};
+            QStringList body{xmb::firmwareText("sysconf_plugin","msg_output_frequency",QStringLiteral("Output Frequency"))};
             for(const auto& device:state.audioOutputs) {
                 body<<device.name;
                 if(device.sampleRate)body<<QStringLiteral("Mix format: ")+kilohertz(device.sampleRate)+
@@ -2791,13 +2792,13 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
             return lines(body);
         }
         if(rowId==QLatin1String("bitmapping"))
-            return lines({QStringLiteral("Bitmapping"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_bitmapping_sacd",QStringLiteral("Bitmapping")),
                 QStringLiteral("No bitmapping mode applies"),
                 QString{},
                 QStringLiteral("Bitmapping shapes the noise of a Super Audio CD's DSD stream. This build plays"),
                 QStringLiteral("PCM and compressed files, so there is no DSD stream to shape.")});
         if(rowId==QLatin1String("dnormal"))
-            return lines({QStringLiteral("Dynamic Normalizer"),
+            return lines({xmb::firmwareText("sysconf_plugin","msg_music_dnormal",QStringLiteral("Dynamic Normalizer")),
                 QStringLiteral("No loudness processing is applied"),
                 QString{},
                 QStringLiteral("The console row equalises the loudness of the tracks it plays. This build plays each"),
@@ -2806,13 +2807,13 @@ QString rowDetail(const QString& pageId,const QString& rowId) {
     // ---- system update ----------------------------------------------------------------------------
     if(pageId==QLatin1String("update")) {
         if(rowId==QLatin1String("net"))
-            return lines({QStringLiteral("Update via Internet"),
+            return lines({xmb::firmwareText("software_update_plugin","msg_update_net",QStringLiteral("Update via Internet")),
                 QStringLiteral("Application: re-ps3-native ")+state.appVersion,
                 QString{},
                 QStringLiteral("The console row downloads PS3 system software. This build is a native application with"),
                 QStringLiteral("no update channel and no firmware to install; it is updated by replacing it.")});
         if(rowId==QLatin1String("media"))
-            return lines({QStringLiteral("Update via Storage Media"),
+            return lines({xmb::firmwareText("software_update_plugin","msg_update_media",QStringLiteral("Update via Storage Media")),
                 QStringLiteral("There is no system software here to update"),
                 QString{},
                 QStringLiteral("The console row installs an update package from a storage device. This build is a"),

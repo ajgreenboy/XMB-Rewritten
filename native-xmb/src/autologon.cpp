@@ -1,4 +1,5 @@
 #include "autologon.h"
+#include "firmware_text.h"
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QMutex>
@@ -41,7 +42,7 @@ Status classify(const QString& autoAdminLogon,const QString& defaultUserName,con
     Status status;
     status.user=defaultUserName.trimmed();
     if(!readable) {
-        status.state=State::Unreadable;status.value=QStringLiteral("Unknown");
+        status.state=State::Unreadable;status.value=xmb::firmwareText("explore_plugin_full","msg_unknown_data",QStringLiteral("Unknown"));
         status.log=QStringLiteral("autologon: unknown (could not be read)");
         return status;
     }

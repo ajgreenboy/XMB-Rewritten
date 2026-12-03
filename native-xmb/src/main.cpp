@@ -1,4 +1,5 @@
 #include "view.h"
+#include "firmware_text.h"
 #ifndef XMB_APP_VERSION
 #error "XMB_APP_VERSION must come from project(VERSION ...) in CMakeLists.txt"
 #endif
@@ -1140,6 +1141,9 @@ int main(int argc,char** argv) {
     struct PrefetchJoin { ~PrefetchJoin(){ xmb::boot::joinOpenGlWarmup(); QThreadPool::globalInstance()->waitForDone(5000); } } prefetchJoin;
     xmb::Assets assets(devFlashPath);
     xmb::bootprof::mark("Assets ctor");
+    // Code with no Assets& in scope (host, clients, trophies, diagnostics) reads firmware wording through xmb::firmwareText.
+    xmb::setFirmwareTextSource(&assets);
+    struct FirmwareTextGuard { ~FirmwareTextGuard(){ xmb::setFirmwareTextSource(nullptr); } } firmwareTextGuard;
     if(parser.isSet("motion-report")) {
         QJsonArray cases;
         for(const auto& spec:{std::pair{5,200},std::pair{4,300}}) {
@@ -1612,7 +1616,7 @@ int main(int argc,char** argv) {
                 // before the blocking CEC call. A dry run never shuts down and drops the page after a short hold.
                 const bool standby=shell.cecStandbyOnTurnOff();
                 shell.psMenuClose();
-                shell.holdPowerPage(QObject::tr("Turn Off System"),QObject::tr("Turning off the system")+QChar(0x2026));
+                shell.holdPowerPage(xmb::firmwareText("explore_plugin_full","msg_power_off_console2",QObject::tr("Turn Off System")),QObject::tr("Turning off the system")+QChar(0x2026));
                 QTimer::singleShot(250,&shell,[&app,&shell,standby]{
                     // D9 part 2: the TV goes to standby first; cec-client gets a few seconds because Windows may power off right after.
                     if(standby)xmb::cec::send({xmb::cec::Action::Standby},QStringLiteral("Turn Off the System"),true,6000);

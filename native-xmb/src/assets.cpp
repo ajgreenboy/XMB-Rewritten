@@ -1,5 +1,6 @@
 #include "assets.h"
 #include "frame_trace.h"
+#include "firmware_text.h"
 #ifdef XMB_USE_RUST_EDGE
 #include "image_decode_rust.h"
 #endif
@@ -812,16 +813,31 @@ QHash<QString,QString> Assets::readEnglish(const Container& c) const {
 #endif
 }
 QString Assets::text(const QString& container,const QString& name,const QString& fallback) {
-    if(!texts_.contains(container)) {
+    QMutexLocker lock(&textMutex_);
+    auto it=texts_.find(container);
+    if(it==texts_.end()) {
         QHash<QString,QString> strings;
         try {
-            if(!containers_.contains(container))containers_.insert(container,readContainer(container));
-            strings=readEnglish(containers_[container]);
+            strings=readEnglish(readContainer(container));
             qInfo().noquote()<<"assets: English strings"<<container<<strings.size();
         } catch(const std::exception& e){qWarning().noquote()<<"assets: text"<<container<<e.what();}
-        texts_.insert(container,std::move(strings));
+        it=texts_.insert(container,std::move(strings));
     }
-    return texts_[container].value(name,fallback);
+    return it->value(name,fallback);
+}
+namespace {
+QMutex firmwareTextMutex;
+Assets* firmwareTextAssets=nullptr;
+// Holds the mutex across the lookup so clearing the source at shutdown waits for a worker still inside it.
+QString firmwareTextTrampoline(const char* container,const char* key,const QString& fallback) {
+    QMutexLocker lock(&firmwareTextMutex);
+    return firmwareTextAssets?firmwareTextAssets->text(QString::fromLatin1(container),QString::fromLatin1(key),fallback):fallback;
+}
+}
+void setFirmwareTextSource(Assets* source) {
+    QMutexLocker lock(&firmwareTextMutex);
+    firmwareTextAssets=source;
+    firmwareTextHook().store(source?&firmwareTextTrampoline:nullptr,std::memory_order_release);
 }
 QImage Assets::decodeTga(const QByteArray& file) {
 #ifdef XMB_USE_RUST_EDGE

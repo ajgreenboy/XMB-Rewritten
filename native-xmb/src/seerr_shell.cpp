@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "firmware_text.h"
 #include "assets.h"
 #include "seerr_client.h"
 #include "seerr_config.h"
@@ -100,7 +101,7 @@ QString seerrTitle(const QJsonObject& item) {
 }
 QString seerrMediaStatus(int value) {
     switch(value) {
-    case 1:return QObject::tr("Unknown");
+    case 1:return xmb::firmwareText("explore_plugin_full","msg_unknown_data",QObject::tr("Unknown"));
     case 2:return QObject::tr("Pending");
     case 3:return QObject::tr("Processing");
     case 4:return QObject::tr("Partially available");
@@ -116,7 +117,7 @@ QString seerrRequestStatus(int value) {
     case 2:return QObject::tr("Approved");
     case 3:return QObject::tr("Declined");
     case 4:return QObject::tr("Failed");
-    case 5:return QObject::tr("Completed");
+    case 5:return xmb::firmwareText("explore_plugin_full","msg_completed_count",QObject::tr("Completed"));
     default:return QObject::tr("Status unavailable");
     }
 }

@@ -1,4 +1,5 @@
 #include "weather_client.h"
+#include "firmware_text.h"
 
 #include <QDir>
 #include <QFile>
@@ -541,7 +542,7 @@ QString WeatherClient::describe(int code) {
     case 96: return QStringLiteral("Thunderstorm, hail");
     case 97: return QStringLiteral("Heavy thunderstorm");
     case 99: return QStringLiteral("Thunderstorm, heavy hail");
-    default: return QStringLiteral("Unknown");
+    default: return xmb::firmwareText("explore_plugin_full","msg_unknown_data",QStringLiteral("Unknown"));
     }
 }
 
