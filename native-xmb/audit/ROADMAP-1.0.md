@@ -21,7 +21,7 @@ The target: boot the HTPC, pick up a controller, and never need a keyboard or mo
 - [ ] Steam dialogs (Cloud sync, update prompts, Guard) handled without losing focus; text via on-screen keyboard or phone remote
 - [ ] Trophies verified on real accounts: grades, notifications, Platinum
 - [ ] Steam closed, updating, offline and signed out each have a defined behaviour
-- [ ] Steam download keeps the XMB in front (0.3.57): verified on the dev PC with a signed-in client (window hidden, XMB foreground back in under 1 s); still to confirm on the HTPC
+- [ ] Steam download keeps the XMB in front (0.3.57): verified on the dev PC with a signed-in client (window hidden, XMB foreground back in under 1 s); confirmed on the HTPC 2026-12-02 on 0.9.3 (a real new install, Steam window hidden, XMB in front for the whole run)
 
 ## 3. Launch and return
 
