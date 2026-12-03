@@ -920,6 +920,16 @@ bool Shell::startSteamTracked(const QString& appId,const QString& title) {
     // Steam background mode: the client must be up (hidden) before it is asked to launch anything. When it already is,
     // the launch runs at once; otherwise the XMB starts it, shows what it is waiting for, and launches when it is ready.
     if(steamLaunchPending_){qInfo().noquote()<<"steam hide: a launch is already waiting for the Steam client; ignored"<<title;return true;}
+    // A title Steam reports as needing an update does not start: the console asked "The system software ... you must
+    // update to ... Do you want to update now?" before it would run a disc. The same box here, answered from the pad;
+    // Yes hands the update to Steam's queue (Download Management shows it) and the owner starts the game afterwards.
+    // Without it Steam raises its own update window for the owner, who may have no keyboard or mouse.
+    if(!steamFake() && !isSteamShortcutGameId(appId) && steamTitleView(appId).state==SteamTitleState::UpdateAvailable) {
+        qInfo().noquote()<<"launch: update required for"<<title<<"- asking before Steam is started";
+        showConfirm(title,tr("This game needs an update before it can start.")+QLatin1Char(0x0A)+tr("Do you want to update now?"),
+                    [this,appId,title]{startSteamClientDownload(appId,title,false);});
+        return true;
+    }
     steamLaunchPending_=true;
     ensureSteamClient(title,[this,appId,title]{steamLaunchPending_=false;startSteamNow(appId,title);});
     return true;
