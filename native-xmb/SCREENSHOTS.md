@@ -1,35 +1,36 @@
 # Native application captures
 
-## 2026-11-23: root README gallery (v0.3.29)
+## 2026-12-03: root README gallery (v0.9.7, living-room PC)
 
-The ten images in `screenshots/readme/` illustrate the repository root `README.md`. They replace the earlier gallery
-(`v0.3.21/`, which showed account-level views from a personal machine). Regenerate them with
-`bun work/readme-shots.ts --exe <re-ps3-native.exe> --publish native-xmb/screenshots/readme`.
+The eight JPEGs in `screenshots/readme/` illustrate the repository root `README.md`. They replace the v0.3.29 gallery of
+synthetic fixtures (below). These are frames from the XMB running on a real living-room PC, on a 4K TV at 200% scaling,
+with that machine's real Steam library, Jellyfin server and theme.
 
-- **Build.** `re-ps3-native.exe` 0.3.29 (source revision e574c03), built with `native-xmb/build.ps1`.
-- **Method.** The app's own framebuffer grab (`--script "...,grab=<file>.png,quit"`, one token per 300 ms), 1920x1080, with
-  `--render-clock 30 --background-clock 2026-01-15T14:00:00 --ui-clock 2026-01-15T14:00:00 --focus-time 2000`, so the
-  clock, background and glow are pinned and no real date or time is drawn. `--dev-flash` and `--vsh-modules` point at the
-  local firmware, which is why firmware UI textures appear. After capture each PNG is recompressed by
-  `work/png-optimise.ts` (a 256-colour adaptive palette with error-diffusion dither, about 600 KB each); nothing else is edited.
-- **Privacy.** No friends, account or persona names, avatars, e-mail addresses, IPs, host names or user paths appear. The Friends,
-  Users and Steam account views are not captured.
+- **Build.** `re-ps3-native.exe` 0.9.7 (source revision c91d120), the release build installed on that PC.
+- **Method.** The app's own framebuffer grab (`--kiosk --display 0 --script "...,grab=<file>.png,quit"`), 3840x2160, run as a
+  second instance with the kiosk stopped and a copy of the PC's data folder (the firmware excluded), through
+  `work/htpc-remote.ts exec`. Live clocks: the date and time drawn are the capture time. Each frame is scaled to 1920 wide
+  (Lanczos) and saved as JPEG (ffmpeg `-q:v 3`); nothing else is edited.
+- **Content.** Game titles, artwork, films, episodes and albums belong to their owners and are shown as the XMB draws them.
+- **Privacy.** Checked frame by frame: no account, persona or friend names, avatars, server addresses, host names or user
+  paths. A frame of the Steam collections list (personal collection names) and Jellyfin track lists with explicit titles
+  were captured and left out.
 
-| File | Shows | Source of the content |
-|---|---|---|
-| `01-game-column.png` | Game column: PS3-style logo tiles, the focused row's "PS3" badge and date line, the game backdrop | The machine's real Steam library, read from the Steam files on disk (`XMB_STEAM_ARTWORK=0`, so nothing is fetched). Steam is never started. |
-| `02-settings.png` | Settings column | Firmware UI only |
-| `03-jellyfin-video-player.png` | Player control matrix with Chapters | `work/jellyfin-standin.ts` on loopback, serving a generated test-pattern clip (a stand-in server, not a real Jellyfin) |
-| `04-jellyfin-music-player.png` | Music page with synced lyrics | The same stand-in server; invented artists and tracks |
-| `05-photo-gallery.png` | Photo Gallery piles | `work/gallery-fixture.ts` (374 generated colour-field images) |
-| `06-on-screen-keyboard.png` | OSK with predictions for "hi" | `osk=Search|,type=hi`; predictions from the firmware's English dictionary |
-| `07-psn-sign-in.png` | PSN Sign In page (no PSN connection, nothing typed) | Firmware UI only |
-| `08-pending-installers-panel.png` | Installing panel | `native-xmb/tests/installer_standin.cpp`, a synthetic installer, through the real Install (show installer) flow |
-| `09-notification-toast.png` | A notification toast | `NOTIFY=Download complete|Sample Title is ready to play` |
-| `10-cold-boot-wordmark.png` | Cold-boot wordmark stage | `XMB_INTRO_GRAB` at the frame nearest intro clock 1.2 s, `XMB_BOOT_CLOCK` pinned |
+| File | Shows |
+|---|---|
+| `01-game-column.jpg` | Game column, Ultimate Marvel vs. Capcom 3 focused, its art as the backdrop |
+| `02-game-backdrop.jpg` | Game column, Horizon Zero Dawn Remastered focused |
+| `03-jellyfin-movies.jpg` | Jellyfin Movies library, posters, the focused film's backdrop |
+| `04-jellyfin-player.jpg` | The video player's control panel over a Jellyfin film, resumed at the server's saved position |
+| `05-continue-watching.jpg` | Jellyfin Continue Watching |
+| `06-music.jpg` | The music page playing a Jellyfin Music album track |
+| `07-options-menu.jpg` | The Triangle options menu on a Steam game |
+| `08-settings.jpg` | The Settings column |
 
-The Jellyfin and installer captures start from stand-ins, so they show that the XMB drives those flows, not a run against a real
-Jellyfin server or a real repack installer.
+## 2026-11-23: earlier root README gallery (v0.3.29, removed)
+
+Ten 1920x1080 PNGs from synthetic fixtures (a stand-in Jellyfin server, a generated photo library, a stand-in installer),
+removed on 2026-12-03. `bun work/readme-shots.ts --exe <re-ps3-native.exe> --out <folder>` still regenerates that set.
 
 ## 2026-11-21: earlier root README gallery (removed)
 
