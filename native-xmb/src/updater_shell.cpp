@@ -56,6 +56,16 @@ void Shell::activateSystemUpdate(const Entry& entry) {
                                         showMessage(assets_.text("explore_category_sysconf","msg_update",tr("System Update")),tr("Dry run: update was not applied."),MessageKind::Page);
                                         return;
                                     }
+                                    // Applying restarts the XMB, so never while a title runs: the console's own wording
+                                    // (sysconf msg_need_quit_game_to_operate_ask), Yes quits the title; the staged
+                                    // update stays where it is and the owner applies it again afterwards.
+                                    if(titleRunning()) {
+                                        showConfirm(assets_.text("explore_category_sysconf","msg_update",tr("System Update")),
+                                            assets_.text("explore_category_sysconf","msg_need_quit_game_to_operate_ask",
+                                                tr("To perform this operation, you must quit the game.")+QLatin1Char(0x0A)+tr("Do you want to quit the game now?")),
+                                            [this]{quitRunningTitle();});
+                                        return;
+                                    }
                                     QSaveFile marker(staged+QStringLiteral(".pending"));
                                     const QByteArray data=installDir.toUtf8();
                                     if(!marker.open(QIODevice::WriteOnly) || marker.write(data)!=data.size() || !marker.commit()) {
