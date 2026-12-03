@@ -176,11 +176,11 @@ QVector<Choice> choices(const QString& key,Assets& assets) {
     if(key=="audio/volume" || key=="host/volume") {QVector<Choice> result;for(int i=0;i<=100;i+=10)result.push_back({QString::number(i)+"%",i});return result;}
     // The four console keyboard/mouse rows the Accessory page writes for real (host::setHostChoice). The
     // labels are sysconf_plugin's own item texts: Short/Normal/Long, Fast/Normal/Slow, Right-/Left-Handed.
-    if(key=="host/keyRepeatDelay")return {{"Short",0},{"Normal",1},{"Long",2}};
-    if(key=="host/keyRepeatSpeed")return {{"Fast",0},{"Normal",1},{"Slow",2}};
-    if(key=="host/mouseButtons")return {{"Right-Handed",0},{"Left-Handed",1}};
+    if(key=="host/keyRepeatDelay")return {{assets.text("sysconf_plugin","msg_short","Short"),0},{assets.text("sysconf_plugin","msg_normal","Normal"),1},{assets.text("sysconf_plugin","msg_long","Long"),2}};
+    if(key=="host/keyRepeatSpeed")return {{assets.text("sysconf_plugin","msg_fast","Fast"),0},{assets.text("sysconf_plugin","msg_normal","Normal"),1},{"Slow",2}};
+    if(key=="host/mouseButtons")return {{assets.text("sysconf_plugin","msg_right_hand","Right-Handed"),0},{assets.text("sysconf_plugin","msg_left_hand","Left-Handed"),1}};
     if(key=="host/startAtSignIn")return {{"Off",0},{"On",1}};
-    if(key=="host/pointerSpeed")return {{"Fast",0},{"Normal",1},{"Slow",2}};
+    if(key=="host/pointerSpeed")return {{assets.text("sysconf_plugin","msg_fast","Fast"),0},{assets.text("sysconf_plugin","msg_normal","Normal"),1},{"Slow",2}};
     // H8: Audio Output Settings lists the active Windows render endpoints by friendly name, in Core Audio's
     // enumeration order; the value is the item's index (host::setHostChoice). The console's own page lists its
     // output jacks, which this PC does not have, so the items are the host's devices. The default endpoint is
@@ -204,10 +204,10 @@ QVector<Choice> choices(const QString& key,Assets& assets) {
         return levels;
     }
     if(key=="media/repeatMode")return {{"Off",0},{"Repeat One",1},{"Repeat All",2}};
-    if(key=="display/screensaverMinutes")return {{"After 5 Minutes",5},{"After 10 Minutes",10},{"After 20 Minutes",20},{"After 30 Minutes",30},{"Do Not Use",0}};
+    if(key=="display/screensaverMinutes")return {{assets.text("sysconf_plugin","msg_5min","After 5 Minutes"),5},{assets.text("sysconf_plugin","msg_10min","After 10 Minutes"),10},{assets.text("sysconf_plugin","msg_20min","After 20 Minutes"),20},{assets.text("sysconf_plugin","msg_30min","After 30 Minutes"),30},{assets.text("sysconf_plugin","msg_not_use","Do Not Use"),0}};
     if(key=="desktop/hotkey")return {{"Ctrl+Alt+Home",QString("Ctrl+Alt+Home")},{"Ctrl+Alt+End",QString("Ctrl+Alt+End")},{"Ctrl+Alt+X",QString("Ctrl+Alt+X")},
         {"Ctrl+Shift+Home",QString("Ctrl+Shift+Home")},{"Ctrl+Alt+F12",QString("Ctrl+Alt+F12")}};
-    if(key=="desktop/pointerSpeed")return {{"Slow",1},{"Relaxed",2},{"Normal",3},{"Fast",4},{"Very Fast",5}};
+    if(key=="desktop/pointerSpeed")return {{"Slow",1},{"Relaxed",2},{assets.text("sysconf_plugin","msg_normal","Normal"),3},{assets.text("sysconf_plugin","msg_fast","Fast"),4},{"Very Fast",5}};
     if(key=="power/idleMinutes")return {{"Off",0},{"15 minutes",15},{"30 minutes",30},{"1 hour",60},{"2 hours",120}};
     // In-game XMB (INGAME-XMB-DESIGN step 8): who handles the PS tap over an RPCS3/Steam title. "xmb" is the default
     // (tap and hold both reach the XMB); "launcher" leaves the tap to the launcher's Home Menu / Guide and the
@@ -1128,7 +1128,7 @@ PageRows settingsSubpageRows(const SubpageSpec& spec,Assets& assets) {
         for(const auto& printer:machine.printers) {
             const auto state=printer.offline?QStringLiteral("Offline"):QStringLiteral("Installed");
             const auto body=QStringLiteral("Windows printer: %1\nDriver: %2\nPort: %3\nStatus: %4\nDefault: %5\n\nRead-only. This build does not submit print jobs, register PS3 printers or change the Windows default printer.")
-                .arg(printer.name,printer.driver,printer.port,state,printer.isDefault?QStringLiteral("Yes"):QStringLiteral("No"));
+                .arg(printer.name,printer.driver,printer.port,state,printer.isDefault?assets.text("sysconf_plugin","msg_yes",QStringLiteral("Yes")):QStringLiteral("No"));
             append(QStringLiteral("printer-%1").arg(data.entries.size()),printer.name,state,body,true,QStringLiteral("win32"),true);
         }
         if(data.entries.isEmpty())unavailable(QStringLiteral("No Windows printers were reported by the print spooler. This build cannot register a PS3 printer or submit print jobs."));
@@ -1491,7 +1491,7 @@ void dumpChoiceCatalogue(Assets& assets,const std::function<QVariant(const QStri
     for(const auto& pageId:choicePageOrder()) {
         QVector<Entry> rows;
         QString title;
-        if(pageId==QLatin1String("photo")) {rows=photoChoiceRows();title=QStringLiteral("Photo Settings");}
+        if(pageId==QLatin1String("photo")) {rows=photoChoiceRows();title=assets.text("explore_category_sysconf","msg_photo_setting",QStringLiteral("Photo Settings"));}
         else {
             auto data=pageRows(pageId,assets,QString());
             rows=data.entries;title=data.title;
@@ -1681,7 +1681,7 @@ QJsonObject runTimeZoneSelfCheck(Assets& assets,Preferences& store,
     // (b)/(c): the band's current row and the row's own text, for a token and for an IANA id, through the
     // shell's store and the shell's valueText.
     const Entry row=option(QStringLiteral("timezone"),assets.text(QStringLiteral("sysconf_plugin"),
-        QStringLiteral("msg_timezone"),QStringLiteral("Time Zone")),{},QStringLiteral("clock/timeZone"));
+        QStringLiteral("msg_timezone"),assets.text("sysconf_plugin","msg_timezone",QStringLiteral("Time Zone"))),{},QStringLiteral("clock/timeZone"));
     const auto listFor=[&](const QVariant& current) {
         const auto lists=settingsChoiceLists(QStringLiteral("date"),assets,
             [&current](const QString& key){return key==QLatin1String("clock/timeZone")?current:QVariant{};});
@@ -2235,7 +2235,7 @@ QJsonObject settingsReport(Assets& assets,Preferences& preferences,const QString
         PageRows data;
         if(pageId==QLatin1String("update"))data=updateRows(assets);
         else if(pageId==QLatin1String("photo")) {
-            data.id=QStringLiteral("photo");data.title=QStringLiteral("Photo Settings");
+            data.id=QStringLiteral("photo");data.title=assets.text("explore_category_sysconf","msg_photo_setting",QStringLiteral("Photo Settings"));
             data.entries=photoChoiceRows();
             // This build's own page: every row on it is native-only, so none of them enters the inventory.
             for(auto& entry:data.entries){entry.settingsPage=data.id;data.nativeOnly<<entry.id;}
@@ -2461,11 +2461,11 @@ void Shell::openSettings(const QString& id) {
         page.title=data.title;
         page.entries=std::move(data.entries);
     } else if(id=="photo") { // This build's Photo Settings page: the sysconf inventory has no such page.
-        page.title="Photo Settings";
+        page.title=assets_.text("sysconf_plugin","msg_photo_setting","Photo Settings");
         page.entries={option("interval","Slideshow Interval","Sets how long each photo remains on screen.","photo/interval"),
-            option("fit","Display Mode","Fits the whole photo or fills the display area.","photo/fit"),
+            option("fit",assets_.text("photoviewer_plugin","msg_displaymode","Display Mode"),"Fits the whole photo or fills the display area.","photo/fit"),
             option("floor",assets_.text("hknw_plugin","msg_floor_brightness",kFloorBrightnessTitle),"Sets how bright the Photo Gallery floor is.","photo/floorBrightness"),
-            option("repeat","Repeat","Restarts a slideshow after the final photo.","media/repeat")};
+            option("repeat",assets_.text("photoviewer_plugin","msg_repeat","Repeat"),"Restarts a slideshow after the final photo.","media/repeat")};
         for(auto& entry:page.entries)entry.settingsPage=QStringLiteral("photo");
     } else if(id=="messages") { // Friends > Message Box (category_friend.xml)
         const auto ft=[&](const QString& key,const QString& fallback){return assets_.text("explore_category_friend",key,fallback);};
@@ -2773,7 +2773,7 @@ void Shell::restoreDefaultSettings() {
     for(const auto& entry:defaults)values.insert(entry.first,entry.second);
     if(!preferences_.setValues(values)) {
         interactionAudio_.play(InteractionAudio::Cue::Error);
-        showMessage(QObject::tr("Restore Default Settings"),
+        showMessage(assets_.text("sysconf_plugin","msg_init_setting",QObject::tr("Restore Default Settings")),
             QObject::tr("The settings could not be written: ")+preferences_.error(),MessageKind::Page);
         return;
     }
@@ -2782,7 +2782,7 @@ void Shell::restoreDefaultSettings() {
     qInfo().noquote()<<QStringLiteral("settings: Restore Default Settings confirmed; %1 settings reset to "
         "defaults for profile \"%2\" (system name, time zone, libraries and profiles kept)")
         .arg(defaults.size()).arg(preferences_.activeProfile());
-    showMessage(QObject::tr("Restore Default Settings"),
+    showMessage(assets_.text("sysconf_plugin","msg_init_setting",QObject::tr("Restore Default Settings")),
         QObject::tr("Every XMB setting has been restored to its default."),MessageKind::Page);
     emit changed();
 }

@@ -27,7 +27,7 @@ static QVector<Entry> psnRows(const QString& which) {
 void Shell::openPsnPage(const QString& which) {
     if(pages_.size()>=32)return;
     Page page;
-    page.title=which==QLatin1String("info")?QObject::tr("Account Information")
+    page.title=which==QLatin1String("info")?assets_.text("regcam_plugin","msg_registration_information_psn",QObject::tr("Account Information"))
                                              :assets_.text("explore_category_psn","msg_account_manage","Account Management");
     page.entries=psnRows(which);
     pages_.push_back(std::move(page));
@@ -59,7 +59,7 @@ void Shell::psnSignInFailed() {
 }
 
 void Shell::psnForgotPassword() {
-    showMessage(QObject::tr("Forgot your password?"),psn::forgotPasswordText(),MessageKind::Page);
+    showMessage(assets_.text("regcam_plugin","msg_reset_pw_psn",QObject::tr("Forgot your password?")),psn::forgotPasswordText(),MessageKind::Page);
     emit changed();
 }
 

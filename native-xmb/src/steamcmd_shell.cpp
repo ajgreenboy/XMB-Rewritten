@@ -11,6 +11,7 @@
 // keyboard accepts them until steamcmd::Run writes them to the child's stdin. They are not settings, not log text,
 // not command-line words and not environment variables; the account NAME is the only account fact that is stored.
 #include "shell.h"
+#include "assets.h"
 #include "diagnostics.h"
 #include "setup.h"
 #include "steamcmd.h"
@@ -452,7 +453,7 @@ void Shell::steamCmdStartJob(const QString& appId, const QString& title, int kin
     // Show where it goes: the Download Management page, with the job on top.
     if ((pages_.isEmpty() || !pages_.last().downloads) && pages_.size() < 32) {
         Page page;
-        page.title = tr("Download Management");
+        page.title = assets_.text("explore_plugin_full","msg_download_control",tr("Download Management"));
         page.downloads = true;
         pages_.push_back(std::move(page));
         QString error;
@@ -791,7 +792,7 @@ void Shell::activateSteamCmd(const Entry& entry) {
             preferences_.setValue(kAccountKey, QString());
             qInfo().noquote() << "steamcmd: signed out" << (clientFolder ? "(client folder: no file removed)" : removed ? "(saved sign-in file removed)" : "(saved sign-in file could not be removed)");
             if (!removed) showMessage(tr("SteamCMD"), tr("The account was forgotten here, but %1 could not be deleted. Delete it yourself to finish.").arg(nativePath(file)), MessageKind::Page);
-            else notify(tr("SteamCMD"), tr("Signed out"));
+            else notify(tr("SteamCMD"), assets_.text("system_plugin","msg_signed_out",tr("Signed out")));
             steamCmdRefreshJobRows();
             emit changed();
         });
@@ -962,7 +963,7 @@ void Shell::steamCmdField(const QString& field, const QString& value) {
         const QString path = QDir::cleanPath(value.trimmed());
         if (path.isEmpty()) return;
         if (QFileInfo(path).isDir()) ui.browsePath = path;
-        else showMessage(tr("Folder"), tr("%1 does not exist.").arg(nativePath(path)), MessageKind::Page);
+        else showMessage(assets_.text("explore_plugin_full","msg_folder",tr("Folder")), tr("%1 does not exist.").arg(nativePath(path)), MessageKind::Page);
     } else return;
     steamCmdRefreshJobRows();
     emit changed();

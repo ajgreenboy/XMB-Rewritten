@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "assets.h"
 #include "api_keys.h"
 #include "steam_owned.h"
 #include "rawg_client.h"
@@ -89,8 +90,8 @@ void Shell::refreshApiKeyPages() {
                 explanation = QObject::tr("A key file exists on this PC but holds no usable key. Enter the key again or clear it.");
             else
                 explanation = QObject::tr("No key is set. Use Enter Key to add yours.");
-            page.entries.push_back(settingsRow(prefix + QStringLiteral("status"), QObject::tr("Status"), explanation, Action::Information,
-                QObject::tr("Status") + QStringLiteral("\n\n") + explanation, apikeys::statusText(status)));
+            page.entries.push_back(settingsRow(prefix + QStringLiteral("status"), assets_.text("explore_plugin_full","msg_status",QObject::tr("Status")), explanation, Action::Information,
+                assets_.text("explore_plugin_full","msg_status",QObject::tr("Status")) + QStringLiteral("\n\n") + explanation, apikeys::statusText(status)));
             page.entries.push_back(settingsRow(prefix + QStringLiteral("enter"), QObject::tr("Enter Key"),
                 info->id == Id::SpotifyClient ? QObject::tr("Cross to type the Client ID. Needs %1.").arg(QLatin1String(info->format))
                                             : QObject::tr("Cross to type the key. It is shown as dots. Needs %1.").arg(QLatin1String(info->format)),

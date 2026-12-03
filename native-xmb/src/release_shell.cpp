@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "assets.h"
 #include "pending_installers.h"
 #include "installer_panel.h"
 #include "archive_extract.h"
@@ -206,7 +207,7 @@ void Shell::verifyPendingInstaller(const QString& id,const QString& executable) 
 
 void Shell::installPendingInstaller(const QString& id,const QString& destination) {
     if (activePendingInstallerIds_.contains(id)) {
-        showMessage(tr("Install"),tr("This installer is already running; use Verify Installation after it exits."),MessageKind::Page);
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("This installer is already running; use Verify Installation after it exits."),MessageKind::Page);
         emit changed();
         return;
     }
@@ -216,24 +217,24 @@ void Shell::installPendingInstaller(const QString& id,const QString& destination
     const auto it=std::find_if(entries.begin(),entries.end(),[&](const auto& e){return e.id==id;});
     if(it==entries.end())return;
     if(it->status==QStringLiteral("launching") || it->status==QStringLiteral("process-still-running") || it->status==QStringLiteral("timeout") || it->status==QStringLiteral("manual-review")) {
-        showMessage(tr("Install"),tr("This installer is already recorded as running; use Verify Installation after confirming its destination."),MessageKind::Page);
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("This installer is already recorded as running; use Verify Installation after confirming its destination."),MessageKind::Page);
         emit changed();
         return;
     }
     QString hash; QString validation;
     if(!sha256File(it->installerPath,&hash,&validation) || hash.compare(it->sha256,Qt::CaseInsensitive)!=0) {
-        showMessage(tr("Install"),tr("The installer changed since it was downloaded. It will not be launched."),MessageKind::Page);emit changed();return;
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer changed since it was downloaded. It will not be launched."),MessageKind::Page);emit changed();return;
     }
     const QString canonical=QFileInfo(it->installerPath).canonicalFilePath();
     if(canonical.isEmpty() || !QDir::isAbsolutePath(destination) || QFileInfo(destination).isSymLink()) {
-        showMessage(tr("Install"),tr("The installer or destination could not be verified."),MessageKind::Page);emit changed();return;
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer or destination could not be verified."),MessageKind::Page);emit changed();return;
     }
     showConfirm(tr("Install %1?").arg(it->title),tr("Executable:\n%1\n\nDestination:\n%2").arg(QDir::toNativeSeparators(canonical),QDir::toNativeSeparators(destination)),[this,id,canonical,destination]{
         // Re-read and revalidate after the confirmation dialog: the source may
         // have been replaced while the user was deciding.
         const QString registry=QDir(dataDirectory_).filePath(QStringLiteral("pending-installers.json"));
         QVector<PendingInstaller> latest; QString validationError;
-        if(!PendingInstallerRegistry::load(registry,latest,validationError)) { showMessage(tr("Install"),validationError,MessageKind::Page); emit changed(); return; }
+        if(!PendingInstallerRegistry::load(registry,latest,validationError)) { showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),validationError,MessageKind::Page); emit changed(); return; }
         const auto current=std::find_if(latest.begin(),latest.end(),[&](const auto& e){return e.id==id;});
         QString currentHash;
         const QString currentCanonical=current==latest.end()?QString{}:QFileInfo(current->installerPath).canonicalFilePath();
@@ -241,10 +242,10 @@ void Shell::installPendingInstaller(const QString& id,const QString& destination
         if(current==latest.end() || currentCanonical!=canonical ||
            canonicalInstallDestination(libraryRoot,destination,&validationError).isEmpty() || QFileInfo(destination).exists() ||
            !sha256File(currentCanonical,&currentHash,&validationError) || currentHash.compare(current->sha256,Qt::CaseInsensitive)!=0) {
-            showMessage(tr("Install"),tr("The installer or destination changed after confirmation. Nothing was launched."),MessageKind::Page); emit changed(); return;
+            showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer or destination changed after confirmation. Nothing was launched."),MessageKind::Page); emit changed(); return;
         }
         const QString helper=QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("repack-install.ps1"));
-        if(!QFileInfo(helper).isFile()){showMessage(tr("Install"),tr("The packaged installer helper is missing."),MessageKind::Page);emit changed();return;}
+        if(!QFileInfo(helper).isFile()){showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The packaged installer helper is missing."),MessageKind::Page);emit changed();return;}
         auto* process=new QProcess(this);
         connect(process, qOverload<int,QProcess::ExitStatus>(&QProcess::finished), this, [this,process,id](int, QProcess::ExitStatus exitStatus){
             const QString registry=QDir(dataDirectory_).filePath(QStringLiteral("pending-installers.json"));
@@ -279,12 +280,12 @@ void Shell::installPendingInstaller(const QString& id,const QString& destination
         process->start(QStringLiteral("powershell.exe"),args);
         if(!process->waitForStarted(3000)){
             current->destination=destination; current->status=QStringLiteral("launch-failed"); current->error=process->errorString(); QString saveError; PendingInstallerRegistry::upsert(registry,*current,saveError);
-            showMessage(tr("Install"),tr("Could not start the packaged installer helper."),MessageKind::Page);process->deleteLater();
+            showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("Could not start the packaged installer helper."),MessageKind::Page);process->deleteLater();
         } else {
             current->destination=destination; current->status=QStringLiteral("launching"); current->helperPid=process->processId(); current->helperCreationTime=processCreationTime(current->helperPid);
             if(current->helperPid<=0 || current->helperCreationTime.isEmpty() || !PendingInstallerRegistry::upsert(registry,*current,validationError)) {
                 process->kill(); process->deleteLater();
-                showMessage(tr("Install"),tr("The installer helper started but its durable process identity could not be recorded."),MessageKind::Page); emit changed(); return;
+                showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer helper started but its durable process identity could not be recorded."),MessageKind::Page); emit changed(); return;
             }
             activePendingInstallerIds_.insert(id);
         }
@@ -296,12 +297,12 @@ void Shell::installPendingInstaller(const QString& id,const QString& destination
 // and the confirm box names the exact executable, its SHA-256 and the destination.
 void Shell::installPendingInstallerVisible(const QString& id,const QString& destination) {
     if(installerRunning()) {
-        showMessage(tr("Install"),tr("An installer is already running. Wait for it to finish or close it first."),MessageKind::Page);
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("An installer is already running. Wait for it to finish or close it first."),MessageKind::Page);
         emit changed();
         return;
     }
     if(activePendingInstallerIds_.contains(id)) {
-        showMessage(tr("Install"),tr("This installer is already running; use Verify Installation after it exits."),MessageKind::Page);
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("This installer is already running; use Verify Installation after it exits."),MessageKind::Page);
         emit changed();
         return;
     }
@@ -311,21 +312,21 @@ void Shell::installPendingInstallerVisible(const QString& id,const QString& dest
     const auto it=std::find_if(entries.begin(),entries.end(),[&](const auto& e){return e.id==id;});
     if(it==entries.end())return;
     if(it->status==QStringLiteral("launching") || it->status==QStringLiteral("process-still-running") || it->status==QStringLiteral("timeout") || it->status==QStringLiteral("manual-review")) {
-        showMessage(tr("Install"),tr("This installer is already recorded as running; use Verify Installation after confirming its destination."),MessageKind::Page);
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("This installer is already recorded as running; use Verify Installation after confirming its destination."),MessageKind::Page);
         emit changed();
         return;
     }
     QString hash; QString validation;
     if(!sha256File(it->installerPath,&hash,&validation) || hash.compare(it->sha256,Qt::CaseInsensitive)!=0) {
-        showMessage(tr("Install"),tr("The installer changed since it was downloaded. It will not be launched."),MessageKind::Page);emit changed();return;
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer changed since it was downloaded. It will not be launched."),MessageKind::Page);emit changed();return;
     }
     const QString canonical=QFileInfo(it->installerPath).canonicalFilePath();
     if(canonical.isEmpty() || !QDir::isAbsolutePath(destination) || QFileInfo(destination).isSymLink()) {
-        showMessage(tr("Install"),tr("The installer or destination could not be verified."),MessageKind::Page);emit changed();return;
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer or destination could not be verified."),MessageKind::Page);emit changed();return;
     }
     if(QFileInfo::exists(destination)) {
         // Never reused and never deleted: a folder here may be a finished or a half-finished install.
-        showMessage(tr("Install"),tr("The destination already exists:\n%1\n\nIt is never deleted or reused. If it is a half-finished install, remove or rename it yourself, then try again.").arg(QDir::toNativeSeparators(destination)),MessageKind::Page);
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The destination already exists:\n%1\n\nIt is never deleted or reused. If it is a half-finished install, remove or rename it yourself, then try again.").arg(QDir::toNativeSeparators(destination)),MessageKind::Page);
         emit changed();
         return;
     }
@@ -338,7 +339,7 @@ void Shell::installPendingInstallerVisible(const QString& id,const QString& dest
         // Re-read and revalidate after the confirmation: the source may have been replaced while the owner was deciding.
         const QString registry=QDir(dataDirectory_).filePath(QStringLiteral("pending-installers.json"));
         QVector<PendingInstaller> latest; QString validationError;
-        if(!PendingInstallerRegistry::load(registry,latest,validationError)) { showMessage(tr("Install"),validationError,MessageKind::Page); emit changed(); return; }
+        if(!PendingInstallerRegistry::load(registry,latest,validationError)) { showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),validationError,MessageKind::Page); emit changed(); return; }
         const auto current=std::find_if(latest.begin(),latest.end(),[&](const auto& e){return e.id==id;});
         QString currentHash;
         const QString currentCanonical=current==latest.end()?QString{}:QFileInfo(current->installerPath).canonicalFilePath();
@@ -346,7 +347,7 @@ void Shell::installPendingInstallerVisible(const QString& id,const QString& dest
         if(current==latest.end() || currentCanonical!=canonical ||
            canonicalInstallDestination(libraryRoot,destination,&validationError).isEmpty() || QFileInfo(destination).exists() ||
            !sha256File(currentCanonical,&currentHash,&validationError) || currentHash.compare(current->sha256,Qt::CaseInsensitive)!=0) {
-            showMessage(tr("Install"),tr("The installer or destination changed after confirmation. Nothing was launched."),MessageKind::Page); emit changed(); return;
+            showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer or destination changed after confirmation. Nothing was launched."),MessageKind::Page); emit changed(); return;
         }
         startVisibleInstaller(id,canonical,destination);
     });
@@ -355,7 +356,7 @@ void Shell::installPendingInstallerVisible(const QString& id,const QString& dest
 void Shell::startVisibleInstaller(const QString& id,const QString& canonical,const QString& destination) {
     const QString registry=QDir(dataDirectory_).filePath(QStringLiteral("pending-installers.json"));
     QVector<PendingInstaller> entries; QString error;
-    if(!PendingInstallerRegistry::load(registry,entries,error)){showMessage(tr("Install"),error,MessageKind::Page);emit changed();return;}
+    if(!PendingInstallerRegistry::load(registry,entries,error)){showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),error,MessageKind::Page);emit changed();return;}
     const auto current=std::find_if(entries.begin(),entries.end(),[&](const auto& e){return e.id==id;});
     if(current==entries.end())return;
     const QString logDir=QDir(dataDirectory_).filePath(QStringLiteral("installer-logs"));
@@ -386,7 +387,7 @@ void Shell::startVisibleInstaller(const QString& id,const QString& canonical,con
     if(!process->waitForStarted(4000)) {
         current->destination=destination; current->status=QStringLiteral("launch-failed"); current->error=process->errorString();
         QString saveError; PendingInstallerRegistry::upsert(registry,*current,saveError);
-        showMessage(tr("Install"),tr("The installer could not be started.\n%1").arg(process->errorString()),MessageKind::Page);
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer could not be started.\n%1").arg(process->errorString()),MessageKind::Page);
         process->deleteLater(); emit changed(); return;
     }
     run->pid=process->processId();
@@ -397,7 +398,7 @@ void Shell::startVisibleInstaller(const QString& id,const QString& canonical,con
     QString saveError;
     if(run->pid<=0 || creation.isEmpty() || !PendingInstallerRegistry::upsert(registry,*current,saveError)) {
         process->kill();
-        showMessage(tr("Install"),tr("The installer started but its durable process identity could not be recorded."),MessageKind::Page); emit changed(); return;
+        showMessage(assets_.text("explore_plugin_full","msg_install",tr("Install")),tr("The installer started but its durable process identity could not be recorded."),MessageKind::Page); emit changed(); return;
     }
     run->clock.start();
     installerRun_=run;
@@ -460,11 +461,11 @@ void Shell::refreshInstallerPanel(bool rebuild) {
         const StatusView view=deriveStatus(in);
         page->title=tr("Installing %1").arg(run->title);
         row(QStringLiteral("close"),tr("Close Installer"),tr("Asks it to close; you are asked before it is forced"),Action::InstallerClose);
-        info(QStringLiteral("status"),tr("Status"),view.headline);
+        info(QStringLiteral("status"),assets_.text("explore_plugin_full","msg_status",tr("Status")),view.headline);
         for(const auto& line:view.lines)info(QStringLiteral("line:")+line.label,line.label,line.value);
         info(QStringLiteral("destination"),tr("Destination"),destination);
         info(QStringLiteral("log"),tr("Log file"),logPath);
-        if(!run->closeNote.isEmpty())info(QStringLiteral("note"),tr("Close"),run->closeNote);
+        if(!run->closeNote.isEmpty())info(QStringLiteral("note"),assets_.text("hknw_plugin","msg_close",tr("Close")),run->closeNote);
         if(run->escalation.stage()==CloseEscalation::Stage::TerminateFailed)
             info(QStringLiteral("stuck"),tr("Still running"),tr("The installer did not end after it was force closed. Nothing else was done."));
     } else {
@@ -871,12 +872,12 @@ void Shell::openReleaseSource(const QString& slug) {
             entry.artworkUrl=coverUrl(release);
             entry.detail=release.sizeLabel;
             const QString local=releaseLocalPaths_.value(entry.id);
-            entry.fieldValue=local.isEmpty()?tr("Download"):tr("Downloaded");
+            entry.fieldValue=local.isEmpty()?assets_.text("friendim_plugin","msg_download",tr("Download")):tr("Downloaded");
             if(!local.isEmpty())entry.detail=QDir::toNativeSeparators(local);
             page.entries.append(entry);
         }
         pages_.push_back(std::move(page));
-        if(source.releases.isEmpty())showMessage(tr("There are no content items."),MessageKind::Inline);
+        if(source.releases.isEmpty())showMessage(assets_.text("explore_plugin_full","msg_error_no_content",tr("There are no content items.")),MessageKind::Inline);
         for(int i=0;i<releases.size();++i)requestReleaseArt(pages_.last().entries[i],releases[i],source.url);
         emit changed();return;
     }
@@ -1377,7 +1378,7 @@ void Shell::beginGameConfirm(const QString& title,const GameSourceOption& option
     page.downloadResults={std::move(game)};
     QString source=option.source;
     if(!option.mirror.isEmpty())source+=QStringLiteral(" / ")+option.mirror;
-    Entry entry=releaseRow(QStringLiteral("game:confirm:download"),tr("Download"),Action::GameDownloadConfirm);
+    Entry entry=releaseRow(QStringLiteral("game:confirm:download"),assets_.text("friendim_plugin","msg_download",tr("Download")),Action::GameDownloadConfirm);
     entry.detail=tr("Source: %1").arg(source);
     entry.fieldValue=option.fileSize.isEmpty()?tr("Size unknown"):option.fileSize;
     page.entries.append(std::move(entry));

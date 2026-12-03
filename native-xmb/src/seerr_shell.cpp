@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "assets.h"
 #include "seerr_client.h"
 #include "seerr_config.h"
 #include "seerr_jellyfin_match.h"
@@ -347,7 +348,7 @@ void Shell::controlSeerrDownload(const Entry& entry,OptionCommand command) {
     const auto config=seerrConfig::loadSab(dataDirectory_);
     if(ids.isEmpty() || config.server.isEmpty() || config!=ui.sabActive ||
        std::any_of(ids.cbegin(),ids.cend(),[&](const QString& id){return !ui.sabStates.contains(id);})) {
-        notify(tr("Download Management"),tr("The transfer changed. Wait for its status to refresh."));
+        notify(assets_.text("explore_plugin_full","msg_download_control",tr("Download Management")),tr("The transfer changed. Wait for its status to refresh."));
         return;
     }
     const auto perform=[this,entry,ids,config,command]{
@@ -709,26 +710,26 @@ void Shell::refreshSeerrPage() {
         add(QStringLiteral("seerr:sab-server"),tr("SABnzbd Web UI"),QStringLiteral("sab-field:server"));
         page.entries.last().fieldValue=ui.sabEdit.server;
         add(QStringLiteral("seerr:sab-api-key"),tr("API Key"),QStringLiteral("sab-field:api-key"));
-        page.entries.last().fieldValue=ui.sabEdit.apiKey.isEmpty()?tr("Not set"):tr("Set");
-        add(QStringLiteral("seerr:sab-save"),tr("Save"),QStringLiteral("sab-save"),
+        page.entries.last().fieldValue=ui.sabEdit.apiKey.isEmpty()?tr("Not set"):assets_.text("sysconf_plugin","msg_set",tr("Set"));
+        add(QStringLiteral("seerr:sab-save"),assets_.text("explore_plugin_full","msg_save_yes",tr("Save")),QStringLiteral("sab-save"),
             tr("Enable Pause, Resume, and Cancel for matching SABnzbd transfers."));
         if(!seerrConfig::loadSab(dataDirectory_).server.isEmpty())
-            add(QStringLiteral("seerr:sab-disable"),tr("Disable"),QStringLiteral("sab-disable"));
-        if(!ui.error.isEmpty())add(QStringLiteral("seerr:sab-status"),tr("Status"),QString(),ui.error);
+            add(QStringLiteral("seerr:sab-disable"),assets_.text("sysconf_plugin","msg_disable",tr("Disable")),QStringLiteral("sab-disable"));
+        if(!ui.error.isEmpty())add(QStringLiteral("seerr:sab-status"),assets_.text("explore_plugin_full","msg_status",tr("Status")),QString(),ui.error);
     } else if(token.startsWith(QStringLiteral("home:"))) {
         page.title=tr("Seerr");
-        add(QStringLiteral("seerr:search"),tr("Search"),QStringLiteral("search"),tr("Find a movie or TV series."));
+        add(QStringLiteral("seerr:search"),assets_.text("newstore_plugin","msg_search_psn",tr("Search")),QStringLiteral("search"),tr("Find a movie or TV series."));
         page.entries.last().disabled=ui.configDirty || ui.server.isEmpty() || ui.apiKey.isEmpty();
         add(QStringLiteral("seerr:requests"),tr("My Requests"),QStringLiteral("requests"),tr("View request and media availability states."));
         page.entries.last().disabled=ui.configDirty || ui.server.isEmpty() || ui.apiKey.isEmpty();
         add(QStringLiteral("seerr:server"),tr("Server URL"),QStringLiteral("field:server"),tr("Cross to edit the Seerr server address."));
         page.entries.last().fieldValue=ui.server;
         add(QStringLiteral("seerr:api-key"),tr("API Key"),QStringLiteral("field:apiKey"),tr("Cross to enter the Seerr API key. The value is masked."));
-        page.entries.last().fieldValue=ui.apiKey.isEmpty()?tr("Not set"):tr("Set");
+        page.entries.last().fieldValue=ui.apiKey.isEmpty()?tr("Not set"):assets_.text("sysconf_plugin","msg_set",tr("Set"));
         add(QStringLiteral("seerr:test"),tr("Test Connection"),QStringLiteral("test"),tr("Check that this server accepts the configured API key."));
         add(QStringLiteral("seerr:save"),tr("Save Configuration"),QStringLiteral("save"),tr("Save the server and API key securely on this device."));
         if(!ui.connection.isEmpty())add(QStringLiteral("seerr:connection"),tr("Connection"),QString(),ui.connection);
-        if(!ui.error.isEmpty())add(QStringLiteral("seerr:error"),tr("Status"),QString(),ui.error);
+        if(!ui.error.isEmpty())add(QStringLiteral("seerr:error"),assets_.text("explore_plugin_full","msg_status",tr("Status")),QString(),ui.error);
         add(QStringLiteral("seerr:downloads"),tr("Downloads"),QStringLiteral("downloads"),tr("Requests that are downloading or waiting, with their transfer state."));
         page.entries.last().disabled=ui.configDirty || ui.server.isEmpty() || ui.apiKey.isEmpty();
         add(QStringLiteral("seerr:download-client"),tr("Download Client"),QStringLiteral("sab"),tr("Optional SABnzbd controls for Seerr transfers."));
@@ -834,7 +835,7 @@ void Shell::refreshSeerrPage() {
             if(!user.isEmpty())row.detail+=QStringLiteral(" · ")+user;
         }
         const int skip=token.section(':',1,1).toInt();
-        add(QStringLiteral("seerr:requests-refresh"),tr("Refresh"),QStringLiteral("refresh"));
+        add(QStringLiteral("seerr:requests-refresh"),assets_.text("hknw_plugin","msg_refresh",tr("Refresh")),QStringLiteral("refresh"));
         if(skip>0)add(QStringLiteral("seerr:requests-previous"),tr("Previous Page"),QStringLiteral("request-page:%1").arg(std::max(0,skip-20)));
         if(seerrHasNext(ui.requestList,skip/20+1))add(QStringLiteral("seerr:requests-next"),tr("Next Page"),QStringLiteral("request-page:%1").arg(skip+20));
         if(!ui.error.isEmpty())add(QStringLiteral("seerr:error"),tr("Request List Status"),QString(),ui.error);

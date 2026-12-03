@@ -2,6 +2,7 @@
 // The column row toggles the remote on and off; turning it on shows the pairing code and URL. Native-only,
 // off by default. The view connects phoneRemote().keyRequested/psRequested to the key path.
 #include "shell.h"
+#include "assets.h"
 #include "phone_remote.h"
 
 namespace xmb {
@@ -22,7 +23,7 @@ void Shell::activatePhoneRemote(const Entry& entry) {
     // stops it. Off by default, so the input-injection endpoint is never exposed unless the user turns it on.
     if(phoneRemote_.isEnabled()) {
         phoneRemote_.setEnabled(false);
-        notify(tr("Phone Remote"),tr("Disabled."));
+        notify(tr("Phone Remote"),assets_.text("sysconf_plugin","msg_disabled",tr("Disabled.")));
     } else {
         if(!phoneRemote_.setEnabled(true)) {
             showMessage(tr("Phone Remote"),tr("The remote could not be started: %1").arg(phoneRemote_.errorString()),MessageKind::Page);

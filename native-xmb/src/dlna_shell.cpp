@@ -74,7 +74,7 @@ void Shell::initDlna() {
             page.entries.push_back(dlnaRow(QStringLiteral("dlna:server:%1").arg(i),servers[i].name,Action::DlnaServer,QString::number(i),
                                            QUrl(servers[i].controlUrl).host()));
         if(servers.size()>64)showMessage(assets_.text("explore_plugin_full","msg_cannot_display_all_mediaserver",
-                                                       "There are too many media servers.\nSome media servers will not be displayed."),MessageKind::Page);
+                                                       assets_.text("explore_plugin_full","msg_cannot_display_all_mediaserver","There are too many media servers.\nSome media servers will not be displayed.")),MessageKind::Page);
         pages_.push_back(std::move(page));
         emit changed();
     });

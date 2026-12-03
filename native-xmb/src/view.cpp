@@ -1,4 +1,5 @@
 #include "view.h"
+#include "assets.h"
 #include "artwork_backdrop.h"
 #include "backdrop_legibility.h"
 #include <QPainterPath>
@@ -293,7 +294,7 @@ View::View(Shell& shell,Assets& assets,QWidget* parent):QOpenGLWidget(parent),sh
         QDir().mkpath(dir.absolutePath());
         QString safeTitle=shell_.runningTitle();
         safeTitle.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]+")),QStringLiteral("_"));
-        if(safeTitle.isEmpty())safeTitle=QStringLiteral("Game");
+        if(safeTitle.isEmpty())safeTitle=assets_.text("explore_plugin_full","msg_game",QStringLiteral("Game"));
         const QString fileName=QStringLiteral("XMB_%1_%2.png").arg(safeTitle,QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss")));
         const QString fullPath=dir.filePath(fileName);
         if(shot.save(fullPath,"PNG")) {
@@ -312,14 +313,14 @@ View::View(Shell& shell,Assets& assets,QWidget* parent):QOpenGLWidget(parent),sh
             :v==textentry::Verdict::NoForeground?tr("Could not return to the window."):tr("The window is no longer available.");
         shell_.notify(tr("Enter Text"),detail,QStringLiteral("tex_notification_caution"));
     });
-    connect(&shell_,&Shell::requestSystemName,this,[this](const QString& value){openOsk("System Name",value,[this](const QString& name){shell_.setSystemName(name);});});
+    connect(&shell_,&Shell::requestSystemName,this,[this](const QString& value){openOsk(assets_.text("sysconf_plugin","msg_ps3_name","System Name"),value,[this](const QString& name){shell_.setSystemName(name);});});
     // Create New User opens user_plugin's page_create first (prompt, prefilled field, OK; drawUserCreatePage), not
     // the keyboard: the keyboard is what Cross on the field opens.
     connect(&shell_,&Shell::requestNewUser,this,[this]{
         userCreate_=UserCreatePage{};userCreate_.open=true;
         // "User 1" with one user on the console (page-user-create.png). The numbering rule is INFERRED: the
         // existing user count, the one data point the frame gives.
-        userCreate_.name=QStringLiteral("User %1").arg(std::max(1,shell_.userCount()));
+        userCreate_.name=assets_.text("explore_plugin_full","msg_username_num",QStringLiteral("User %1")).arg(std::max(1,shell_.userCount()));
         update();
     });
     connect(&shell_,&Shell::requestPsnSignIn,this,[this]{openPsnSignIn();});
@@ -572,7 +573,7 @@ void View::buildPageWarmJobs() {
     for(const int size:{21,32,17,19})add(QStringLiteral("0123456789:.,-+/%()&'!?")+QChar(0x2026),size,row,8000);
     // (4) the letters of the text styles pages put values, choice lists, dialogs and the keyboard's field in (a value such as a
     // device name or a date is the machine's own and no row list holds it): most used style first, so the atlas guard cuts the tail.
-    add(QStringLiteral("System Name"),27,row,1100);
+    add(assets_.text("sysconf_plugin","msg_ps3_name",QStringLiteral("System Name")),27,row,1100);
     for(const int size:{21,23,24,22,26,27,20})
         add(QStringLiteral("etaoinshrdlucmfwypvbgkjqxzETAOINSHRDLUCMFWYPVBGKJQXZ0123456789.,:;'\"!?-()/%&"),size,row,8000);
     qInfo().noquote()<<QString("prewarm: page text queued, %1 strings (%2 learned styles)").arg(w.jobs.size()).arg(learned);
@@ -2307,7 +2308,7 @@ void View::closePsnSignIn() {
 void View::psnEditField(psn::Field field) {
     const bool password=field==psn::Field::Password;
     const char* const labelKey=password?"msg_pw":"msg_id_email";
-    const QString labelFallback=password?QStringLiteral("Password"):QStringLiteral("Sign-In ID (E-mail Address):");
+    const QString labelFallback=password?assets_.text("npsignin_plugin","msg_pw",QStringLiteral("Password")):assets_.text("npsignin_plugin","msg_id_email",QStringLiteral("Sign-In ID (E-mail Address):"));
     const QString title=assets_.text("npsignin_plugin",labelKey,labelFallback);
     const QString initial=password?userCreate_.form.password:userCreate_.form.email;
     openOsk(title,initial,[this,password](const QString& value){
