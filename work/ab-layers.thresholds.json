@@ -447,7 +447,7 @@
           "error": "",
           "message": "",
           "rows": [
-            { "idPrefix": "download:", "title": "Zulu Active", "state": "downloading", "text": "Downloading 43%", "detail": "Downloading 43% (410.1 MB of 953.7 MB)" },
+            { "idPrefix": "download:", "title": "Zulu Active", "state": "downloading", "text": "Downloading 43%", "detail": "43% Downloading..." },
             { "idPrefix": "download:", "title": "Alpha Paused", "state": "paused", "text": "Paused" },
             { "idPrefix": "download:", "title": "Mike Queued", "state": "queued", "text": "Queued" },
             { "idPrefix": "download:", "title": "Bravo Pending", "state": "update-pending", "text": "Update pending" }
