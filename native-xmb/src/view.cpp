@@ -3416,7 +3416,7 @@ void View::drawScene(QPainter& p) {
             text({110,1020,1700,35},"Circle Back   Cross Play/Pause   Left/Right Seek   L1/R1 or [/] Track   Square/M Shuffle   R Repeat   Triangle Control Panel",21,QColor(230,230,230));
         if(shell_.busy()) {
             if(shell_.videoOpen())drawVideoBuffering(p,false);
-            else text({110,910,1000,45},"Loading…",26,Qt::white);
+            else text({110,910,1000,45},assets_.text("explore_plugin_full","msg_wait",QStringLiteral("Please wait...")),26,Qt::white);
         }
         else if(!shell_.photoOpen()) {
             // The queue line's separator arrives doubled ("A-circumflex middot") from

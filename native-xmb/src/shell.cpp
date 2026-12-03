@@ -926,8 +926,21 @@ bool Shell::startSteamTracked(const QString& appId,const QString& title) {
     // Without it Steam raises its own update window for the owner, who may have no keyboard or mouse.
     if(!steamFake() && !isSteamShortcutGameId(appId) && steamTitleView(appId).state==SteamTitleState::UpdateAvailable) {
         qInfo().noquote()<<"launch: update required for"<<title<<"- asking before Steam is started";
-        showConfirm(title,tr("This game needs an update before it can start.")+QLatin1Char(0x0A)+tr("Do you want to update now?"),
-                    [this,appId,title]{startSteamClientDownload(appId,title,false);});
+        // The console has no launch-time patch question of its own (a game asks through the system dialog), so the box is
+        // built from firmware lines: game_ext_plugin's "The latest update data has been found." and npsignin_plugin's
+        // "Do you want to update now?".
+        const QString found=assets_.text("game_ext_plugin","msg_update_found_from_xmb",
+            tr("The latest update data has been found.")).section(QLatin1Char(0x0A),0,0);
+        const QString ask=assets_.text("npsignin_plugin","msg_update_need_update_update_ask",
+            tr("A system software update is required.")+QLatin1Char(0x0A)+tr("Do you want to update now?")).section(QLatin1Char(0x0A),-1);
+        showConfirm(title,found+QLatin1Char(0x0A)+ask,
+                    [this,appId,title]{
+                        startSteamClientDownload(appId,title,false);
+                        // The console showed the install's progress right away. A full-screen page that blocks the pad is
+                        // wrong for a transfer that can run for hours, so show Download Management once Steam has queued
+                        // it (the page lists the progress and Circle leaves it); only from the root, never over a page.
+                        QTimer::singleShot(4500,this,[this]{if(pages_.isEmpty() && !titleRunning() && messageKind_==MessageKind::None)openSteamDownloads();});
+                    });
         return true;
     }
     steamLaunchPending_=true;
@@ -1785,19 +1798,21 @@ QString downloadProgressText(const SteamDownload& download) {
     return QStringLiteral("%1% (%2 of %3)").arg(qRound(download.fraction()*100.0))
         .arg(downloadSize(done),downloadSize(total));
 }
-// The line under a row's title, as the console's own download list shows it: the scanner's state text
-// plus the progress figure. An active phase's state text already ends with its percentage
-// ("Downloading 43%"), so the same number is not printed twice.
-QString downloadRowDetail(const SteamDownload& download) {
-    const QString state=steamDownloadStateText(download);
-    QString progress=downloadProgressText(download);
-    const QString percent=QStringLiteral("%1%").arg(qRound(download.fraction()*100.0));
-    if(state.endsWith(percent) && progress.startsWith(percent))
-        progress=progress.mid(percent.size()).trimmed();
-    // "Downloading 43% (410.1 MB of 953.7 MB)": once the percentage is dropped from the progress text what is left is
-    // the parenthesised sizes, which follow the state directly; other progress text is joined with a dash.
-    if(progress.isEmpty())return state;
-    return state+(progress.startsWith(QLatin1Char('('))?QStringLiteral(" "):QStringLiteral(" - "))+progress;
+// The Download Management row's status in the console's own words (explore_plugin_full msg_variable_*: "%1%% Downloading...",
+// "%1%% Paused", "%1%% Pending"). Steam's install phase after the transfer has no row string on the console; it is shown as the
+// first line of game_ext_plugin's msg_install_pls_wait ("Installing...") after the same percentage.
+QString ps3DownloadStatus(Assets& assets,const SteamDownload& download) {
+    const int percent=std::min(99,int(qRound(download.fraction()*100.0)));
+    const auto firmware=[&](const char* key,const QString& fallback) {
+        return assets.text(QStringLiteral("explore_plugin_full"),QLatin1String(key),fallback)
+            .replace(QStringLiteral("%%"),QStringLiteral("%")).replace(QStringLiteral("%1"),QString::number(percent));
+    };
+    if(download.paused)return firmware("msg_variable_download_pausing",QStringLiteral("%1%% Paused"));
+    if(download.state==QLatin1String("downloading"))return firmware("msg_variable_downloading",QStringLiteral("%1%% Downloading..."));
+    if(download.state==QLatin1String("staging") || download.state==QLatin1String("updating"))
+        return QString::number(percent)+QStringLiteral("% ")+assets.text(QStringLiteral("game_ext_plugin"),QStringLiteral("msg_install_pls_wait"),
+            QStringLiteral("Installing...")).section(QLatin1Char(0x0A),0,0);
+    return firmware("msg_variable_download_waiting",QStringLiteral("%1%% Pending"));
 }
 // What the row's options can do: Steam's console starts or resumes one title (+app_install), but it has no
 // per-title pause (audit/STEAM-CLI.md), so no Pause is offered rather than a button that could not work.
@@ -1845,7 +1860,7 @@ QVector<Entry> Shell::steamDownloadRows(QString& error,bool seerr) {
         // opens its own facts instead of a fabricated control.
         auto e=item("download:"+download.appId,download.title,"tex_dl_dst_game","explore_category_network",
             Action::Information);
-        e.detail=downloadRowDetail(download);
+        e.detail=ps3DownloadStatus(assets_,download);
         e.value=downloadInformationText(download);
         // The row icon is the app's own cached Steam header, exactly as the library folder rows get it:
         // bounded, centre-cropped to a square, and simply absent when nothing is cached.
@@ -1866,7 +1881,7 @@ QVector<Entry> Shell::steamDownloadRows(QString& error,bool seerr) {
         }
         rows.push_back(std::move(e));
     }
-    const QString message=!error.isEmpty()?error:rows.isEmpty()?QObject::tr("Nothing is downloading."):QString{};
+    const QString message=!error.isEmpty()?error:rows.isEmpty()?assets_.text("explore_plugin_full","msg_no_download_content",QObject::tr("There are no downloads.")):QString{};
     qInfo().noquote()<<QStringLiteral("steam downloads: scanned %1 row(s) in %2 ms%3")
         .arg(downloads.size()).arg(timer.elapsed())
         .arg(error.isEmpty()?QString{}:QStringLiteral(", error: ")+error);
@@ -1878,7 +1893,7 @@ QVector<Entry> Shell::steamDownloadRows(QString& error,bool seerr) {
             const auto& download=downloads[i];
             list.push_back(QJsonObject{{"id","download:"+download.appId},{"appId",download.appId},
                 {"title",download.title},{"state",download.state},{"text",steamDownloadStateText(download)},
-                {"detail",downloadRowDetail(download)},{"note",downloadControlNote()},
+                {"detail",ps3DownloadStatus(assets_,download)},{"note",downloadControlNote()},
                 {"bytesDownloaded",double(download.bytesDownloaded)},
                 {"bytesToDownload",double(download.bytesToDownload)},
                 {"bytesStaged",double(download.bytesStaged)},{"bytesToStage",double(download.bytesToStage)},
@@ -1906,7 +1921,7 @@ void Shell::openSteamDownloads(bool seerr) {
     }
     if(rows.isEmpty()) {
         qInfo().noquote()<<"steam downloads: page empty (nothing is downloading)";
-        showMessage(QObject::tr("Nothing is downloading."),MessageKind::Inline);
+        showMessage(assets_.text("explore_plugin_full","msg_no_download_content",QObject::tr("There are no downloads.")),MessageKind::Inline);
         emit changed();
         return;
     }
@@ -1998,7 +2013,7 @@ void Shell::reloadSteamDownloads() {
     // than leaving rows that no longer describe anything.
     if(!error.isEmpty() || rows.isEmpty()) {
         pages_.removeLast();
-        if(error.isEmpty())showMessage(QObject::tr("Nothing is downloading."),MessageKind::Inline);
+        if(error.isEmpty())showMessage(assets_.text("explore_plugin_full","msg_no_download_content",QObject::tr("There are no downloads.")),MessageKind::Inline);
         else showMessage(title,error,MessageKind::Page);
         qInfo().noquote()<<"steam downloads: refresh emptied the page"
             <<(error.isEmpty()?QStringLiteral("(nothing is downloading)"):QStringLiteral("(error: ")+error+QStringLiteral(")"));
@@ -2054,11 +2069,11 @@ void Shell::pollSteamDownloadsBackground() {
         if(!e.id.startsWith(QLatin1String("steam:")))return;
         const QString appId=e.value;
         if(watchedSteamDownloads_.contains(appId)) {
-            // A running, paused or queued transfer keeps the queue's own richer text ("Downloading 43% (410 MB of 953 MB)");
-            // a title that only has an update pending takes the state model's line, the same one the other rows use.
+            // A running, paused or queued transfer shows the same console-worded status as its Download Management row
+            // ("43% Downloading..."); a title that only has an update pending takes the state model's line.
             const SteamDownload& transfer=watchedSteamDownloads_[appId];
             const QString dlText=(transfer.active || transfer.paused || transfer.queued)
-                ?downloadRowDetail(transfer):steamTitleRowDetail(appId,collectionLabel(appId));
+                ?ps3DownloadStatus(assets_,transfer):steamTitleRowDetail(appId,collectionLabel(appId));
             if(!dlText.isEmpty() && e.detail!=dlText){e.detail=dlText;touchedUi=true;}
         }
     };
@@ -3993,7 +4008,7 @@ void Shell::activate() {
         // stays the plain titled page. A launch that fails after that has already raised startTracked's
         // error-code page carrying the OS's own reason; overwriting it here would throw that away.
         if(app==contentApps_.cend() || !QFileInfo(app->executable).isFile())
-            showMessage(entry.title,"This application could not be started.",MessageKind::Page);
+            showMessage(entry.title,assets_.text("explore_plugin_full","msg_error_game_start_failure",tr("An error occurred during the start operation.")),MessageKind::Page);
         else {
             QStringList launchArgs=app->arguments;
             const QString extraArgs=steamOverlay_.launchOptions.value(QStringLiteral("custom:")+app->id).trimmed();
@@ -4013,7 +4028,7 @@ void Shell::activate() {
         // tracked like a launched title (P6, audit/WEB-APPS.md). Everything else, and the fallback when no Chromium
         // browser is installed or the app says "window": "browser", is the OS default browser as before.
         if(launchWebApp(entry))break;
-        if(!QDesktopServices::openUrl(QUrl(entry.value)))showMessage(entry.title,"The application could not be opened.",MessageKind::Page);
+        if(!QDesktopServices::openUrl(QUrl(entry.value)))showMessage(entry.title,assets_.text("explore_plugin_full","msg_error_game_start_failure",tr("An error occurred during the start operation.")),MessageKind::Page);
         break;
     case Action::RefreshContent:refreshContent();break;
     case Action::RefreshFriends:refreshDiscordFriends(true);break;
@@ -4624,9 +4639,9 @@ void Shell::buildOptions() {
             const auto state=steamDownloadStates_.constFind(appId);
             if(numeric && state!=steamDownloadStates_.cend()) {
                 if(*state==QLatin1String("paused"))
-                    addOption({"",tr("Resume Download")},OptionCommand::SteamDownloadResume,"steam-download");
+                    addOption({"",assets_.text("explore_plugin_full","msg_download_restart",tr("Resume Download"))},OptionCommand::SteamDownloadResume,"steam-download");
                 else if(*state==QLatin1String("queued") || *state==QLatin1String("update-pending") || *state==QLatin1String("idle"))
-                    addOption({"",tr("Start Download")},OptionCommand::SteamDownloadStart,"steam-download");
+                    addOption({"",assets_.text("explore_plugin_full","msg_download_restart",tr("Resume Download"))},OptionCommand::SteamDownloadStart,"steam-download");
             }
         }
         if(hasPausableReleaseJobs() || hasSteamCmdJobsToToggle(true))
@@ -5602,7 +5617,7 @@ void Shell::optionsActivate() {
     case OptionCommand::PlaylistDelete: {
         resetOptions();
         const QString id=entry.value,name=entry.title;
-        showConfirm(tr("Do you want to delete the playlist \"%1\"? The files it lists stay on disk.").arg(name),QString(),
+        showConfirm(assets_.text("explore_plugin_full","msg_delete_playlist_ask",tr("The playlist will be deleted.")+QLatin1Char(0x0A)+tr("Are you sure you want to continue?")),QString(),
             [this,id,name]{
                 const auto result=playlists_.remove(id);
                 if(result==PlaylistStore::Result::Ok){qInfo().noquote()<<"playlists: deleted"<<name;refreshPlaylistPages();}
@@ -6486,7 +6501,7 @@ void Shell::showEntryInformation(const Entry& entry) {
                 const QString locName=p3t.localizedName();
                 rows<<QObject::tr("Name: %1").arg(locName.isEmpty()?entry.title:locName);
                 if(!p3t.author().isEmpty())rows<<QObject::tr("Author: %1").arg(p3t.author());
-                if(!p3t.infoVersion().isEmpty())rows<<QObject::tr("Version: %1").arg(p3t.infoVersion());
+                if(!p3t.infoVersion().isEmpty())rows<<assets_.text("sysconf_plugin","msg_ver",QObject::tr("Version %1")).arg(p3t.infoVersion());
                 if(!p3t.genre().isEmpty())rows<<QObject::tr("Genre: %1").arg(p3t.genre());
                 if(!p3t.comment().isEmpty())rows<<QObject::tr("Comment: %1").arg(p3t.comment());
                 if(!p3t.url().isEmpty())rows<<QObject::tr("URL: %1").arg(p3t.url());
@@ -6941,7 +6956,7 @@ void Shell::openFile(const Entry& entry) {
         connect(watcher,&QFutureWatcher<QImage>::finished,this,[this,watcher,request]{
             watcher->deleteLater();if(request!=photoRequest_ || !mediaOpen_)return;
             loading_=false;photo_=watcher->result();
-            if(photo_.isNull()){slideshow_.stop();mediaOpen_=false;showMessage("This image could not be opened.",MessageKind::Page);}else showPhoto();
+            if(photo_.isNull()){slideshow_.stop();mediaOpen_=false;showMessage(assets_.text("photoviewer_plugin","msg_error_display",QObject::tr("The image cannot be displayed.")),MessageKind::Page);}else showPhoto();
             emit changed();
         });
         watcher->setFuture(QtConcurrent::run([path=entry.value]{
@@ -8193,7 +8208,7 @@ Entry Shell::steamAccountRow(const SteamAccount& account,bool anyActive) const {
     // dot the Users column already uses; when the client is signed out, the account its own auto-login
     // marker names is named in words instead, because nothing is signed in to mark.
     if(account.active)e.fieldValue=QString(QChar(0x25cf));
-    else if(account.autoLogin && !anyActive)e.fieldValue=QObject::tr("Auto sign-in");
+    else if(account.autoLogin && !anyActive)e.fieldValue=assets_.text("explore_plugin_full","msg_auto_signin",QObject::tr("Auto Sign-In"));
     QString detail=account.accountName;
     if(account.lastLoginUnix>0)
         detail+=" "+QObject::tr("Last used %1").arg(QDateTime::fromSecsSinceEpoch(account.lastLoginUnix).toString("yyyy/MM/dd"));
@@ -8702,7 +8717,7 @@ void Shell::openUserIconFiles(const QString& id) {
     qInfo().noquote()<<QStringLiteral("profiles: picture page user=%1 folder=\"%2\" pictures=%3")
         .arg(id,QDir::toNativeSeparators(root)).arg(page.entries.size());
     if(page.entries.isEmpty()) {
-        showMessage(title,QObject::tr("No pictures were found in %1.").arg(QDir::toNativeSeparators(root)),MessageKind::Page);
+        showMessage(title,assets_.text("explore_plugin_full","msg_error_no_image",QObject::tr("There are no images.")),MessageKind::Page);
         emit changed();
         return;
     }

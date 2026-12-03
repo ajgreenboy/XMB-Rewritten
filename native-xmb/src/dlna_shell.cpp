@@ -161,7 +161,7 @@ void Shell::openDlnaPhoto(const Entry& entry) {
         }
         qInfo().noquote()<<"dlna: photo"<<bytes.size()<<"byte(s)"<<(image.isNull()?QStringLiteral("not decoded"):QStringLiteral("%1x%2").arg(image.width()).arg(image.height()));
         photo_=image;
-        if(photo_.isNull()){mediaOpen_=false;showMessage(QObject::tr("This image could not be opened."),MessageKind::Page);}
+        if(photo_.isNull()){mediaOpen_=false;showMessage(assets_.text("photoviewer_plugin","msg_error_display",QObject::tr("The image cannot be displayed.")),MessageKind::Page);}
         else showPhoto();
         emit changed();
     });

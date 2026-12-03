@@ -297,7 +297,7 @@ static QVector<Entry> signInRows(const SteamCmdUi& ui) {
     switch (ui.sign) {
     case Sign::Idle: break;
     case Sign::Working:
-        rows.push_back(makeRow(QStringLiteral("steamcmd:state"), QObject::tr("Signing In..."), QObject::tr("Waiting for SteamCMD.")));
+        rows.push_back(makeRow(QStringLiteral("steamcmd:state"), QObject::tr("Signing in..."), QObject::tr("Waiting for SteamCMD.")));
         break;
     case Sign::NeedCode: {
         auto e = fieldRow(QStringLiteral("steamcmd:code"), ui.codePrompt, QObject::tr("Cross to type the code Steam sent you."),

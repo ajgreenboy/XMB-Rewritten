@@ -167,7 +167,7 @@ void Shell::refreshHaPages() {
 void Shell::initHome() {
     for(auto& column:categories_) {
         if(column.id!=QLatin1String("network"))continue;
-        auto wol=iconed(homeRow(QStringLiteral("wol"),tr("Wake on LAN"),Action::WolApp,QString(),tr("Wake a computer on this network")),glyphs::powerOn());
+        auto wol=iconed(homeRow(QStringLiteral("wol"),assets_.text("sysconf_plugin","msg_tool_wake_on_lan",tr("Wake On LAN")),Action::WolApp,QString(),tr("Wake a computer on this network")),glyphs::powerOn());
         wol.container=QStringLiteral("explore_category_network");column.entries.push_back(std::move(wol));
         auto ha=iconed(homeRow(QStringLiteral("homeassistant"),QStringLiteral("Home Assistant"),Action::HaApp,QString(),tr("Scenes, lights and media")),
                        serviceIcons::homeAssistant());
@@ -177,16 +177,16 @@ void Shell::initHome() {
     connect(&wol_,&WolClient::progress,this,[this](const QString& id,const QString& message){wolWaking_[id]=message;refreshWolPages();emit changed();});
     connect(&wol_,&WolClient::woke,this,[this](const QString& id,int seconds){
         wolWaking_.remove(id);wolOnline_[id]=true;
-        for(const auto& d:wolDevices_)if(d.id==id)notify(tr("Wake on LAN"),tr("%1 is on (%2 s)").arg(d.name).arg(seconds));
+        for(const auto& d:wolDevices_)if(d.id==id)notify(assets_.text("sysconf_plugin","msg_tool_wake_on_lan",tr("Wake On LAN")),tr("%1 is on (%2 s)").arg(d.name).arg(seconds));
         refreshWolPages();emit changed();
     });
     connect(&wol_,&WolClient::timedOut,this,[this](const QString& id){
         wolWaking_.remove(id);
-        for(const auto& d:wolDevices_)if(d.id==id)notify(tr("Wake on LAN"),tr("%1 did not answer").arg(d.name));
+        for(const auto& d:wolDevices_)if(d.id==id)notify(assets_.text("sysconf_plugin","msg_tool_wake_on_lan",tr("Wake On LAN")),tr("%1 did not answer").arg(d.name));
         refreshWolPages();emit changed();
     });
     connect(&wol_,&WolClient::failed,this,[this](const QString& id,const QString& message){
-        wolWaking_.remove(id);showMessage(tr("Wake on LAN"),message,MessageKind::Page);refreshWolPages();emit changed();
+        wolWaking_.remove(id);showMessage(assets_.text("sysconf_plugin","msg_tool_wake_on_lan",tr("Wake On LAN")),message,MessageKind::Page);refreshWolPages();emit changed();
     });
 
     ha_.configure(dataDirectory_);
@@ -220,13 +220,13 @@ bool Shell::activateHome(const Entry& entry) {
     case Action::WolApp: {
         if(pages_.size()>=32)return true;
         reloadWolDevices();
-        Page page;page.title=tr("Wake on LAN");page.wol=QStringLiteral("root");page.entries=wolRows(page.wol);
+        Page page;page.title=assets_.text("sysconf_plugin","msg_tool_wake_on_lan",tr("Wake On LAN"));page.wol=QStringLiteral("root");page.entries=wolRows(page.wol);
         pages_.push_back(std::move(page));
         return true;
     }
     case Action::WolWake:
         for(const auto& d:wolDevices_)if(d.id==entry.value) {
-            if(wolOnline_.value(d.id)){notify(tr("Wake on LAN"),tr("%1 is already on").arg(d.name));return true;}
+            if(wolOnline_.value(d.id)){notify(assets_.text("sysconf_plugin","msg_tool_wake_on_lan",tr("Wake On LAN")),tr("%1 is already on").arg(d.name));return true;}
             wolWaking_[d.id]=tr("Waking...");wol_.wake(d);refreshWolPages();
         }
         return true;
@@ -240,10 +240,10 @@ bool Shell::activateHome(const Entry& entry) {
     case Action::WolAdd:
         for(const auto& c:wolCandidates_)if(c.mac==entry.value) {
             if(addWolDevice(c.mac,c.host)) {
-                notify(tr("Wake on LAN"),tr("%1 added").arg(c.host.isEmpty()?c.mac:c.host));
+                notify(assets_.text("sysconf_plugin","msg_tool_wake_on_lan",tr("Wake On LAN")),tr("%1 added").arg(c.host.isEmpty()?c.mac:c.host));
                 if(!pages_.isEmpty() && pages_.last().wol==QLatin1String("add"))pages_.removeLast();
                 reloadWolDevices();refreshWolPages();
-            } else showMessage(tr("Wake on LAN"),tr("wol.json could not be updated."),MessageKind::Page);
+            } else showMessage(assets_.text("sysconf_plugin","msg_tool_wake_on_lan",tr("Wake On LAN")),tr("wol.json could not be updated."),MessageKind::Page);
         }
         return true;
     case Action::HaApp: {

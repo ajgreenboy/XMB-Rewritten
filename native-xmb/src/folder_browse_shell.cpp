@@ -13,6 +13,7 @@
 // File mode (Choose Wallpaper, Choose Theme; openFilePicker): the same page, with no Use row. The rows are the
 // sub-folders and then the files the dialog's filter accepted; Cross on a file closes the page and hands it to
 // Shell::chooseWallpaper() or Shell::chooseTheme(), exactly where the dialog's answer went.
+#include "assets.h"
 #include "shell.h"
 #include "folder_browser.h"
 #include "glyphs.h"
@@ -51,7 +52,7 @@ QVector<Entry> Shell::browseRows(const QString& path) const {
             row.artwork=glyphs::device(QStringLiteral("Computer"));row.iconSized=true;
             rows.push_back(std::move(row));
         }
-        if(rows.isEmpty())rows.push_back(browseRow(QStringLiteral("browse:none"),tr("No Drives Found"),Action::Information,
+        if(rows.isEmpty())rows.push_back(browseRow(QStringLiteral("browse:none"),assets_.text("sysconf_plugin","msg_error_no_device",tr("No Device Found")),Action::Information,
             tr("Windows did not list any drive."),QString()));
         return rows;
     }

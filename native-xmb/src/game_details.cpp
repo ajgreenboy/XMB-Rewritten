@@ -1,3 +1,4 @@
+#include "assets.h"
 #include "shell.h"
 #include "rawg_client.h"
 #include <QDir>
@@ -44,13 +45,14 @@ void Shell::requestGameDetails(const QString& title) {
         if(request!=rawgDetailRequest_ || pages_.isEmpty() || !pages_.last().gameDetails || pages_.last().identity!=rawgDetailPageIdentity_ || pages_.size()!=gameDetailDepth_)return;
         if(pages_.last().title!=gameDetailTitle_)return;
         pages_.last().gameDetailsData=details;
+        const QString notAvailable=assets_.text("sysconf_plugin","msg_not_available",tr("Not Available"));
         const auto set=[&](const QString& id,const QString& value){for(auto& row:pages_.last().entries)if(row.id==id){row.detail=value;row.disabled=value.isEmpty();}};
-        set(QStringLiteral("game:detail:description"),details.description.isEmpty()?tr("Not available"):details.description);
-        set(QStringLiteral("game:detail:genre"),details.genres.isEmpty()?tr("Not available"):details.genres.join(QStringLiteral(", ")));
-        set(QStringLiteral("game:detail:year"),details.releaseYear?QString::number(details.releaseYear):tr("Not available"));
-        set(QStringLiteral("game:detail:developer"),details.developers.isEmpty()?tr("Not available"):details.developers.join(QStringLiteral(", ")));
-        set(QStringLiteral("game:detail:publisher"),details.publishers.isEmpty()?tr("Not available"):details.publishers.join(QStringLiteral(", ")));
-        set(QStringLiteral("game:detail:platform"),details.platforms.isEmpty()?tr("Not available"):details.platforms.join(QStringLiteral(", ")));
+        set(QStringLiteral("game:detail:description"),details.description.isEmpty()?notAvailable:details.description);
+        set(QStringLiteral("game:detail:genre"),details.genres.isEmpty()?notAvailable:details.genres.join(QStringLiteral(", ")));
+        set(QStringLiteral("game:detail:year"),details.releaseYear?QString::number(details.releaseYear):notAvailable);
+        set(QStringLiteral("game:detail:developer"),details.developers.isEmpty()?notAvailable:details.developers.join(QStringLiteral(", ")));
+        set(QStringLiteral("game:detail:publisher"),details.publishers.isEmpty()?notAvailable:details.publishers.join(QStringLiteral(", ")));
+        set(QStringLiteral("game:detail:platform"),details.platforms.isEmpty()?notAvailable:details.platforms.join(QStringLiteral(", ")));
         emit changed();
     });
     rawgDetails_->search(title);

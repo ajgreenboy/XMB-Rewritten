@@ -611,7 +611,7 @@ QVector<Entry> gameDataRowsAt(const QString& hddRoot) {
         QStringList infoRows;
         infoRows << QObject::tr("Title: %1").arg(row.title);
         if (!titleId.isEmpty()) infoRows << QObject::tr("Title ID: %1").arg(titleId);
-        if (!version.isEmpty()) infoRows << QObject::tr("Version: %1").arg(version);
+        if (!version.isEmpty()) infoRows << QObject::tr("Version %1").arg(version);
         if (!cat.isEmpty()) infoRows << QObject::tr("Category: %1").arg(cat);
         if (latestModified.isValid())
             infoRows << QObject::tr("Updated: %1").arg(latestModified.toString(QStringLiteral("yyyy/MM/dd HH:mm")));
