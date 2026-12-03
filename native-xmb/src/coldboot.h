@@ -129,6 +129,9 @@ public:
     static double backdropVeil(double t);
     // Auto-Off guide: true when idleMs is within the window before minutes elapse (and Auto-Off is on and allowed).
     static bool guideDue(qint64 idleMs,int minutes);
+    // True while the guide is up for the state setAutoOff last fed (due and allowed). The Options hint yields to it: both
+    // are style-4 operation guides at one anchor, and a new guide replaces the shown one (xmb_plugin 0x99E4).
+    static bool guideShowing();
     // Titles and fonts come from the firmware tree; the assets outlive the process's frames.
     static void attach(Assets& assets);
     // Runs launch() after the sequence (at once when it is disabled with XMB_NO_GAMEBOOT=1 or already running).

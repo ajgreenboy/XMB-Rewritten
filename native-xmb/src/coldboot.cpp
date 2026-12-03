@@ -558,6 +558,8 @@ bool GameBoot::guideDue(qint64 idleMs,int minutes) {
     return minutes>0 && double(idleMs)>=minutes*60000.-guideWindowSeconds*1000.;
 }
 
+bool GameBoot::guideShowing() { auto& s=gameBoot();return s.allowed && guideDue(s.idleMs,s.minutes); }
+
 void GameBoot::attach(Assets& assets) {
     auto& s=gameBoot();
     s.assets=&assets;

@@ -1745,7 +1745,7 @@ void View::paintGL() {
     // The notification composite animates outside a shell change (slide/fade), so its amount and content are
     // part of the signature: quantised by 1/256, which is finer than the 2x layer can show.
     // The operation guide fades on the focus clock alone, so its amount is part of the drawn state.
-    if(const double hint=optionHintAmount();hint>.002)signature+=QString::asprintf(" opthint %d",int(hint*256.));
+    if(const double hint=optionHintAmount();hint>.002)signature+=QString::asprintf(" opthint %d%s",int(hint*256.),xmb::GameBoot::guideShowing()?" autooff":"");
     if(notificationEase_.value>.002 && !notificationShown_.title.isEmpty())
         signature+=QString::asprintf(" notify %d ",int(notificationEase_.value*256.))+notificationShown_.title+'|'+
             notificationShown_.detail+'|'+notificationShown_.icon+'|'+(shell_.themeNotification().isNull()?QString():shell_.themePath());
@@ -4401,7 +4401,7 @@ void View::drawScene(QPainter& p) {
         // The firmware shows it as the operation guide; its placement beside the Triangle guide is INFERRED, so it
         // takes the guide's plate and replaces the Options hint while it is up.
         if(shell_.inGame() && shell_.depth()==0)drawOptionHint(p,1.,shell_.inGameHelpText());
-        else if(const double hint=optionHintAmount();hint>.002)drawOptionHint(p,hint);
+        else if(const double hint=optionHintAmount();hint>.002 && !xmb::GameBoot::guideShowing())drawOptionHint(p,hint);
     }
     if(!shell_.psMenuOpen() && notificationEase_.value>.002 && !notificationShown_.title.isEmpty())
         drawNotification(p,notificationEase_.value);
