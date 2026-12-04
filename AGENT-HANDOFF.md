@@ -14,22 +14,12 @@ from-scratch native renderer and services, not an emulator.
 
 ## 2. Start here, in this order
 
-1. [HANDOFF-2026-11-25.md](native-xmb/HANDOFF-2026-11-25.md) - current state (written at `v0.3.36`; the tree at `b5cdec7` is `v0.3.42`, see `native-xmb/CMakeLists.txt`), what landed
-   11-17 to 11-26 (including the merged Linux port, Rust Phases 1-3 untrusted-edge workspace, Ubuntu/Rust
-   CI jobs, animated RAF theme playback, and the TV column setting), open work, branch and worktree status.
-   This is the newest handoff and takes precedence over everything else. See [HANDOFF-2026-11-17.md](native-xmb/HANDOFF-2026-11-17.md) for
-   11-13 to 11-17 history and [HANDOFF-2026-11-13.md](native-xmb/HANDOFF-2026-11-13.md) for
-   build/run/verify mechanics and gotchas.
-2. [PHASES-2026-11-07.md](native-xmb/audit/PHASES-2026-11-07.md) - the plan of record: done work, ranked
-   backlog (Tier 1 HTPC product, Tier 2 product gaps, Tier 3 fidelity), parallel workstreams and their
-   write fences.
-3. [ISA.md](native-xmb/ISA.md) - the completion checklist. An unchecked box stays open until the behaviour
-   has actually been observed; a checked box has runtime evidence.
-4. [native-xmb/README.md](native-xmb/README.md) - build, run, controls, architecture boundaries and every
-   service's setup.
-5. [audit/README.md](native-xmb/audit/README.md) - the audit index;
-   [FIDELITY-SURFACES-MAP.md](native-xmb/audit/FIDELITY-SURFACES-MAP.md) and
-   [FIDELITY-VERDICT.md](native-xmb/audit/FIDELITY-VERDICT.md) for the per-surface fidelity picture.
+1. [ROADMAP-1.0.md](native-xmb/audit/ROADMAP-1.0.md) - the active 1.0 release-candidate checklist (`main` is on the `0.9.x` line, `v0.9.8` at `d40fa00`): open parity, Steam, launch/return, RPCS3, and pad-only items remaining before 1.0.
+2. [HANDOFF-2026-11-25.md](native-xmb/HANDOFF-2026-11-25.md) - historical handoff covering the Linux port, Rust Phases 1-3 untrusted-edge workspace, animated RAF theme playback, and TV column setting; see [HANDOFF-2026-11-17.md](native-xmb/HANDOFF-2026-11-17.md) and [HANDOFF-2026-11-13.md](native-xmb/HANDOFF-2026-11-13.md) for earlier build/run mechanics.
+3. [PHASES-2026-11-07.md](native-xmb/audit/PHASES-2026-11-07.md) - historical plan of record, backlog, and parallel workstream structure.
+4. [ISA.md](native-xmb/ISA.md) - the completion checklist. An unchecked box stays open until the behaviour has actually been observed; a checked box has runtime evidence.
+5. [native-xmb/README.md](native-xmb/README.md) - build, run, controls, architecture boundaries and every service's setup.
+6. [audit/README.md](native-xmb/audit/README.md) - the audit index; [FIDELITY-SURFACES-MAP.md](native-xmb/audit/FIDELITY-SURFACES-MAP.md), [FIDELITY-VERDICT.md](native-xmb/audit/FIDELITY-VERDICT.md), and [FIDELITY-NIGHT-2026-11-30.md](native-xmb/audit/FIDELITY-NIGHT-2026-11-30.md) for the per-surface fidelity picture.
 
 ## 3. Build and run
 
@@ -67,23 +57,27 @@ $env:PATH="C:\Program Files (x86)\Microsoft Visual Studio\Installer;$env:PATH"
   approval) and C++ for application code.
 - **Online features must never fake anything:** no sign-in, purchases, trophies or messages.
 
-## 5. Current state (from the 2026-11-08 handoff; re-verify before relying on it)
+## 5. Current state (at `v0.9.8`, `d40fa00`)
 
-Feature-complete for daily HTPC use: category navigation, pages/options/dialogs/settings/OSK/PS menu,
-themes, the music player page, local media (video with sidecar/PGS/VobSub subtitles, music, photos,
-playlists), Jellyfin (direct play, HLS, text and image subtitles), Spotify (PKCE sign-in, Connect
-control), DLNA, Steam (library, friends, downloads, accounts, actions, artwork), users (icons,
-log-out, auto-login), power (restart/sleep/shutdown in kiosk), audio output switching, System Check,
-Tailscale, Wake on LAN, Home Assistant, Weather, cold-boot intro, and input from keyboard, XInput,
-PlayStation pads, remotes and media keys.
+Release-candidate line (`0.9.x`) for `1.0`: category navigation, pages/options/dialogs/settings/OSK/PS menu,
+themes (animated RAF and still `.p3t` themes, blurred backdrops, Air Paint icon scaling), firmware-read UI wording
+(`xmb::firmwareText`), the music player page and visualizer, local media (video with sidecar/PGS/VobSub subtitles,
+music, photos, playlists), Jellyfin (direct play, HLS, text and image subtitles), Spotify (PKCE sign-in, Connect
+control including `This PC`), DLNA, Steam (library, downloads with `+app_install` start/resume, accounts, actions,
+artwork, achievements merged into Trophy Collection), Discord Friends, Seerr requests, Linux AppImage/`.desktop`
+support, users (icons, log-out, auto-login), power (restart/sleep/shutdown in kiosk), audio output switching, System
+Check, Tailscale, Wake on LAN, Home Assistant, Weather, cold-boot intro, Rust untrusted-edge decoders (Phases 1-9 in
+Windows and Linux CI), and input from keyboard, XInput, PlayStation pads, remotes and media keys.
 
-Gate: `bun work/ab-layers.ts --all --exe <exe>` = 6/6 layers (frame ~19.6 dB vs the console capture)
-and 12/12 named states, whole set PASS. Release check (`-SkipBuild`) PASS.
+Gates (`v0.9.7`/`v0.9.8`): `bun work/ab-layers.ts --all --exe <exe>` = 37/37 named states PASS plus canonical layer gate;
+`work/release-check.ps1 -SkipBuild` PASS; HTPC 4K/60 Hz menu frame pacing, launch/return, and Steam download focus
+verified.
 
-What a release still needs (ranked): the real-HTPC evidence run (`native-xmb/audit/RELEASE-CHECKLIST.md`,
-84 checks, 15 known-unverified items), plus the remaining fidelity surfaces (playlist two-pane editor,
-animated RAF themes, Photo Gallery, in-game XMB, OSK variants, game boot splash, auto-off guide, music
-visualizer, info-bar avatar slot).
+What `1.0` still needs is tracked in [ROADMAP-1.0.md](native-xmb/audit/ROADMAP-1.0.md): clearing remaining parity
+harness cells (including night and Air Paint checks), closing remaining pad-only kiosk gaps and sound/transition cues,
+controller-first Steam install/update/uninstall (`STEAM-CONTROLLER-INSTALL-DESIGN-2026-11-29.md`), and completing the
+remaining real-HTPC checks (boot/download frame trace, non-Steam/emulator/RPCS3 launch & trophies, Auto-Off re-check,
+and cold-boot pad test).
 
 ## 6. When you finish a phase
 

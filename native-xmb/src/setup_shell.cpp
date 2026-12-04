@@ -281,6 +281,7 @@ void Shell::activateSetup(const Entry& entry) {
                 const auto result=watcher->result();watcher->deleteLater();
                 if(!result.second.isEmpty())showMessage(tr("Services"),tr("Could not download %1:\n%2").arg(service.name,result.second),MessageKind::Page);
                 else if(qEnvironmentVariable("XMB_SERVICES_DRY_RUN")==QLatin1String("1"))qInfo().noquote()<<"would run"<<result.first;
+                else if(kioskMode())showMessage(tr("Services"),tr("Downloaded %1 to %2.\n\nRunning its installer needs a keyboard and mouse; Exit to Desktop to run it once.").arg(service.name,QDir::toNativeSeparators(result.first)),MessageKind::Page);
                 else if(!QDesktopServices::openUrl(QUrl::fromLocalFile(result.first)))showMessage(tr("Services"),tr("Could not launch the %1 installer.").arg(service.name),MessageKind::Page);
                 emit changed();
             });

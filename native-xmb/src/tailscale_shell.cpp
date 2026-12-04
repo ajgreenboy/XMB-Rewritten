@@ -152,8 +152,12 @@ void Shell::initTailscale() {
             notify(QStringLiteral("Tailscale"),ok?message:tr("No answer: %1").arg(message));
         } else if(what==QLatin1String("up") && message.startsWith(QLatin1String("https://"))) {
             // Sign-in: Tailscale hands back its own login page.
-            QDesktopServices::openUrl(QUrl(message));
-            notify(QStringLiteral("Tailscale"),tr("Finish signing in in the browser."));
+            if(kioskMode()) {
+                showMessage(QStringLiteral("Tailscale"),tr("Open this link on your phone or another PC to sign in:\n\n%1").arg(message),MessageKind::Page);
+            } else {
+                QDesktopServices::openUrl(QUrl(message));
+                notify(QStringLiteral("Tailscale"),tr("Finish signing in in the browser."));
+            }
         } else if(!ok) {
             showMessage(QStringLiteral("Tailscale"),message,MessageKind::Page);
         } else {

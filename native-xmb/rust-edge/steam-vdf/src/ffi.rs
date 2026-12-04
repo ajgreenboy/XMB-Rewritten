@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::slice;
 
+use crate::bkv::{encode_bkv, parse_binary};
 use crate::vdf::{encode_entries, parse, Options};
 
 thread_local! {
@@ -65,6 +66,59 @@ pub unsafe extern "C" fn svdf_parse(
         match parse(bytes, &opts) {
             Ok(entries) => {
                 let mut encoded = encode_entries(&entries).into_boxed_slice();
+                let len = encoded.len();
+                let ptr = encoded.as_mut_ptr();
+                std::mem::forget(encoded);
+                unsafe {
+                    *out_buf = ptr;
+                    *out_len = len;
+                }
+                0
+            }
+            Err(e) => {
+                set_error(e);
+                1
+            }
+        }
+    }));
+    match result {
+        Ok(code) => code,
+        Err(_) => {
+            set_error("internal panic caught at FFI boundary");
+            -2
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn svdf_parse_binary(
+    input_ptr: *const u8,
+    input_len: usize,
+    out_buf: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        clear_error();
+        if out_buf.is_null() || out_len.is_null() {
+            set_error("null pointer argument");
+            return -1;
+        }
+        unsafe {
+            *out_buf = std::ptr::null_mut();
+            *out_len = 0;
+        }
+        if input_len > 0 && input_ptr.is_null() {
+            set_error("null input pointer with non-zero length");
+            return -1;
+        }
+        let bytes: &[u8] = if input_len == 0 {
+            &[]
+        } else {
+            unsafe { slice::from_raw_parts(input_ptr, input_len) }
+        };
+        match parse_binary(bytes) {
+            Ok(nodes) => {
+                let mut encoded = encode_bkv(&nodes).into_boxed_slice();
                 let len = encoded.len();
                 let ptr = encoded.as_mut_ptr();
                 std::mem::forget(encoded);

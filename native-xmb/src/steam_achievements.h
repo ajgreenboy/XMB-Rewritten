@@ -43,7 +43,12 @@ struct KvNode {
 // Valve binary KeyValues: <type byte> <key cstring> <value>, type 0 = block (ends at 0x08), 1 = cstring,
 // 2 = int32, 3 = float32, 7 = uint64, 10 = int64; everything little-endian. Fills root's children with the
 // top-level entries. Bounded (depth 32, 200000 nodes); any unknown type or overrun fails the whole document.
+// Delegates to Rust (`steam-vdf/src/bkv.rs`) when XMB_USE_RUST_EDGE is defined, else the C++ reference.
 bool parseBinaryKeyValues(const QByteArray& bytes, KvNode& root, QString* error = nullptr);
+bool parseBinaryKeyValuesCpp(const QByteArray& bytes, KvNode& root, QString* error = nullptr);
+#if defined(XMB_USE_RUST_EDGE) || defined(XMB_HAVE_RUST_STEAM_VDF)
+bool parseBinaryKeyValuesRust(const QByteArray& bytes, KvNode& root, QString* error = nullptr);
+#endif
 
 struct SteamAchievement {
     QString apiName;

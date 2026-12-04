@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(RePS3Native VERSION 0.9.8 LANGUAGES CXX)
+project(RePS3Native VERSION 0.9.9 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -81,6 +81,7 @@ if(XMB_RUST_FIRMWARE_CRYPTO)
             "${XMB_RUST_WORKSPACE_DIR}/firmware-extract/src/ffi.rs"
             "${XMB_RUST_WORKSPACE_DIR}/steam-vdf/Cargo.toml"
             "${XMB_RUST_WORKSPACE_DIR}/steam-vdf/src/lib.rs"
+            "${XMB_RUST_WORKSPACE_DIR}/steam-vdf/src/bkv.rs"
             "${XMB_RUST_WORKSPACE_DIR}/steam-vdf/src/vdf.rs"
             "${XMB_RUST_WORKSPACE_DIR}/steam-vdf/src/ffi.rs"
             "${XMB_RUST_WORKSPACE_DIR}/image-decode/Cargo.toml"
@@ -235,10 +236,10 @@ if(XMB_RUST_FIRMWARE_CRYPTO)
     qt_add_executable(xmb-firmware-rust-parity-tests tests/firmware_crypto_rust_parity_tests.cpp
         src/firmware_crypto.cpp src/firmware_crypto_rust.cpp
         src/firmware_extract.cpp src/firmware_extract_rust.cpp
-        src/steam_vdf.cpp src/steam_vdf_rust.cpp
+        src/steam_vdf.cpp src/steam_vdf_rust.cpp src/steam_achievements.cpp
         src/gtf_decode.cpp src/edge_decode.cpp src/image_subtitles.cpp src/qrc.cpp src/rco_parse.cpp src/image_decode_rust.cpp)
     target_include_directories(xmb-firmware-rust-parity-tests PRIVATE src)
-    target_compile_definitions(xmb-firmware-rust-parity-tests PRIVATE XMB_FIRMWARE_NO_EMBEDDED_KEYS)
+    target_compile_definitions(xmb-firmware-rust-parity-tests PRIVATE XMB_FIRMWARE_NO_EMBEDDED_KEYS XMB_HAVE_RUST_STEAM_VDF)
     target_link_libraries(xmb-firmware-rust-parity-tests PRIVATE Qt6::Core Qt6::Gui ${XMB_ZLIB} xmb_firmware_crypto_rust)
     add_dependencies(xmb-firmware-rust-parity-tests xmb-rust-firmware-crypto)
     if(MSVC)

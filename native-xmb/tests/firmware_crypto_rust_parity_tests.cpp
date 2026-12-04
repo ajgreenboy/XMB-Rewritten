@@ -11,6 +11,7 @@
 #include "image_subtitles.h"
 #include "qrc.h"
 #include "rco_parse.h"
+#include "steam_achievements.h"
 #include "steam_vdf.h"
 #include "steam_vdf_rust.h"
 
@@ -1522,6 +1523,103 @@ int main(int argc, char** argv) {
         }
         std::printf("rco-parity: %d firmware RCO file(s) compared (%d English strings)%s\n", compared, strings,
                     compared ? "" : " - no local dev_flash, synthetic cases only");
+    }
+
+    // ---- 11. Valve binary KeyValues (`UserGameStats*.bin`, Phase 10) ----
+    {
+        auto bkvCstr = [](QByteArray& out, const char* s) { out.append(s).append('\0'); };
+        auto bkvI32 = [&](QByteArray& out, const char* k, qint32 v) {
+            out.append('\x02'); bkvCstr(out, k);
+            char raw[4]; qToLittleEndian(v, raw); out.append(raw, 4);
+        };
+        auto bkvF32 = [&](QByteArray& out, const char* k, float v) {
+            out.append('\x03'); bkvCstr(out, k);
+            char raw[4]; qToLittleEndian(std::bit_cast<quint32>(v), raw); out.append(raw, 4);
+        };
+        auto bkvU64 = [&](QByteArray& out, const char* k, quint64 v) {
+            out.append('\x07'); bkvCstr(out, k);
+            char raw[8]; qToLittleEndian(v, raw); out.append(raw, 8);
+        };
+        auto bkvI64 = [&](QByteArray& out, const char* k, qint64 v) {
+            out.append('\x0a'); bkvCstr(out, k);
+            char raw[8]; qToLittleEndian(v, raw); out.append(raw, 8);
+        };
+        std::function<bool(const xmb::KvNode&, const xmb::KvNode&)> kvEqual = [&](const xmb::KvNode& a, const xmb::KvNode& b) {
+            if (a.key != b.key || a.type != b.type || a.text != b.text || a.number != b.number) return false;
+            if (std::bit_cast<quint64>(a.real) != std::bit_cast<quint64>(b.real)) return false;
+            if (a.children.size() != b.children.size()) return false;
+            for (qsizetype i = 0; i < a.children.size(); ++i)
+                if (!kvEqual(a.children[i], b.children[i])) return false;
+            return true;
+        };
+
+        QByteArray allTypes;
+        allTypes.append('\x00'); bkvCstr(allTypes, "480");
+        allTypes.append('\x01'); bkvCstr(allTypes, "gamename"); bkvCstr(allTypes, "Spacewar");
+        bkvI32(allTypes, "neg", -42);
+        bkvF32(allTypes, "rate", -12.375f);
+        bkvU64(allTypes, "u64", 0xFEDCBA9876543210ULL);
+        bkvI64(allTypes, "i64", -9876543210123LL);
+        allTypes.append('\x0b'); // alternate end-of-block
+
+        QByteArray omitTopEnd = allTypes; // ends cleanly after 0x0b inner block
+
+        QByteArray deepOk;
+        for (int i = 0; i < 32; ++i) { deepOk.append('\x00'); bkvCstr(deepOk, "d"); }
+        for (int i = 0; i < 32; ++i) deepOk.append('\x08');
+
+        QByteArray deepFail;
+        for (int i = 0; i < 33; ++i) { deepFail.append('\x00'); bkvCstr(deepFail, "d"); }
+
+        struct BkvCase { QByteArray name; QByteArray bytes; bool expectOk; };
+        const QVector<BkvCase> bkvCases{
+            {"bkv-empty", QByteArray(), false},
+            {"bkv-all-types-0b", allTypes, true},
+            {"bkv-omit-top-end", omitTopEnd, true},
+            {"bkv-depth-32-ok", deepOk, true},
+            {"bkv-depth-33-fail", deepFail, false},
+            {"bkv-unterminated-str", QByteArray("\x01key\0val", 8), false},
+            {"bkv-short-i32", QByteArray("\x02k\0\x01\x02", 5), false},
+            {"bkv-short-i64", QByteArray("\x0ak\0\x01\x02\x03\x04", 7), false},
+            {"bkv-unknown-type", QByteArray("\x09k\0", 3), false},
+            {"bkv-unterminated-block", QByteArray("\x00k\0", 3), false},
+        };
+        const auto compareBkv = [&](const QByteArray& bytes, const QByteArray& label, const bool* expectedOk) {
+            xmb::KvNode cppRoot, rustRoot;
+            QString cppErr, rustErr;
+            const bool cppOk = xmb::parseBinaryKeyValuesCpp(bytes, cppRoot, &cppErr);
+            const bool rustOk = xmb::parseBinaryKeyValuesRust(bytes, rustRoot, &rustErr);
+            bool same = cppOk == rustOk && cppErr == rustErr;
+            if (expectedOk) same = same && cppOk == *expectedOk;
+            if (same && cppOk) same = kvEqual(cppRoot, rustRoot);
+            if (!same)
+                std::printf("  %s: cpp ok=%d \"%s\" / rust ok=%d \"%s\"\n",
+                            label.constData(), int(cppOk), qPrintable(cppErr), int(rustOk), qPrintable(rustErr));
+            check(same, label.constData());
+        };
+        for (const auto& c : bkvCases) compareBkv(c.bytes, c.name, &c.expectOk);
+
+        QStringList statsDirs;
+        if (qEnvironmentVariableIsSet("XMB_PARITY_STEAM_STATS"))
+            statsDirs << qEnvironmentVariable("XMB_PARITY_STEAM_STATS");
+        statsDirs << QStringLiteral("C:/Program Files (x86)/Steam/appcache/stats")
+                  << QStringLiteral("D:/Steam/appcache/stats")
+                  << QDir(QDir::homePath()).filePath(QStringLiteral(".local/share/Steam/appcache/stats"));
+        int binCompared = 0;
+        for (const QString& dirPath : statsDirs) {
+            const QDir dir(dirPath);
+            if (!dir.exists()) continue;
+            for (const QFileInfo& fi : dir.entryInfoList({QStringLiteral("UserGameStats*.bin")}, QDir::Files, QDir::Name)) {
+                if (fi.size() <= 0 || fi.size() > 8 * 1024 * 1024) continue;
+                QFile f(fi.absoluteFilePath());
+                if (!f.open(QIODevice::ReadOnly)) continue;
+                compareBkv(f.readAll(), QByteArray("bkv-real-") + fi.fileName().toUtf8(), nullptr);
+                if (++binCompared >= 20) break;
+            }
+            if (binCompared >= 20) break;
+        }
+        std::printf("bkv-parity: %d Steam stats .bin file(s) compared%s\n", binCompared,
+                    binCompared ? "" : " - none found locally, synthetic cases only");
     }
 
     std::printf("rust-edge-parity: %s (%d failures)\n", failures ? "FAIL" : "PASS", failures);

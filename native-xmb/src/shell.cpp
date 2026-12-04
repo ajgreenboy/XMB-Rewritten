@@ -2010,6 +2010,27 @@ void Shell::startSteamClientDownload(const QString& appId,const QString& title,b
         self->reloadSteamDownloads();
     });
 }
+void Shell::runSteamClientAction(const QString& consoleCommand,const QString& appId,const QString& title,const QString& toastText,int refreshDelayMs) {
+    bool numeric=false;appId.toULongLong(&numeric);
+    const QString exe=steamRoot_.isEmpty()?QString{}:QDir(steamRoot_).filePath(QStringLiteral("steam.exe"));
+    if(!numeric || consoleCommand.isEmpty() || exe.isEmpty() || !QFileInfo(exe).isFile()) {
+        showMessage(title,QObject::tr("Steam is not installed, so this action cannot be run."),MessageKind::Page);
+        emit changed();
+        return;
+    }
+    const bool started=QProcess::startDetached(exe,{consoleCommand,appId});
+    qInfo().noquote()<<QStringLiteral("steam: client command %1 app=%2 started=%3").arg(consoleCommand,appId).arg(started);
+    if(!started) {
+        showMessage(title,QObject::tr("Steam could not be asked to run %1.").arg(consoleCommand),MessageKind::Page);
+        emit changed();
+        return;
+    }
+    if(steamHideActive())armSteamSweep(15000);
+    else QTimer::singleShot(2500,this,[this]{if(!titleRunning())emit foregroundRequested(QStringLiteral("Steam opened its window"));});
+    if(!toastText.isEmpty())notify(title,toastText,QStringLiteral("tex_notification_info"));
+    QTimer::singleShot(3000,this,[this]{reloadSteamDownloads();});
+    if(refreshDelayMs>0)QTimer::singleShot(refreshDelayMs,this,&Shell::refreshContent);
+}
 void Shell::reloadSteamDownloads() {
     if(pages_.isEmpty() || !pages_.last().downloads)return;
     const QString title=pages_.last().title;
@@ -2593,7 +2614,16 @@ void Shell::importApps(const QString& file) {
 void Shell::refreshDiscordFriends(bool showErrors,bool force) {
     if(friendsRefreshing_ && !force)return;
     if(!discordFriends_.signedIn()) {
-        if(showErrors) { showFriendsErrors_=true;discordFriends_.signIn(); }
+        if(showErrors) {
+            if(kioskMode()) {
+                showMessage(tr("Discord Friends"),
+                    tr("Signing in to Discord opens a web browser and needs a keyboard and mouse once.\n\nUse Power > Exit to Desktop, sign in from the XMB desktop window, then return to kiosk mode."),
+                    MessageKind::Page);
+                emit changed();
+                return;
+            }
+            showFriendsErrors_=true;discordFriends_.signIn();
+        }
         return;
     }
     showFriendsErrors_=showErrors;friendsRefreshing_=true;discordFriendsError_=QStringLiteral("Refreshing Discord friends")+QChar(0x2026);rebuildFriends();emit changed();
@@ -3508,6 +3538,7 @@ void Shell::showConfirm(const QString& title,const QString& body,std::function<v
     if(dialogLog_)qInfo().noquote()<<"dialog: box show choices=yes choice=no";
 }
 void Shell::showErrorPage(const QString& title,const QString& cause,const QStringList& actions) {
+    interactionAudio_.play(InteractionAudio::Cue::Error);
     showMessage(title,cause,MessageKind::ErrorCode);
     messageActions_=actions;
 }
@@ -3985,20 +4016,20 @@ void Shell::activate() {
             openSteamStoreItemPage(entry.value,entry.title,entry.detail);
             break;
         }
-        // With SteamCMD set up and signed in, the XMB installs the game itself (audit/STEAMCMD.md); otherwise Steam
-        // owns the download: opening steam://install/<id> asks the client to install it.
-        if(steamCmdReady() && steamcmd::validAppId(entry.value)){steamCmdStartJob(entry.value,entry.title,0);break;}
-        // The running client installs it through its console command, with no install dialog to answer
-        // (audit/STEAM-CONTROLLER-INSTALL-DESIGN-2026-11-29.md); the URL hand-off stays for a Steam this build cannot find.
-        // XMB_STEAM_INSTALL_URL=1 forces the old hand-off.
-        if(qEnvironmentVariable("XMB_STEAM_INSTALL_URL")!=QLatin1String("1") && !steamRoot_.isEmpty()
-           && QFileInfo(QDir(steamRoot_).filePath(QStringLiteral("steam.exe"))).isFile()) {
+        // The running Steam client installs through its console command with no install dialog to answer
+        // (audit/STEAM-CONTROLLER-INSTALL-DESIGN-2026-11-29.md) and without kicking an active client session;
+        // SteamCMD is the fallback when the client is signed out/absent. XMB_STEAM_INSTALL_URL=1 forces the URI hand-off.
+        const QString steamExe=steamRoot_.isEmpty()?QString{}:QDir(steamRoot_).filePath(QStringLiteral("steam.exe"));
+        const bool haveClientExe=qEnvironmentVariable("XMB_STEAM_INSTALL_URL")!=QLatin1String("1")
+            && !steamExe.isEmpty() && QFileInfo(steamExe).isFile();
+        if(haveClientExe && (steamhide::readClientState(steamRegistryKeyPath()).signedIn() || !steamCmdReady())) {
             startSteamClientDownload(entry.value,entry.title,false);
             bool ok=false;
             const int delay=qEnvironmentVariableIntValue("XMB_INSTALL_REFRESH_MS",&ok);
             QTimer::singleShot(ok && delay>0 ? delay : 120000,this,&Shell::refreshContent);
             break;
         }
+        if(steamCmdReady() && steamcmd::validAppId(entry.value)){steamCmdStartJob(entry.value,entry.title,0);break;}
         if(!QDesktopServices::openUrl(QUrl(SteamOwned::installUrl(entry.value))))
             showMessage(entry.title,"Steam could not be asked to install this game.",MessageKind::Page);
         else {
@@ -4037,6 +4068,11 @@ void Shell::activate() {
         // tracked like a launched title (P6, audit/WEB-APPS.md). Everything else, and the fallback when no Chromium
         // browser is installed or the app says "window": "browser", is the OS default browser as before.
         if(launchWebApp(entry))break;
+        if(kioskMode() && (entry.value.startsWith(QLatin1String("http://"),Qt::CaseInsensitive)
+            || entry.value.startsWith(QLatin1String("https://"),Qt::CaseInsensitive))) {
+            showMessage(entry.title,tr("Opening %1 in a web browser needs a keyboard and mouse, which this system does not use.").arg(entry.value),MessageKind::Page);
+            break;
+        }
         if(!QDesktopServices::openUrl(QUrl(entry.value)))showMessage(entry.title,assets_.text("explore_plugin_full","msg_error_game_start_failure",tr("An error occurred during the start operation.")),MessageKind::Page);
         break;
     case Action::RefreshContent:refreshContent();break;
@@ -5504,7 +5540,20 @@ void Shell::optionsActivate() {
     case OptionCommand::SteamCmdJob: {
         const Entry row=entry;const int kind=option.index;
         resetOptions();
+        if(titleRunning()) {
+            interactionAudio_.play(InteractionAudio::Cue::Error);
+            showMessage(row.title,QObject::tr("Quit the running game before running SteamCMD."),MessageKind::Page);
+            emit changed();
+            break;
+        }
         interactionAudio_.play(InteractionAudio::Cue::Confirm);
+        if(steamhide::readClientState(steamRegistryKeyPath()).signedIn()) {
+            showConfirm(row.title,
+                QObject::tr("Steam is currently signed in on this PC. Running SteamCMD signs the Steam client out.\n\nContinue with SteamCMD anyway?"),
+                [this,appId=row.value,title=row.title,kind]{steamCmdStartJob(appId,title,kind);});
+            emit changed();
+            break;
+        }
         steamCmdStartJob(row.value,row.title,kind);
         break;
     }
@@ -5516,15 +5565,18 @@ void Shell::optionsActivate() {
         break;
     case OptionCommand::FriendProfile:
         resetOptions();
-        if(!entry.profileUrl.isEmpty() && !QDesktopServices::openUrl(QUrl(entry.profileUrl)))
-            showMessage(entry.title,QObject::tr("The profile page could not be opened."),MessageKind::Page);
         interactionAudio_.play(InteractionAudio::Cue::Confirm);
+        if(kioskMode() && !entry.profileUrl.isEmpty()) {
+            showMessage(entry.title,QObject::tr("Opening %1 in a web browser needs a keyboard and mouse, which this system does not use.").arg(entry.profileUrl),MessageKind::Page);
+        } else if(!entry.profileUrl.isEmpty() && !QDesktopServices::openUrl(QUrl(entry.profileUrl)))
+            showMessage(entry.title,QObject::tr("The profile page could not be opened."),MessageKind::Page);
         emit changed();
         break;
     case OptionCommand::FriendStatus:
     case OptionCommand::FriendComment:
         // Only reachable when the row is enabled (a real presence value); the panel closes on the friend's own status.
         resetOptions();
+        interactionAudio_.play(InteractionAudio::Cue::Confirm);
         showMessage(entry.title,entry.statusText.isEmpty()?(entry.presenceState?QObject::tr("Online"):QObject::tr("Offline")):entry.statusText,MessageKind::Page);
         emit changed();
         break;
@@ -5534,6 +5586,42 @@ void Shell::optionsActivate() {
         resetOptions();
         bool numeric=false;entry.value.toULongLong(&numeric);
         if(!numeric || option.index<0 || option.index>5)break;
+        const QString steamExe=steamRoot_.isEmpty()?QString{}:QDir(steamRoot_).filePath(QStringLiteral("steam.exe"));
+        const bool haveClientExe=qEnvironmentVariable("XMB_STEAM_INSTALL_URL")!=QLatin1String("1")
+            && !steamExe.isEmpty() && QFileInfo(steamExe).isFile();
+        if(option.index==3 || option.index==4) {
+            if(titleRunning()) {
+                interactionAudio_.play(InteractionAudio::Cue::Error);
+                showMessage(entry.title,
+                    option.index==3?QObject::tr("Quit the running game before verifying files.")
+                                   :QObject::tr("Quit the running game before uninstalling."),
+                    MessageKind::Page);
+                emit changed();
+                break;
+            }
+            if(haveClientExe) {
+                interactionAudio_.play(InteractionAudio::Cue::Confirm);
+                if(option.index==3) {
+                    runSteamClientAction(QStringLiteral("+app_start_validation"),entry.value,entry.title,
+                        QObject::tr("Asked Steam to verify %1.").arg(entry.title),0);
+                } else {
+                    showConfirm(entry.title,
+                        QObject::tr("Uninstall %1?\n\nThis removes the game's installed files from your Steam library.").arg(entry.title),
+                        [this,appId=entry.value,title=entry.title]{
+                            runSteamClientAction(QStringLiteral("+app_uninstall"),appId,title,
+                                QObject::tr("Asked Steam to uninstall %1.").arg(title),10000);
+                        });
+                }
+                emit changed();
+                break;
+            }
+        }
+        if(option.index==5 && haveClientExe) {
+            interactionAudio_.play(InteractionAudio::Cue::Confirm);
+            startSteamClientDownload(entry.value,entry.title,false);
+            emit changed();
+            break;
+        }
         const QUrl url(QString::fromLatin1(routes[option.index]).arg(entry.value));
         qInfo().noquote()<<"steam: hand-off"<<url.toString()<<"for"<<entry.title;
         if(QDesktopServices::openUrl(url))interactionAudio_.play(InteractionAudio::Cue::Confirm);

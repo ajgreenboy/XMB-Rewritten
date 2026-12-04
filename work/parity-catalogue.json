@@ -232,21 +232,21 @@
       "class": "icon-heavy",
       "pageModel": "native+xmbml",
       "xmbml": { "document": "category_friend.xml", "view": "root" },
-      "xmbmlNote": "The column is defined by category_friend.xml (six firmware rows); the native build rebuilds it as the Steam friends surface (Shell::rebuildFriends replaces the entries), so on this host the column shows the Steam rows instead of the firmware ones. That divergence is recorded here rather than asserted away.",
-      "native": { "reachable": "yes", "how": "RIGHT to the Friends column; rows are rebuilt from the Steam friends state" },
+      "xmbmlNote": "The column is defined by category_friend.xml (six firmware rows); the native build rebuilds it as the Discord friends surface (Shell::rebuildFriends appends Discord friend rows and actions), so on this host the column shows the Discord rows in addition to the firmware ones. That divergence is recorded here rather than asserted away.",
+      "native": { "reachable": "yes", "how": "RIGHT to the Friends column; rows are rebuilt from the Discord friends state" },
       "route": { "column": "friends" },
       "expect": {
         "category": "friends",
         "depth": 0,
         "pageKind": "root",
-        "catalogueHas": ["steam-friends:open", "steam-friends:refresh", "steam-friends:setup"]
+        "catalogueHas": ["discord-friends:open", "discord-friends:refresh", "discord-friends:setup"]
       },
       "regions": [
         { "name": "frame", "crop": [0, 0, 1920, 1080], "phaseVaries": true, "phaseVariesReason": "the ribbon is a live cloth simulation, so its phase never matches: two console frames of the same Game column a minute apart score frame SSIM 0.892, 0.70-0.80 inside y 360-720 (FIDELITY-BASELINE-2026-11-29.md section 10); the frame is gated outside the ribbon band (y 360-840) by the two regions below" },
         { "name": "frame above ribbon", "crop": [0, 0, 1920, 360], "required": true },
         { "name": "frame below ribbon", "crop": [0, 840, 1920, 240], "required": true },
         { "name": "category icon row", "crop": [0, 240, 1920, 120], "required": true },
-        { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Friends column is rowless because the console is signed out and offline; the native column draws its own Open Steam Friends row" }
+        { "name": "item label row", "crop": [400, 425, 800, 100], "required": true, "contentDiffers": true, "contentDiffersReason": "reference Friends column is rowless because the console is signed out and offline; the native column draws its own Discord Friends rows" }
       ]
     },
     {
@@ -280,11 +280,11 @@
         "category": "settings",
         "depth": 1,
         "entryId": "net_netlist",
-        "entryCount": 5,
+        "entryCount": 6,
         "pageKind": "page",
         "log": [{ "pattern": "settings: network segment page resolved 5 rows from category_sysconf\\.xml" }]
       },
-      "tierANote": "Row set: 5 firmware rows, no native-only row added (the firmware's own five). The values are not shown on this page in either build - each row opens its own page.",
+      "tierANote": "Row set: 5 firmware rows + 1 native API Keys row (appended in settings_menu.cpp). The values are not shown on this page in either build - each row opens its own page.",
       "regions": [
         { "name": "frame", "crop": [0, 0, 1920, 1080] },
         { "name": "page rows", "crop": [400, 380, 1000, 620], "required": true },
@@ -300,7 +300,7 @@
       "xmbmlNote": "The row is seg_network's first row (net_netlist). The depth-2 body has no XMBML view: the firmware builds the table at run time (SETTINGS-FIRMWARE.md 12.2), and this build answers the row with the D5 information page host::networkStatus reports - label/value rows built from the host's own network, not the console's 13 fixed rows.",
       "native": { "reachable": "yes", "how": "Settings column, Network Settings row, ENTER, then row 1 (Settings and Connection Status List), ENTER: the row opens the host's network status as a D5 information page" },
       "route": { "column": "settings", "stages": [{ "catalogueId": "network" }, { "rowIndex": 0 }] },
-      "expect": { "category": "settings", "depth": 1, "entryId": "net_netlist", "entryCount": 5, "pageKind": "page" },
+      "expect": { "category": "settings", "depth": 1, "entryId": "net_netlist", "entryCount": 6, "pageKind": "page" },
       "tierANote": "Page-scoped Tier A, like the OSK's: Shell::showMessage writes no sidecar field and no log line, so the assertions prove the Network Settings page and the focused row under it, not the information page itself (neither the firmware's 13 rows nor the host report is asserted). The firmware page is rules y 199 and y 879 with 13 label/value rows at pitch 40, labels right-aligned at x 939 and values left at x 979 (SETTINGS-FIRMWARE.md 12.2); the native page is the same D5 shape over the host's values.",
       "regions": [
         { "name": "frame", "crop": [0, 0, 1920, 1080] },
@@ -317,7 +317,7 @@
       "xmbmlNote": "The row is seg_network's fourth row (net_internet_test). The page itself is the firmware's string-only D4 message page (DIALOGS-FIRMWARE.md 2.5, CAPTURE-BATCH-2-2026-10-28.md 5.2: rules y 199 and y 879, message ink x 753-1163 y 530-546, back hint x 1155-1239 y 897-916, no code field, no focusable control), not an XMBML view.",
       "native": { "reachable": "yes", "how": "Settings column, Network Settings row, ENTER, then row 4 (Internet Connection Test), ENTER: the row answers with this build's own message page (Shell::activate Action::Unavailable), titled with the firmware row's title; no connection test runs" },
       "route": { "column": "settings", "stages": [{ "catalogueId": "network" }, { "rowIndex": 3 }] },
-      "expect": { "category": "settings", "depth": 1, "entryId": "net_internet_test", "entryCount": 5, "pageKind": "page" },
+      "expect": { "category": "settings", "depth": 1, "entryId": "net_internet_test", "entryCount": 6, "pageKind": "page" },
       "tierANote": "Page-scoped Tier A: the message has no dump field, so the assertions prove the page and the focused row, not the message. Content difference by construction: the firmware's body is `An Ethernet cable is not connected.` after a variable timeout (measured at 12 s, 15 s and 26 s across three runs), while this build draws its own `not available in the native recreation yet` explanation - no test runs and no firmware string is reproduced. The firmware body rect the regions frame is the measured one; the native body is at the shared message position, so Tier B on this state compares the surface shape, not the text.",
       "regions": [
         { "name": "frame", "crop": [0, 0, 1920, 1080] },
@@ -334,7 +334,7 @@
       "xmbmlNote": "The row is seg_network's third row (net_internet_setting). The page is the same D4 message page the console shows when a network-required title is launched (CAPTURE-BATCH-2-2026-10-28.md 5.1: title `Internet Connection Settings`, body `Adjust settings for connection to the Internet.` / `If making a wired connection, you must have an Ethernet cable connected.`, OK, X Enter / O Back, no code); not an XMBML view.",
       "native": { "reachable": "yes", "how": "Settings column, Network Settings row, ENTER, then row 3 (Internet Connection Settings), ENTER: the row answers with this build's own message page (Shell::activate Action::Unavailable), titled with the firmware row's title" },
       "route": { "column": "settings", "stages": [{ "catalogueId": "network" }, { "rowIndex": 2 }] },
-      "expect": { "category": "settings", "depth": 1, "entryId": "net_internet_setting", "entryCount": 5, "pageKind": "page" },
+      "expect": { "category": "settings", "depth": 1, "entryId": "net_internet_setting", "entryCount": 6, "pageKind": "page" },
       "tierANote": "Page-scoped Tier A (the message has no dump field). Content difference by construction: the firmware body is the two-line connection advice, this build's is its own unavailable explanation, and no connection-setting flow runs. The batch's `depth2/ics-page-01.png` is the same page reached from the Network Settings row, so it is the right reference for this state rather than for a separate one. The body region is the frame's own ink box (checked on `error/icp-page-rest.png`: two left-aligned lines at x about 528-1390, y about 485-525), not a measured constant.",
       "regions": [
         { "name": "frame", "crop": [0, 0, 1920, 1080] },
@@ -374,18 +374,18 @@
       "class": "composite",
       "pageModel": "native",
       "xmbml": null,
-      "xmbmlNote": "No XMBML view: the choice page is sysconf_plugin's page_theme_config_theme, an empty Page in the RCO (0 children), so the plugin builds the list at run time (SETTINGS-FIRMWARE.md 9.3f/12.4a). The four labels this build draws are the captured ones (lists/theme-list-rest.png): Install, Original, Classic, Air Paint.",
+      "xmbmlNote": "No XMBML view: the choice page is sysconf_plugin's page_theme_config_theme, an empty Page in the RCO (0 children), so the list is built at run time from the theme files on disk (Shell::openChoices + View::choiceBandFor): Install, Original, and any .p3t files under dev_flash/theme (Air Paint here, 3 items total).",
       "native": { "reachable": "yes", "how": "Theme Settings page, Theme row, ENTER: the choice band opens over the dimmed page" },
       "route": { "column": "settings", "stages": [{ "catalogueId": "theme" }, { "rowIndex": 0 }] },
       "expect": {
         "category": "settings",
         "depth": 2,
         "entryId": "appearance/theme/1",
-        "entryCount": 2,
+        "entryCount": 3,
         "pageKind": "page",
-        "log": [{ "pattern": "view: settings choice band appearance/theme -> 4 items from capture" }]
+        "log": [{ "pattern": "view: settings choice band appearance/theme -> 3 items from capture" }]
       },
-      "tierANote": "Two different row counts, both true: the choice page the shell pushes carries this build's own two-item model (Install, Original), and the view draws the firmware's captured four over it - so the sidecar's entryCount is 2 while the band log says 4 items from capture. The focus lands on Original (index 1) because Original is the current theme and openChoices starts on the stored value, so the assertion names appearance/theme/1 rather than the first row. The branch that draws a firmware band needs a list whose source is rco or capture; Theme is one of the four on this page that qualifies. The band's own extent is measured (left border x 1324, geometric zero about x 1744, item text left 1341, rows 261/494/532/576), which is what the regions frame.",
+      "tierANote": "Install, Original, and the firmware .p3t themes discovered under dev_flash/theme (Air Paint -> 3 rows total in both the shell model and View::choiceBandFor). The focus lands on Original (index 1) because Original is the current theme and openChoices starts on the stored value, so the assertion names appearance/theme/1. The band's own extent is measured (left border x 1324, geometric zero about x 1744, item text left 1341, rows 261/494/532/576), which is what the regions frame.",
       "regions": [
         { "name": "frame", "crop": [0, 0, 1920, 1080] },
         { "name": "band column", "crop": [1324, 0, 420, 1080], "required": true },
@@ -689,7 +689,7 @@
       "route": {
         "column": "video",
         "stages": [{ "catalogueId": "library" }],
-        "preGrab": ["TRIANGLE", "wait", "wait", "wait"]
+        "preGrab": ["DOWN", "wait", "TRIANGLE", "wait", "wait", "wait"]
       },
       "expect": {
         "category": "video",

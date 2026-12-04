@@ -1,6 +1,6 @@
 # Rust hardening design: the untrusted edge
 
-Status: **Phases 1–9 implemented** (`native-xmb/rust-edge/` Cargo workspace: `firmware-crypto`, `firmware-extract`, `steam-vdf`, `image-decode` [GTF, DDS, TGA, GIM `.GIM1.00`, VAG `.vag`/`VAGp` ADPCM audio, Sony CXML `QRCC`/`QRCF` and `P3TF`/`RAFO`/`_RAF` containers, PS3 RCO resource containers, `PARAM.SFO` `\0PSF` metadata, Edge, Blu-ray PGS, DVD VobSub], unified into `xmb-rust-edge` staticlib behind `-DXMB_RUST_FIRMWARE_CRYPTO=ON` and `-DXMB_USE_RUST_EDGE=ON`, enabled by default in `native-xmb/build.ps1` and Linux release builds).
+Status: **Phases 1–10 implemented** (`native-xmb/rust-edge/` Cargo workspace: `firmware-crypto`, `firmware-extract`, `steam-vdf` [text `.vdf`/`.acf` + Valve binary KeyValues `UserGameStats*.bin`], `image-decode` [GTF, DDS, TGA, GIM `.GIM1.00`, VAG `.vag`/`VAGp` ADPCM audio, Sony CXML `QRCC`/`QRCF` and `P3TF`/`RAFO`/`_RAF` containers, PS3 RCO resource containers, `PARAM.SFO` `\0PSF` metadata, Edge, Blu-ray PGS, DVD VobSub], unified into `xmb-rust-edge` staticlib behind `-DXMB_RUST_FIRMWARE_CRYPTO=ON` and `-DXMB_USE_RUST_EDGE=ON`, enabled by default in `native-xmb/build.ps1` and Linux release builds).
 
 ## 1. What this is and what it is not
 
@@ -214,3 +214,16 @@ Choices settled and verified for Phases 1–3:
    archives in process. Extraction is delegated to the system `tar` / 7-Zip, and the file left is
    `findGameExecutable(s)` (a directory walk). `file_ops.cpp` copies and recycles files the user already owns and parses
    no foreign format. There is no in-process archive parser left to move.
+
+## 11. Phase 10 record — Valve binary KeyValues (`v0.9.9`)
+
+1. **`steam-vdf/src/bkv.rs` (`parse_binary`, `encode_bkv`, `#![forbid(unsafe_code)]`):**
+   - Mirrors `KvReader` in `src/steam_achievements.cpp` (`UserGameStatsSchema_<appid>.bin` and
+     `UserGameStats_<accountid>_<appid>.bin`), preserving exact bounds (`MAX_KV_DEPTH = 32`, `MAX_KV_NODES = 200_000`),
+     all 6 value tags (`0x00` block closed by `0x08`/`0x0b` or EOF at top level, `0x01` UTF-8 cstring, `0x02` `i32`,
+     `0x03` raw IEEE-754 `u32` bits, `0x07` `u64`, `0x0a` `i64`), and exact error strings.
+   - Exported via `svdf_parse_binary` (`ffi.rs` / `steam_vdf_abi.h`) with `catch_unwind` and caller-freed owned
+     wire buffer (`svdf_free_buffer`), wired into `xmb::parseBinaryKeyValues` (`steam_achievements.cpp`) behind
+     `XMB_USE_RUST_EDGE` (with `parseBinaryKeyValuesCpp` retained for parity testing and non-Rust builds).
+   - Verified by Section 11 in `tests/firmware_crypto_rust_parity_tests.cpp` across all synthetic types/limits/errors
+     plus local `Steam/appcache/stats/*.bin` schemas and stats files when present.

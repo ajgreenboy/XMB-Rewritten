@@ -1000,6 +1000,11 @@ void Shell::activateReleaseJob(const Entry& entry) {
     } else if(entry.value==QLatin1String("folder")) {
         if(job->result.archive.isEmpty())return;
         const QString folder = QFileInfo(job->result.archive).absolutePath();
+        if(kioskMode()) {
+            showMessage(tr("Downloads"),tr("Download folder: %1\n\nOpening File Explorer needs a keyboard and mouse, which this system does not use.").arg(QDir::toNativeSeparators(folder)),MessageKind::Page);
+            emit changed();
+            return;
+        }
         if(!QDesktopServices::openUrl(QUrl::fromLocalFile(folder))) {
             showMessage(tr("Downloads"),tr("Could not open the download folder."),MessageKind::Page);
         }

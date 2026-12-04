@@ -5,6 +5,7 @@
 #include "controller_mode.h"
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
 
 namespace xmb {
 
@@ -58,6 +59,13 @@ void Shell::activateControllerDriver(const Entry& entry) {
     const auto& pin=controller::pinnedInstaller();
     if(path.isEmpty()) {
         showMessage(entry.title,tr("This build has no bundled controller driver installer (drivers\\%1 is missing). A packaged release carries it.").arg(pin.fileName),MessageKind::Page);
+        return;
+    }
+    if(kioskMode()) {
+        showMessage(entry.title,
+            tr("Installing the controller driver requires a Windows administrator prompt and a keyboard or mouse.\n\nUse Power > Exit to Desktop once, run %1 from the XMB folder, then return to the XMB.")
+                .arg(QDir::toNativeSeparators(path)),
+            MessageKind::Page);
         return;
     }
     showConfirm(entry.title,

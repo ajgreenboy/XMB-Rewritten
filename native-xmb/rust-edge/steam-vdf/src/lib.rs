@@ -2,5 +2,6 @@
 //!
 //! Zero `unsafe` in the parser; `unsafe` is confined to the thin C ABI boundary in `ffi.rs`.
 
+pub mod bkv;
 pub mod ffi;
 pub mod vdf;

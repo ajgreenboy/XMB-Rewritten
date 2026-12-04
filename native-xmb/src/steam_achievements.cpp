@@ -1,5 +1,9 @@
 #include "steam_achievements.h"
 
+#if defined(XMB_USE_RUST_EDGE) || defined(XMB_HAVE_RUST_STEAM_VDF)
+#include "steam_vdf_abi.h"
+#endif
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -154,7 +158,128 @@ qint64 KvNode::integer() const {
     return 0;
 }
 
-bool parseBinaryKeyValues(const QByteArray& bytes, KvNode& root, QString* error) {
+#if defined(XMB_USE_RUST_EDGE) || defined(XMB_HAVE_RUST_STEAM_VDF)
+namespace {
+struct BkvBufferGuard {
+    uint8_t* ptr = nullptr;
+    size_t len = 0;
+    ~BkvBufferGuard() {
+        if (ptr) svdf_free_buffer(ptr, len);
+    }
+};
+
+QString bkvLastError() {
+    const size_t len = svdf_last_error(nullptr, 0);
+    if (len == 0) return QStringLiteral("Rust binary KeyValues parser failed");
+    QByteArray utf8(static_cast<qsizetype>(std::min<size_t>(len, 4096)), Qt::Uninitialized);
+    const size_t copied = svdf_last_error(reinterpret_cast<uint8_t*>(utf8.data()), static_cast<size_t>(utf8.size()));
+    utf8.truncate(static_cast<qsizetype>(copied));
+    return QString::fromUtf8(utf8);
+}
+
+bool unpackBkvNode(const uint8_t* data, size_t size, size_t& pos, KvNode& out, int depth) {
+    if (depth > 64 || pos >= size) return false;
+    const uint8_t kind = data[pos++];
+    if (pos + 4 > size) return false;
+    const uint32_t keyLen = qFromLittleEndian<uint32_t>(data + pos);
+    pos += 4;
+    if (keyLen > size - pos) return false;
+    out.key = QString::fromUtf8(reinterpret_cast<const char*>(data + pos), static_cast<qsizetype>(keyLen));
+    pos += keyLen;
+    switch (kind) {
+    case 0: {
+        out.type = KvNode::Type::Block;
+        if (pos + 4 > size) return false;
+        const uint32_t childCount = qFromLittleEndian<uint32_t>(data + pos);
+        pos += 4;
+        out.children.reserve(static_cast<qsizetype>(std::min<uint32_t>(childCount, 32768)));
+        for (uint32_t i = 0; i < childCount; ++i) {
+            KvNode child;
+            if (!unpackBkvNode(data, size, pos, child, depth + 1)) return false;
+            out.children.push_back(std::move(child));
+        }
+        return true;
+    }
+    case 1: {
+        out.type = KvNode::Type::String;
+        if (pos + 4 > size) return false;
+        const uint32_t valLen = qFromLittleEndian<uint32_t>(data + pos);
+        pos += 4;
+        if (valLen > size - pos) return false;
+        out.text = QString::fromUtf8(reinterpret_cast<const char*>(data + pos), static_cast<qsizetype>(valLen));
+        pos += valLen;
+        return true;
+    }
+    case 2:
+        out.type = KvNode::Type::Int32;
+        if (pos + 4 > size) return false;
+        out.number = qFromLittleEndian<qint32>(data + pos);
+        pos += 4;
+        return true;
+    case 3: {
+        out.type = KvNode::Type::Float32;
+        if (pos + 4 > size) return false;
+        const quint32 raw = qFromLittleEndian<quint32>(data + pos);
+        pos += 4;
+        float f = 0;
+        std::memcpy(&f, &raw, 4);
+        out.real = f;
+        return true;
+    }
+    case 4:
+        out.type = KvNode::Type::UInt64;
+        if (pos + 8 > size) return false;
+        out.number = qint64(qFromLittleEndian<quint64>(data + pos));
+        pos += 8;
+        return true;
+    case 5:
+        out.type = KvNode::Type::Int64;
+        if (pos + 8 > size) return false;
+        out.number = qFromLittleEndian<qint64>(data + pos);
+        pos += 8;
+        return true;
+    default:
+        return false;
+    }
+}
+} // namespace
+
+bool parseBinaryKeyValuesRust(const QByteArray& bytes, KvNode& root, QString* error) {
+    root = {};
+    BkvBufferGuard guard;
+    const auto* ptr = bytes.isEmpty() ? nullptr : reinterpret_cast<const uint8_t*>(bytes.constData());
+    const int rc = svdf_parse_binary(ptr, static_cast<size_t>(bytes.size()), &guard.ptr, &guard.len);
+    if (rc != 0) {
+        if (error) *error = bkvLastError();
+        return false;
+    }
+    if (!guard.ptr || guard.len < 4) {
+        if (error) *error = QStringLiteral("corrupt Rust binary KeyValues buffer");
+        return false;
+    }
+    size_t pos = 0;
+    const uint32_t count = qFromLittleEndian<uint32_t>(guard.ptr);
+    pos += 4;
+    root.children.reserve(static_cast<qsizetype>(std::min<uint32_t>(count, 32768)));
+    for (uint32_t i = 0; i < count; ++i) {
+        KvNode child;
+        if (!unpackBkvNode(guard.ptr, guard.len, pos, child, 0)) {
+            root = {};
+            if (error) *error = QStringLiteral("corrupt Rust binary KeyValues payload");
+            return false;
+        }
+        root.children.push_back(std::move(child));
+    }
+    if (pos != guard.len) {
+        root = {};
+        if (error) *error = QStringLiteral("trailing bytes in Rust binary KeyValues buffer");
+        return false;
+    }
+    return true;
+}
+#endif
+
+bool parseBinaryKeyValuesCpp(const QByteArray& bytes, KvNode& root, QString* error) {
     root = {};
     KvReader reader{bytes};
     const bool ok = !bytes.isEmpty() && reader.block(root.children, 0, true);
@@ -163,6 +288,14 @@ bool parseBinaryKeyValues(const QByteArray& bytes, KvNode& root, QString* error)
         if (error) *error = bytes.isEmpty() ? QStringLiteral("empty") : reader.error;
     }
     return ok;
+}
+
+bool parseBinaryKeyValues(const QByteArray& bytes, KvNode& root, QString* error) {
+#ifdef XMB_USE_RUST_EDGE
+    return parseBinaryKeyValuesRust(bytes, root, error);
+#else
+    return parseBinaryKeyValuesCpp(bytes, root, error);
+#endif
 }
 
 QChar steamAchievementGrade(double globalPercent) {

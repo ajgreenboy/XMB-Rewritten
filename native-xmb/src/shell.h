@@ -1525,6 +1525,10 @@ private:
     // Asks the running Steam client to start or resume one title's download with its console command
     // `steam.exe +app_install <id>` (audit/STEAM-CLI.md), then re-reads the queue to say whether it moved.
     void startSteamClientDownload(const QString& appId,const QString& title,bool resume);
+    // Sends a controller-first Steam console command (`+app_start_validation`, `+app_uninstall`, etc.)
+    // to the running client without opening interactive confirmation dialogs or leaving Steam in front.
+    void runSteamClientAction(const QString& consoleCommand,const QString& appId,const QString& title,
+                              const QString& toastText,int refreshDelayMs=0);
     QHash<QString,QString> steamDownloadStates_;   // download page row app id -> SteamDownload::state
     void reloadSteamDownloads();
     void pollSteamDownloadsBackground();
