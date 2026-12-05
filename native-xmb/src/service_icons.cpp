@@ -244,12 +244,14 @@ void loadHomeAssistant(QNetworkAccessManager* network, const QUrl& server, const
 
 extern const unsigned char jellyfinPng[];extern const unsigned int jellyfinPngSize;   // jellyfin_icon_data.cpp
 const QImage& jellyfin() {
-    // The user's own server's icon once fetched, else Jellyfin's embedded official icon, else the drawn mark.
+    // Jellyfin's embedded official icon first: it is the transparent mark, so it sits on the XMB like the firmware icons
+    // around it. The server's own icon is its web client's touch icon, which is opaque by design (a dark square behind
+    // the mark), so it is only the fallback for a build whose embedded copy failed to decode; then the drawn mark.
     static const QImage embedded = [] {
         QImage image;image.loadFromData(jellyfinPng, jellyfinPngSize, "PNG");
         return image.isNull() ? QImage() : squared(image);
     }();
-    return !jellyfinIcon.isNull() ? jellyfinIcon : !embedded.isNull() ? embedded : glyphs::jellyfinLogo();
+    return !embedded.isNull() ? embedded : !jellyfinIcon.isNull() ? jellyfinIcon : glyphs::jellyfinLogo();
 }
 
 void loadJellyfin(QNetworkAccessManager* network, const QUrl& server, const QString& cacheFile, std::function<void()> done) {

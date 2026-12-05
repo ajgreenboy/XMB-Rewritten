@@ -1,10 +1,27 @@
 # Jellyfin icon
 
 The Jellyfin rows (TV/Video Services > Jellyfin, Music > Jellyfin Music), the Set Up Jellyfin page and its server rows
-show Jellyfin's own icon: the user's server icon when it has been fetched, otherwise a 256x256 PNG embedded in
-`src/jellyfin_icon_data.cpp` (no runtime download), wired through `serviceIcons::jellyfin()` the same way as the Home
-Assistant icon (see HOME-SERVICES.md). It is drawn through the same DPI-scaled icon path, so it stays crisp at 4K.
-Generic action rows (Sign Out, Search, More, library and folder glyphs) keep their firmware icons on purpose.
+show Jellyfin's own icon: the transparent 256x256 PNG embedded in `src/jellyfin_icon_data.cpp` (no runtime
+download), wired through `serviceIcons::jellyfin()` the same way as the Home Assistant icon (see HOME-SERVICES.md). It is
+drawn through the same DPI-scaled icon path, so it stays crisp at 4K. The server's own icon (its web client's touch icon)
+is still fetched and cached, but it is only a fallback: a touch icon is opaque by design, and drawn on the XMB it showed as
+a dark square tile behind the mark.
+
+## Rows inside the Jellyfin pages
+
+Rows the server has no picture for use firmware icons, never drawn glyphs (`src/jellyfin_icons.h`), so a theme restyles
+them like every other row:
+
+| Rows | Firmware icon |
+|---|---|
+| Continue Watching, Next Up, Favourites, Latest in ..., each library, More..., the Music nodes | `explore_plugin_full/item_tex_plain_folder` (the folder the Video and Music columns use) |
+| Playlists | `explore_category_music/tex_playlist` |
+| Search Jellyfin, Search Again, Search Music | `explore_category_network/tex_kensaku` |
+| Sign Out of Jellyfin | `explore_category_video/tex_quit` |
+
+A library row is the folder only: the server's library picture is no longer fetched, because Jellyfin generates it as a
+collage with the library name printed across it. Series, seasons, collections, films, episodes and albums still show their
+posters and covers. The Set Up Jellyfin page keeps its status glyphs.
 
 ## Source
 

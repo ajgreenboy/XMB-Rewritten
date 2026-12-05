@@ -1,6 +1,7 @@
 #include "shell.h"
 #include "assets.h"
 #include "glyphs.h"
+#include "jellyfin_icons.h"
 #include "media_controls.h"
 #include <QMediaPlayer>
 #include <QDir>
@@ -8,13 +9,12 @@
 #include <QUrl>
 #include <algorithm>
 namespace xmb {
+namespace ji=jellyfinicons;
 namespace {
 Entry jfEntry(QString id,QString title,Action action,QString value={},bool folder=false) {
     Entry e;e.id=std::move(id);e.title=std::move(title);e.action=action;e.value=std::move(value);
     e.container="explore_plugin_full";e.texture=folder?"item_tex_plain_folder":"tex_video";return e;
 }
-// A drawn icon for a row the server has no picture for.
-Entry withGlyph(Entry e,const QImage& icon){if(!icon.isNull()){e.artwork=icon;e.iconSized=true;}return e;}
 bool sameService(QUrl a,QUrl b){return a.adjusted(QUrl::StripTrailingSlash|QUrl::NormalizePathSegments)==b.adjusted(QUrl::StripTrailingSlash|QUrl::NormalizePathSegments);}
 bool playable(const QString& type){return QStringList{"Movie","Episode","Video","MusicVideo","Audio","Trailer","Recording"}.contains(type);}
 // Posters are fetched for the rows a page can show without scrolling far. One request per row per
@@ -141,22 +141,22 @@ void Shell::initJellyfin() {
         int musicLibraries=0;
         // The server's own home lists lead the libraries page: what is half watched and what comes next.
         if(page.jellyfinViews) {
-            auto resume=withGlyph(jfEntry("jellyfin:home-resume",tr("Continue Watching"),Action::JellyfinFolder,"home:resume",true),glyphs::play());
+            auto resume=ji::withIcon(jfEntry("jellyfin:home-resume",tr("Continue Watching"),Action::JellyfinFolder,"home:resume",true),ji::folder);
             resume.detail=tr("Titles you started on any Jellyfin device, at the server's saved position.");
             if(resume.id==selected)page.selection=int(page.entries.size());
             page.entries.push_back(std::move(resume));
-            auto next=withGlyph(jfEntry("jellyfin:home-nextup",tr("Next Up"),Action::JellyfinFolder,"home:nextup",true),glyphs::check());
+            auto next=ji::withIcon(jfEntry("jellyfin:home-nextup",tr("Next Up"),Action::JellyfinFolder,"home:nextup",true),ji::folder);
             next.detail=tr("The next episode of every show you are watching.");
             if(next.id==selected)page.selection=int(page.entries.size());
             page.entries.push_back(std::move(next));
-            auto favorites=withGlyph(jfEntry("jellyfin:home-favorites",tr("Favourites"),Action::JellyfinFolder,"home:favorites",true),glyphs::likedSongs());
+            auto favorites=ji::withIcon(jfEntry("jellyfin:home-favorites",tr("Favourites"),Action::JellyfinFolder,"home:favorites",true),ji::folder);
             favorites.detail=tr("Titles you flagged as favourites on the server.");
             if(favorites.id==selected)page.selection=int(page.entries.size());
             page.entries.push_back(std::move(favorites));
             // One Latest row per video library: its newest additions, from the server's own list.
             for(const auto& view:result.items) {
                 if(!jfplayer::latestEligible(view.collectionType) || view.collectionType==QLatin1String("music"))continue;
-                auto latest=withGlyph(jfEntry("jellyfin:home-latest:"+view.id,tr("Latest in %1").arg(view.title),Action::JellyfinFolder,"home:latest:"+view.id,true),glyphs::library(view.collectionType));
+                auto latest=ji::withIcon(jfEntry("jellyfin:home-latest:"+view.id,tr("Latest in %1").arg(view.title),Action::JellyfinFolder,"home:latest:"+view.id,true),ji::library(view.collectionType));
                 latest.detail=tr("The newest additions to %1.").arg(view.title);
                 if(latest.id==selected)page.selection=int(page.entries.size());
                 page.entries.push_back(std::move(latest));
@@ -180,10 +180,11 @@ void Shell::initJellyfin() {
                 const QString place=media.seasonNumber>0 && media.episodeNumber>0?QStringLiteral(" S%1E%2").arg(media.seasonNumber).arg(media.episodeNumber):QString{};
                 e.title=QStringLiteral("%1%2 - %3").arg(media.seriesName,place,media.title);
             }
-            // A library wears its kind's glyph until (unless) the server's own library picture arrives.
-            if(page.jellyfinViews)e=withGlyph(std::move(e),glyphs::library(media.collectionType));
-            // Folders (libraries, series, seasons, albums) fetch their poster as items do.
-            if(folder && !media.primaryTag.isEmpty() && posters<ArtworkRowsPerPage) {
+            // A library is a firmware folder of its kind. Its server picture is not fetched: Jellyfin generates it with the
+            // library name printed across it, which reads as a screenshot next to the firmware icons around it.
+            if(page.jellyfinViews)e=ji::withIcon(std::move(e),ji::library(media.collectionType));
+            // Folders (series, seasons, collections) fetch their poster as items do.
+            if(folder && !page.jellyfinViews && !media.primaryTag.isEmpty() && posters<ArtworkRowsPerPage) {
                 ++posters;
                 jellyfin_.artwork(media.id,media.primaryTag,false);
             }
@@ -197,17 +198,17 @@ void Shell::initJellyfin() {
         }
         if(page.jellyfinViews){jellyfinMusicLibraries_=musicLibraries;refreshJellyfinMusicRow();}
         const qint64 next=qint64(page.jellyfinStart)+result.items.size();
-        if(!page.jellyfinViews && !result.items.empty() && next<result.total && next<=1000000){auto more=withGlyph(jfEntry("jellyfin:more","More...",Action::JellyfinMore,page.jellyfinParent,true),glyphs::more());more.option=int(next);more.detail=page.title;page.entries.push_back(std::move(more));}
+        if(!page.jellyfinViews && !result.items.empty() && next<result.total && next<=1000000){auto more=ji::withIcon(jfEntry("jellyfin:more","More...",Action::JellyfinMore,page.jellyfinParent,true),ji::folder);more.option=int(next);more.detail=page.title;page.entries.push_back(std::move(more));}
         if(page.jellyfinSearch) {
-            auto again=withGlyph(jfEntry("jellyfin:search",tr("Search Again"),Action::JellyfinSearch),glyphs::search());
+            auto again=ji::withIcon(jfEntry("jellyfin:search",tr("Search Again"),Action::JellyfinSearch),ji::search);
             again.detail=tr("Type another title, episode or album name.");
             page.entries.push_back(std::move(again));
         }
         if(page.jellyfinViews) {
-            auto search=withGlyph(jfEntry("jellyfin:search",tr("Search Jellyfin"),Action::JellyfinSearch),glyphs::search());
+            auto search=ji::withIcon(jfEntry("jellyfin:search",tr("Search Jellyfin"),Action::JellyfinSearch),ji::search);
             search.detail=tr("Type a title, an episode or an album name to search the server.");
             page.entries.push_back(std::move(search));
-            auto out=withGlyph(jfEntry("jellyfin:signout","Sign Out of Jellyfin",Action::JellyfinSignOut),glyphs::signOut());page.entries.push_back(std::move(out));
+            auto out=ji::withIcon(jfEntry("jellyfin:signout","Sign Out of Jellyfin",Action::JellyfinSignOut),ji::signOut);page.entries.push_back(std::move(out));
         }
         if(page.entries.empty())status_=page.jellyfinSearch?"No Jellyfin items match that search.":
             page.jellyfinHome==QLatin1String("resume")?"Nothing to continue watching on Jellyfin.":

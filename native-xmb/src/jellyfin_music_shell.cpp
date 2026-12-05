@@ -15,6 +15,7 @@
 #include "shell.h"
 #include "assets.h"
 #include "glyphs.h"
+#include "jellyfin_icons.h"
 #include "service_icons.h"
 #include "media_controls.h"
 #include "jellyfin_player.h"
@@ -24,6 +25,7 @@
 #include <algorithm>
 
 namespace xmb {
+namespace ji=jellyfinicons;
 namespace {
 bool sameServer(QUrl a,QUrl b){return a.adjusted(QUrl::StripTrailingSlash|QUrl::NormalizePathSegments)==b.adjusted(QUrl::StripTrailingSlash|QUrl::NormalizePathSegments);}
 constexpr int CoversPerPage=60;
@@ -34,7 +36,6 @@ Entry musicRow(QString id,QString title,Action action,QString value={},QString k
     e.container=QStringLiteral("explore_plugin_full");e.texture=QStringLiteral("item_tex_plain_folder");e.source=QStringLiteral("native");
     return e;
 }
-Entry withMark(Entry e,const QImage& icon){if(!icon.isNull()){e.artwork=icon;e.iconSized=true;}return e;}
 // A cover is square in the icon box: the middle of the picture, scaled to the box the Spotify rows use.
 QImage squareCover(const QImage& image) {
     if(image.isNull())return {};
@@ -132,21 +133,20 @@ void Shell::loadJellyfinMusicPage(const QString& kind,const QString& id,const QS
 }
 QVector<Entry> Shell::jellyfinMusicRootRows(const QString& library) {
     QVector<Entry> rows;
-    const auto node=[&](const QString& id,const QString& title,const QString& kind,const QString& detail,const QImage& mark){
-        auto e=withMark(musicRow(QStringLiteral("jfm:")+id,title,Action::JellyfinMusicNode,{},kind,library,detail),mark);
-        e.texture=QStringLiteral("tex_music");rows.push_back(std::move(e));
+    const auto node=[&](const QString& id,const QString& title,const QString& kind,const QString& detail,ji::Icon icon){
+        rows.push_back(ji::withIcon(musicRow(QStringLiteral("jfm:")+id,title,Action::JellyfinMusicNode,{},kind,library,detail),icon));
     };
-    node(QStringLiteral("artists"),tr("Artists"),QStringLiteral("artists"),tr("Album artists, A to Z"),glyphs::library(QStringLiteral("music")));
-    node(QStringLiteral("albums"),tr("Albums"),QStringLiteral("albums"),tr("Every album, A to Z"),glyphs::library(QStringLiteral("music")));
-    node(QStringLiteral("playlists"),assets_.text("explore_plugin_full","msg_playlists",tr("Playlists")),QStringLiteral("playlists"),tr("Your audio playlists"),glyphs::library(QStringLiteral("playlists")));
-    node(QStringLiteral("songs"),tr("Songs"),QStringLiteral("songs"),tr("Every song, A to Z"),glyphs::library(QStringLiteral("music")));
-    node(QStringLiteral("favorites"),tr("Favourites"),QStringLiteral("favorites"),tr("Songs and albums you flagged"),glyphs::likedSongs());
-    node(QStringLiteral("played"),assets_.text("explore_plugin_full","msg_start_date_f",tr("Recently Played")),QStringLiteral("played"),tr("Songs you played last, newest first"),glyphs::library(QStringLiteral("music")));
-    node(QStringLiteral("mostplayed"),tr("Most Played"),QStringLiteral("mostplayed"),tr("Songs by how often you played them"),glyphs::library(QStringLiteral("music")));
-    node(QStringLiteral("recent"),tr("Recently Added"),QStringLiteral("recent"),tr("Newest albums first"),glyphs::library(QStringLiteral("music")));
-    node(QStringLiteral("random"),tr("Random Albums"),QStringLiteral("random"),tr("Fifty albums, drawn fresh each time"),glyphs::library(QStringLiteral("music")));
-    node(QStringLiteral("search"),tr("Search Music"),QStringLiteral("searchbox"),tr("Type an artist, an album or a song"),glyphs::search());
-    rows.push_back(withMark(musicRow(QStringLiteral("jellyfin:signout"),QStringLiteral("Sign Out of Jellyfin"),Action::JellyfinSignOut),glyphs::signOut()));
+    node(QStringLiteral("artists"),tr("Artists"),QStringLiteral("artists"),tr("Album artists, A to Z"),ji::folder);
+    node(QStringLiteral("albums"),tr("Albums"),QStringLiteral("albums"),tr("Every album, A to Z"),ji::folder);
+    node(QStringLiteral("playlists"),assets_.text("explore_plugin_full","msg_playlists",tr("Playlists")),QStringLiteral("playlists"),tr("Your audio playlists"),ji::playlists);
+    node(QStringLiteral("songs"),tr("Songs"),QStringLiteral("songs"),tr("Every song, A to Z"),ji::folder);
+    node(QStringLiteral("favorites"),tr("Favourites"),QStringLiteral("favorites"),tr("Songs and albums you flagged"),ji::folder);
+    node(QStringLiteral("played"),assets_.text("explore_plugin_full","msg_start_date_f",tr("Recently Played")),QStringLiteral("played"),tr("Songs you played last, newest first"),ji::folder);
+    node(QStringLiteral("mostplayed"),tr("Most Played"),QStringLiteral("mostplayed"),tr("Songs by how often you played them"),ji::folder);
+    node(QStringLiteral("recent"),tr("Recently Added"),QStringLiteral("recent"),tr("Newest albums first"),ji::folder);
+    node(QStringLiteral("random"),tr("Random Albums"),QStringLiteral("random"),tr("Fifty albums, drawn fresh each time"),ji::folder);
+    node(QStringLiteral("search"),tr("Search Music"),QStringLiteral("searchbox"),tr("Type an artist, an album or a song"),ji::search);
+    rows.push_back(ji::withIcon(musicRow(QStringLiteral("jellyfin:signout"),QStringLiteral("Sign Out of Jellyfin"),Action::JellyfinSignOut),ji::signOut));
     return rows;
 }
 void Shell::openJellyfinMusicNode(const Entry& entry) {
@@ -178,7 +178,7 @@ void Shell::buildJellyfinMusicPage(const JellyfinPage& result) {
         for(const auto& view:result.items)if(view.collectionType==QLatin1String("music"))libraries.push_back(view);
         jellyfinMusicLibraries_=int(libraries.size());refreshJellyfinMusicRow();
         if(libraries.isEmpty()) {
-            page.entries.push_back(withMark(musicRow(QStringLiteral("jellyfin:signout"),QStringLiteral("Sign Out of Jellyfin"),Action::JellyfinSignOut),glyphs::signOut()));
+            page.entries.push_back(ji::withIcon(musicRow(QStringLiteral("jellyfin:signout"),QStringLiteral("Sign Out of Jellyfin"),Action::JellyfinSignOut),ji::signOut));
             status_=tr("This Jellyfin server has no music libraries.");
             qInfo().noquote()<<"jellyfin: the server lists no music library";
         } else if(libraries.size()==1) {
@@ -186,12 +186,11 @@ void Shell::buildJellyfinMusicPage(const JellyfinPage& result) {
             page.entries=jellyfinMusicRootRows(libraries.first().id);
         } else {
             for(const auto& library:libraries) {
-                auto e=withMark(musicRow(QStringLiteral("jfm:lib:")+library.id,library.title,Action::JellyfinMusicNode,library.id,QStringLiteral("lib")),
-                    glyphs::library(QStringLiteral("music")));
+                // A library is a firmware folder; its server picture (the library name printed on a collage) is not fetched.
+                auto e=ji::withIcon(musicRow(QStringLiteral("jfm:lib:")+library.id,library.title,Action::JellyfinMusicNode,library.id,QStringLiteral("lib")),ji::folder);
                 e.detail=tr("Music library");page.entries.push_back(std::move(e));
-                if(!library.primaryTag.isEmpty() && page.entries.size()<=CoversPerPage)jellyfin_.artwork(library.id,library.primaryTag,false);
             }
-            page.entries.push_back(withMark(musicRow(QStringLiteral("jellyfin:signout"),QStringLiteral("Sign Out of Jellyfin"),Action::JellyfinSignOut),glyphs::signOut()));
+            page.entries.push_back(ji::withIcon(musicRow(QStringLiteral("jellyfin:signout"),QStringLiteral("Sign Out of Jellyfin"),Action::JellyfinSignOut),ji::signOut));
         }
         qInfo().noquote()<<QString("jellyfin: music root with %1 music librar%2").arg(libraries.size()).arg(libraries.size()==1?"y":"ies");
         return;
@@ -235,12 +234,12 @@ void Shell::buildJellyfinMusicPage(const JellyfinPage& result) {
     for(auto& row:page.entries)if(row.action==Action::JellyfinPlay)row.detail=jellyfinRowDetail(row);
     const qint64 next=qint64(page.jellyfinStart)+result.items.size();
     if(kind!=QLatin1String("random") && !result.items.empty() && next<result.total && next<=1000000) {
-        auto more=withMark(musicRow(QStringLiteral("jellyfin:more"),QStringLiteral("More..."),Action::JellyfinMore,page.jellyfinParent),glyphs::more());
+        auto more=ji::withIcon(musicRow(QStringLiteral("jellyfin:more"),QStringLiteral("More..."),Action::JellyfinMore,page.jellyfinParent),ji::folder);
         more.option=int(next);more.detail=page.title;page.entries.push_back(std::move(more));
     }
     if(kind==QLatin1String("search")) {
-        auto again=withMark(musicRow(QStringLiteral("jfm:searchagain"),tr("Search Again"),Action::JellyfinMusicNode,{},QStringLiteral("searchbox"),page.jellyfinLibrary,
-            tr("Type another artist, album or song.")),glyphs::search());
+        auto again=ji::withIcon(musicRow(QStringLiteral("jfm:searchagain"),tr("Search Again"),Action::JellyfinMusicNode,{},QStringLiteral("searchbox"),page.jellyfinLibrary,
+            tr("Type another artist, album or song.")),ji::search);
         page.entries.push_back(std::move(again));
     }
     if(page.entries.isEmpty()) {
