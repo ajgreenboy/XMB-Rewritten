@@ -14,7 +14,7 @@ from-scratch native renderer and services, not an emulator.
 
 ## 2. Start here, in this order
 
-1. [ROADMAP-1.0.md](native-xmb/audit/ROADMAP-1.0.md) - the active 1.0 release-candidate checklist (`main` is on the `0.9.x` line, `v0.9.8` at `d40fa00`): open parity, Steam, launch/return, RPCS3, and pad-only items remaining before 1.0.
+1. [ROADMAP-1.0.md](native-xmb/audit/ROADMAP-1.0.md) - the active 1.0 release-candidate checklist (`main` is on the `0.9.x` line, `v0.9.8` at `46d9b60`): open parity, Steam, launch/return, RPCS3, and pad-only items remaining before 1.0.
 2. [HANDOFF-2026-11-25.md](native-xmb/HANDOFF-2026-11-25.md) - historical handoff covering the Linux port, Rust Phases 1-3 untrusted-edge workspace, animated RAF theme playback, and TV column setting; see [HANDOFF-2026-11-17.md](native-xmb/HANDOFF-2026-11-17.md) and [HANDOFF-2026-11-13.md](native-xmb/HANDOFF-2026-11-13.md) for earlier build/run mechanics.
 3. [PHASES-2026-11-07.md](native-xmb/audit/PHASES-2026-11-07.md) - historical plan of record, backlog, and parallel workstream structure.
 4. [ISA.md](native-xmb/ISA.md) - the completion checklist. An unchecked box stays open until the behaviour has actually been observed; a checked box has runtime evidence.
@@ -57,7 +57,7 @@ $env:PATH="C:\Program Files (x86)\Microsoft Visual Studio\Installer;$env:PATH"
   approval) and C++ for application code.
 - **Online features must never fake anything:** no sign-in, purchases, trophies or messages.
 
-## 5. Current state (at `v0.9.8`, `d40fa00`)
+## 5. Current state (at `v0.9.8`, `46d9b60`)
 
 Release-candidate line (`0.9.x`) for `1.0`: category navigation, pages/options/dialogs/settings/OSK/PS menu,
 themes (animated RAF and still `.p3t` themes, blurred backdrops, Air Paint icon scaling), firmware-read UI wording
