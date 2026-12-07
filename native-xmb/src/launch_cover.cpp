@@ -5,6 +5,7 @@
 #include <QGuiApplication>
 #include <QDebug>
 #include <QPainter>
+#include <QPalette>
 #include <QScreen>
 #include <QSet>
 #include <cmath>
@@ -76,7 +77,7 @@ LaunchCover::LaunchCover():
     });
 }
 
-LaunchCover::~LaunchCover()=default;
+LaunchCover::~LaunchCover(){delete backdropWindow_;}
 
 bool LaunchCover::enabled() {
     const QString forced=qEnvironmentVariable("XMB_LAUNCH_COVER");
@@ -119,6 +120,7 @@ void LaunchCover::begin(const QString& title,bool steam,bool alreadyBlack,std::f
     title_=title;steam_=steam;start_=std::move(start);watch_=std::move(watch);
     armed_=armed;
     if(heldAbove_)holdXmbAbove(false);
+    leaveBackdrop(QStringLiteral("a new launch"));
     lastSample_=-1000;lastTopmost_=-1000;seenWindow_=0;opacity_=-1;loggedPhase_=launchfade::Phase::Idle;
     clock_.start();
     machine_.begin(0,alreadyBlack || armed);   // armed: Hold at once (the launch is due now); apply() keeps it invisible
@@ -144,7 +146,7 @@ void LaunchCover::begin(const QString& title,bool steam,bool alreadyBlack,std::f
 }
 
 void LaunchCover::titleEnded(const QString& why) {
-    if(backdrop_){leaveBackdrop(QStringLiteral("title ended: %1").arg(why));return;}
+    leaveBackdrop(QStringLiteral("title ended: %1").arg(why));
     if(!machine_.active())return;
     qInfo().noquote()<<QStringLiteral("launch-cover: title ended (%1) at=%2").arg(why).arg(epochMs());
     machine_.processExited(now());
@@ -253,34 +255,48 @@ launchfade::WindowSample LaunchCover::sampleWindow(quint64* pidOut) {
 }
 
 // A title that settles in a window smaller than its monitor (2026-12-06 recording: vkcube at 516x539 in a corner, with a
-// stale game-boot frame and the taskbar around it). The console never shows a game in a window, so the cover stays as
-// a black backdrop directly behind the title's window until that window goes away or grows to cover the monitor
-// (DESIGN CHOICE).
+// stale game-boot frame and the taskbar around it). The console never shows a game in a window, so a second, plain black
+// window is kept directly behind the title's window (the cover itself still fades off as before) until that window goes
+// away or grows to cover the monitor (DESIGN CHOICE).
 void LaunchCover::enterBackdrop(quint64 hwnd) {
+    if(!backdropWindow_) {
+        backdropWindow_=new QWidget(nullptr,Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint|Qt::Tool|Qt::WindowDoesNotAcceptFocus);
+        backdropWindow_->setAttribute(Qt::WA_ShowWithoutActivating);
+        backdropWindow_->setWindowTitle(QStringLiteral("XMB launch backdrop"));
+        QPalette palette=backdropWindow_->palette();palette.setColor(QPalette::Window,Qt::black);
+        backdropWindow_->setPalette(palette);backdropWindow_->setAutoFillBackground(true);
+        backdropTimer_.setInterval(500);
+        connect(&backdropTimer_,&QTimer::timeout,this,&LaunchCover::tickBackdrop);
+    }
     backdrop_=hwnd;
-    machine_=launchfade::Machine(machine_.timing());
-    watchdog_.stop();
-    opacity_=-1;
-    setWindowOpacity(1.);
+    backdropWindow_->setGeometry(geometry());
+    backdropWindow_->show();
+#ifdef Q_OS_WIN
+    const HWND b=reinterpret_cast<HWND>(backdropWindow_->winId());
+    SetWindowLongPtrW(b,GWL_EXSTYLE,GetWindowLongPtrW(b,GWL_EXSTYLE)|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TRANSPARENT);
+#endif
     placeBackdrop();
+    backdropTimer_.start();
     qInfo().noquote()<<QStringLiteral("launch-cover: the title settled in a window; black backdrop kept behind hwnd=0x%1 at=%2").arg(hwnd,0,16).arg(epochMs());
 }
 
 void LaunchCover::placeBackdrop() {
 #ifdef Q_OS_WIN
-    const HWND cover=reinterpret_cast<HWND>(winId());
+    if(!backdropWindow_)return;
+    const HWND b=reinterpret_cast<HWND>(backdropWindow_->winId());
     const HWND title=reinterpret_cast<HWND>(quintptr(backdrop_));
-    SetWindowPos(cover,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
-    if(IsWindow(title))SetWindowPos(cover,title,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    if(!IsWindow(title))return;
+    // Below the topmost band the taskbar showed over the backdrop (2026-12-06 re-recording), so the backdrop is topmost and the
+    // title window is lifted into the topmost band just above it; leaveBackdrop() puts the title back.
+    SetWindowPos(title,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    SetWindowPos(b,title,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
 #endif
 }
 
 // While the backdrop is up: leave once the title's window is gone, hidden, minimised or covers its monitor; keep it
 // right behind that window whenever the title holds the foreground (the in-game XMB comes and goes above both).
 void LaunchCover::tickBackdrop() {
-    const qint64 t=now();
-    if(t-lastSample_<500)return;
-    lastSample_=t;
+    if(!backdrop_)return;
 #ifdef Q_OS_WIN
     const HWND title=reinterpret_cast<HWND>(quintptr(backdrop_));
     QString why;
@@ -297,13 +313,17 @@ void LaunchCover::tickBackdrop() {
 void LaunchCover::leaveBackdrop(const QString& why) {
     if(!backdrop_)return;
     qInfo().noquote()<<QStringLiteral("launch-cover: backdrop removed (%1) at=%2").arg(why).arg(epochMs());
+#ifdef Q_OS_WIN
+    const HWND title=reinterpret_cast<HWND>(quintptr(backdrop_));
+    if(IsWindow(title))SetWindowPos(title,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+#endif
     backdrop_=0;
-    finish();
+    backdropTimer_.stop();
+    if(backdropWindow_)backdropWindow_->hide();
 }
 
 void LaunchCover::tick() {
     using launchfade::Phase;
-    if(backdrop_){tickBackdrop();return;}
     machine_.tick(now());
     if(machine_.takeLaunchDue()) {
         apply();
@@ -364,7 +384,6 @@ void LaunchCover::tick() {
         qInfo().noquote()<<QStringLiteral("launch-cover: foreground handed to hwnd=0x%1 ok=%2 at=%3").arg(w.id,0,16).arg(given?1:0).arg(epochMs());
         if(machine_.reason()==launchfade::Reason::WindowStable && !w.coversMonitor && w.mode!=launchfade::WindowMode::Exclusive) {
             enterBackdrop(w.id);
-            return;
         }
     }
     if(machine_.phase()!=loggedPhase_) {
@@ -425,7 +444,6 @@ void LaunchCover::finish() {
     watchdog_.stop();
     watch_=nullptr;
     armed_=false;
-    backdrop_=0;
     if(heldAbove_)holdXmbAbove(false);
     opacity_=-1;
     hide();

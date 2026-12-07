@@ -72,7 +72,9 @@ private:
     void placeBackdrop();
     void tickBackdrop();
     void leaveBackdrop(const QString& why);
-    quint64 backdrop_ = 0;   // a windowed title's window the cover sits behind as a black backdrop
+    quint64 backdrop_ = 0;               // the windowed title's window the backdrop sits behind
+    QWidget* backdropWindow_ = nullptr;  // plain black, never activated
+    QTimer backdropTimer_;
     qint64 now() const { return clock_.elapsed(); }
     launchfade::WindowSample sampleWindow(quint64* pidOut);
 
