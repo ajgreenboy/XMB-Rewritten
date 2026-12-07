@@ -2762,7 +2762,13 @@ Shell::Shell(QString dataDirectory,Assets& assets,QObject* parent):QObject(paren
             // Management pushes the older firmware's sub-list, every leaf of which says what connection it would need
             // (psn_shell.cpp). The old column listed one or the other depending on the sign-in state; this build is never
             // signed in, so both rows stay.
-            item("signin",assets_.text("explore_plugin_full","msg_signin","Sign In"),"tex_Sign_In","explore_plugin_full",Action::PsnSignIn),
+            // The signed-out row carries the firmware's own content-info backdrop: explore_category_psn.prx pairs
+            // msg_signup with /dev_flash/vsh/resource/explore/icon/cinfo-bg-signup.jpg (1920x1080; the bgsd copy is
+            // the 640x480 SD one), and the console column focused on Sign Up draws it full screen in place of the
+            // wave (parity column-psn). It rides the PIC1 slot, so it keeps the PIC1 dwell and fades.
+            [&]{auto row=item("signin",assets_.text("explore_plugin_full","msg_signin","Sign In"),"tex_Sign_In","explore_plugin_full",Action::PsnSignIn);
+                const QString backdrop=QDir(assets_.root()).filePath(QStringLiteral("vsh/resource/explore/icon/cinfo-bg-signup.jpg"));
+                if(QFileInfo(backdrop).isFile())row.backgroundPath=backdrop;return row;}(),
             [&]{auto row=item("account",assets.text("explore_category_psn","msg_account_manage","Account Management"),"item_tex_account","explore_category_psn",Action::PsnPage,"root");
                 row.detail=assets.text("explore_category_psn","msg_can_change_psn_account_psstore_setteing","Adjust settings for your account or for purchases made at PlayStation(R)Store.");return row;}(),
             item("trophy",assets_.text("explore_plugin_full","msg_trophy_collection","Trophy Collection"),"item_tex_trophy"),item("store","PlayStation Store","item_tex_ps_store","explore_plugin_full")}},
