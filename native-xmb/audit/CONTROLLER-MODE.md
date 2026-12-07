@@ -5,10 +5,14 @@ records what the implementation does, where every piece comes from, and what has
 
 ## What it does
 
-While a Steam title launched from the XMB runs, the XMB exposes one virtual Xbox 360 controller whose state follows the
-physical PlayStation controller, so Xbox-only games (for example Black Ops 3) see a pad. The PS button is never forwarded; it
-stays with the XMB (tap or hold opens the in-game menu). Steam Input is not involved. While the in-game XMB is raised the game
-is fed a neutral pad, so navigating the XMB never moves the game.
+While a Steam title launched from the XMB runs, every PlayStation controller gets its own virtual Xbox 360 controller,
+fed only by that controller, so Xbox-only games (for example Black Ops 3) see a pad and two DualSenses are two players
+(`PadSet` in `src/controller_mode.h`). Xbox controllers are never mirrored: the game already sees them as themselves, so
+with only Xbox pads attached no virtual pad exists (an always-present neutral virtual pad made some games, for example
+Street Fighter 30th Anniversary Collection, bind two players to one Xbox pad). A controller plugged in mid-game gets a pad;
+one silent for 1.5 s loses it; at most four exist (XInput's slots). The PS button is never forwarded; it stays with the XMB
+(tap or hold opens the in-game menu). Steam Input is not involved. While the in-game XMB is raised every virtual pad is
+neutral, so navigating the XMB never moves the game.
 
 | Piece | File |
 |---|---|

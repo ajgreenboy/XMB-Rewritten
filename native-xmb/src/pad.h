@@ -58,6 +58,13 @@ void start();
 // includeRemote=false leaves the BD remote's buttons out: the main shell takes them as held state plus press edges
 // (takeRemotePad) so a tap shorter than one poll is not lost. Every other reader keeps the default.
 bool latest(State& out,bool includeRemote=true);
+// Each PlayStation controller that reported in the last 300 ms, with its OWN state (latest() merges them), keyed by a
+// stable id (the HID device path). Controller mode gives each its own virtual pad (audit/CONTROLLER-MODE.md). The BD
+// remote is not a controller and is never listed; XInput pads are not listed. Empty while the scripted-run gate is on,
+// and where the pads do not come through the HID watcher (Linux/SDL). XMB_PAD_FAKE, while it applies, is one pad "fake",
+// listed even in a scripted run.
+struct DeviceSample { QString id; State state; };
+QVector<DeviceSample> playstationPads();
 // The BD remote's joypad-style buttons for the main shell (audit/BD-REMOTE.md, "Presses"): `held` is what the remote
 // reports down now (it sends no repeat while a key is held, so down = press seen and no release yet; a release lost to
 // a Bluetooth drop is forgotten after 30 s), and `pressed` every 0->1 transition since the last call, even one whose

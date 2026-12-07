@@ -16,7 +16,9 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <map>
 #include <memory>
+#include <set>
 #include <utility>
 
 namespace xmb::controller {
@@ -240,6 +242,117 @@ inline bool launchWithPad(Session& session,bool enabledForTitle,const std::funct
     if(!started)session.endTitle();
     return started;
 }
+
+// ---- One virtual pad per PlayStation controller ----
+// While a title runs, every PlayStation controller gets its OWN virtual Xbox 360 pad, fed only by that controller, so two
+// DualSenses are two players rather than one merged pad. Xbox pads are never mirrored (the game already sees them as
+// themselves), so with only Xbox pads attached no virtual pad exists and nothing doubles their input. A controller that
+// appears mid-game gets a pad; one silent for kGoneMs loses it. XInput has four slots, so at most kMaxPads exist. Each
+// pad runs its own Session above, so the mapping, the never-forward-PS rule and the error handling are the same.
+class PadSet {
+public:
+    using Factory=std::function<std::unique_ptr<VirtualPad>()>;
+    static constexpr qint64 kGoneMs=1500;
+    static constexpr int kMaxPads=4;
+    explicit PadSet(Factory factory={}):factory_(std::move(factory)){}
+    ~PadSet(){endTitle();}
+    PadSet(const PadSet&)=delete;
+    PadSet& operator=(const PadSet&)=delete;
+    void setFactory(Factory factory){endTitle();factory_=std::move(factory);}
+    void setDriverPresent(bool present,const QString& reason=QString()){driverPresent_=present;driverReason_=reason;}
+    void setEnabled(bool enabled){enabled_=enabled;}
+    // Before the game starts; the caller then runs tick() once so the pads already attached exist before the game
+    // looks for controllers. A second call for the title already running keeps its pads (or drops them if now off).
+    void beginTitle(bool enabledForTitle){
+        if(!titleActive_){error_.clear();failed_.clear();}
+        titleActive_=true;enabled_=enabledForTitle;
+        if(!enabled_)removeAll(QStringLiteral("controller mode off"));
+    }
+    // The game exited, the launch failed or the title was left. Safe to repeat. An Error stays until the next title.
+    void endTitle(){removeAll(QStringLiteral("title ended"));titleActive_=false;failed_.clear();}
+    // The PlayStation controllers attached now (pad::playstationPads()). neutral: the in-game XMB is up, so the game
+    // must not move. nowMs is any monotonic clock.
+    void tick(const QVector<pad::DeviceSample>& samples,bool neutral,qint64 nowMs){
+        if(!titleActive_||!enabled_||!driverPresent_||!factory_)return;
+        for(const auto& sample:samples) {
+            auto it=slots_.find(sample.id);
+            if(it==slots_.end()) {
+                if(failed_.count(sample.id)||int(slots_.size())>=kMaxPads)continue;
+                Slot slot;slot.pad=factory_();slot.session=std::make_unique<Session>(slot.pad.get());
+                slot.session->setDriverPresent(slot.pad!=nullptr,driverReason_);
+                if(!slot.session->beginTitle(true)) {
+                    error_=slot.session->reason();failed_.insert(sample.id);
+                    events_<<QStringLiteral("virtual pad not created for %1: %2").arg(sample.id,error_);
+                    continue;
+                }
+                slot.number=nextNumber();
+                it=slots_.emplace(sample.id,std::move(slot)).first;
+                events_<<QStringLiteral("virtual pad %1 created for %2 (%3 now)").arg(it->second.number).arg(sample.id).arg(slots_.size());
+            }
+            Slot& slot=it->second;
+            slot.lastSeenMs=nowMs;
+            if(neutral)slot.session->feedNeutral();
+            else slot.session->feed(sample.state);
+            if(slot.session->mode()==Mode::Error) {
+                error_=slot.session->reason();failed_.insert(sample.id);
+                events_<<QStringLiteral("virtual pad %1 stopped: %2").arg(slot.number).arg(error_);
+                slot.pad->destroy();slots_.erase(it);
+            }
+        }
+        for(auto it=slots_.begin();it!=slots_.end();) {
+            Slot& slot=it->second;
+            if(slot.lastSeenMs==nowMs){++it;continue;}
+            if(nowMs-slot.lastSeenMs>kGoneMs) {
+                events_<<QStringLiteral("virtual pad %1 removed (controller gone)").arg(slot.number);
+                slot.pad->destroy();it=slots_.erase(it);continue;
+            }
+            slot.session->feedNeutral();   // briefly silent (a Bluetooth gap): nothing stays held
+            ++it;
+        }
+    }
+    int padCount() const {return int(slots_.size());}
+    bool titleActive() const {return titleActive_;}
+    // Whether tick() can still do anything this title (a pad may yet be plugged in).
+    bool wantsTicks() const {return titleActive_&&enabled_&&driverPresent_&&factory_;}
+    Mode mode() const {
+        if(titleActive_&&!enabled_)return Mode::Off;
+        if(!driverPresent_)return Mode::DriverMissing;
+        if(!enabled_)return Mode::Off;
+        if(!slots_.empty())return Mode::Active;
+        if(!error_.isEmpty())return Mode::Error;
+        return Mode::Ready;
+    }
+    QString reason() const {
+        const Mode m=mode();
+        if(m==Mode::DriverMissing)return driverReason_.isEmpty()?QStringLiteral("The virtual gamepad driver is not installed."):driverReason_;
+        return m==Mode::Error?error_:QString();
+    }
+    QString statusText() const {
+        const Mode m=mode();
+        QString text=modeName(m);
+        if(m==Mode::Active)text+=slots_.size()==1?QStringLiteral(": 1 pad"):QStringLiteral(": %1 pads").arg(slots_.size());
+        const QString why=reason();
+        if(!why.isEmpty())text+=QStringLiteral(": ")+why;
+        return text;
+    }
+    // What changed since the last call, one line each, for the log.
+    QStringList takeEvents(){QStringList out;out.swap(events_);return out;}
+private:
+    struct Slot { std::unique_ptr<VirtualPad> pad; std::unique_ptr<Session> session; qint64 lastSeenMs=0; int number=0; };
+    int nextNumber() const {
+        for(int n=1;;++n){bool used=false;for(const auto& [id,slot]:slots_){(void)id;if(slot.number==n)used=true;}if(!used)return n;}
+    }
+    void removeAll(const QString& why){
+        for(auto& [id,slot]:slots_){(void)id;slot.pad->destroy();events_<<QStringLiteral("virtual pad %1 removed (%2)").arg(slot.number).arg(why);}
+        slots_.clear();
+    }
+    Factory factory_;
+    std::map<QString,Slot> slots_;
+    std::set<QString> failed_;          // a controller whose pad failed is not retried until the next title
+    bool driverPresent_=false,enabled_=true,titleActive_=false;
+    QString driverReason_,error_;
+    QStringList events_;
+};
 
 // ---- Driver and Steam Input status (controller_mode.cpp) ----
 enum class DriverState { Missing, Stopped, Running, Unknown };

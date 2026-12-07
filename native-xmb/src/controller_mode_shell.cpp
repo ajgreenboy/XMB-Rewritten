@@ -4,6 +4,7 @@
 #include "shell.h"
 #include "controller_mode.h"
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDebug>
 #include <QDir>
 
@@ -14,9 +15,9 @@ controller::Override Shell::controllerOverride(const QString& appId) const {
 }
 
 bool Shell::controllerLaunch(const QString& appId,const std::function<bool()>& start) {
-    if(!controllerPad_) {
-        controllerPad_=controller::makeBackend();
-        controllerSession_.setBackend(controllerPad_.get());
+    if(!controllerReady_) {
+        controllerReady_=true;
+        controllerPads_.setFactory([]{return controller::makeBackend();});
         controllerFeed_.setTimerType(Qt::PreciseTimer);
         controllerFeed_.setInterval(4);   // a DualSense reports at about 250 Hz over USB, 100 Hz over Bluetooth
         connect(&controllerFeed_,&QTimer::timeout,this,&Shell::controllerTick);
@@ -24,33 +25,34 @@ bool Shell::controllerLaunch(const QString& appId,const std::function<bool()>& s
     const bool globalOn=!controller::killSwitchEngaged() && preferences_.value("steam/controllerMode").toBool();
     const bool enabled=!controller::killSwitchEngaged() && controller::effectiveEnabled(globalOn,controllerOverride(appId));
     const auto driver=controller::queryDriver();
-    controllerSession_.setDriverPresent(driver.state==controller::DriverState::Running,driver.detail);
-    const bool started=controller::launchWithPad(controllerSession_,enabled,start);
-    qInfo().noquote()<<"controller: launch app="+appId<<"backend="+controllerPad_->backendName()<<"enabled="+QString::number(enabled?1:0)
-        <<"status="+controllerSession_.statusText()<<"pad="+QString::number(controllerSession_.padExists()?1:0)<<"started="+QString::number(started?1:0);
-    if(controllerSession_.padExists())controllerFeed_.start();
+    controllerPads_.setDriverPresent(driver.state==controller::DriverState::Running,driver.detail);
+    // The pads for the controllers attached now exist BEFORE the game starts (it looks for controllers as it starts);
+    // a controller plugged in later gets its pad from the feed timer.
+    controllerPads_.beginTitle(enabled);
+    controllerPads_.tick(pad::playstationPads(),inGame_,QDateTime::currentMSecsSinceEpoch());
+    for(const QString& line:controllerPads_.takeEvents())qInfo().noquote()<<"controller: "+line;
+    const bool started=start?start():false;
+    if(!started)controllerPads_.endTitle();
+    for(const QString& line:controllerPads_.takeEvents())qInfo().noquote()<<"controller: "+line;
+    qInfo().noquote()<<"controller: launch app="+appId<<"backend="+controller::makeBackend()->backendName()<<"enabled="+QString::number(enabled?1:0)
+        <<"status="+controllerPads_.statusText()<<"pads="+QString::number(controllerPads_.padCount())<<"started="+QString::number(started?1:0);
+    if(started&&controllerPads_.wantsTicks())controllerFeed_.start();
     else controllerFeed_.stop();
     return started;
 }
 
 void Shell::controllerEnd(const char* why) {
-    if(!controllerPad_)return;
+    if(!controllerReady_)return;
     controllerFeed_.stop();
-    const bool had=controllerSession_.padExists();
-    controllerSession_.endTitle();
-    if(had)qInfo().noquote()<<"controller: virtual pad removed ("+QString::fromLatin1(why)+")";
+    controllerPads_.endTitle();
+    for(const QString& line:controllerPads_.takeEvents())qInfo().noquote()<<"controller: "+line+" ["+QString::fromLatin1(why)+"]";
 }
 
 void Shell::controllerTick() {
-    if(!controllerSession_.padExists()){controllerFeed_.stop();return;}
-    // While the in-game XMB is up the game must not move: it gets a neutral pad. The PS button is never forwarded.
-    pad::State state;
-    if(inGame_ || !pad::latest(state,false))controllerSession_.feedNeutral();
-    else controllerSession_.feed(state);
-    if(controllerSession_.mode()==controller::Mode::Error) {
-        qWarning().noquote()<<"controller: the virtual pad stopped:"<<controllerSession_.reason();
-        controllerFeed_.stop();
-    }
+    if(!controllerPads_.wantsTicks()){controllerFeed_.stop();return;}
+    // While the in-game XMB is up the game must not move: every pad is neutral. The PS button is never forwarded.
+    controllerPads_.tick(pad::playstationPads(),inGame_,QDateTime::currentMSecsSinceEpoch());
+    for(const QString& line:controllerPads_.takeEvents())qInfo().noquote()<<"controller: "+line;
 }
 
 void Shell::activateControllerDriver(const Entry& entry) {

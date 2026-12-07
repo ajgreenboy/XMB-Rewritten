@@ -1395,9 +1395,9 @@ private:
     QString steamGameId_;            // a Steam title handed to steam.exe, watched through the registry
     steamquit::Quitter steamQuitter_;   // closes a Steam title's own processes (Quit Game)
     QTimer steamWatch_;              // polls Steam's Running flags while steamGameId_ is set
-    std::unique_ptr<controller::VirtualPad> controllerPad_;   // the backend (ViGEm, or the fake with XMB_CONTROLLER_BACKEND=fake)
-    controller::Session controllerSession_;                    // Off / DriverMissing / Ready / Active / Error
-    QTimer controllerFeed_;                                    // feeds the DualSense to the virtual pad while it exists
+    controller::PadSet controllerPads_;                        // one virtual pad per PlayStation controller while a title runs
+    bool controllerReady_=false;                               // the backend factory and feed timer are set up
+    QTimer controllerFeed_;                                    // feeds each controller to its own virtual pad
     QElapsedTimer steamWatchAge_;    // since the handoff (or last update tick), for the start timeout
     SteamTrackState steamTrack_;      // the pure lifecycle reducer's state (seenRunning/consecutiveStopped)
     bool ownedInFlight_=false;

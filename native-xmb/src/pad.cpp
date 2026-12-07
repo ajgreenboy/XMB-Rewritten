@@ -836,6 +836,29 @@ bool latest(State& out,bool includeRemote) {
         qInfo().noquote()<<QString("input: trace source=pad action=%1 accepted=1").arg(action);
     out=sample;return true;
 }
+QVector<DeviceSample> playstationPads() {
+    QVector<DeviceSample> out;
+    const std::lock_guard lock(mutex);
+    // The fake is synthetic, not live input, so it is listed even in a scripted run (work/controller-mode-e2e.ts
+    // needs a controller to exist); the physical pads are not.
+    const Fake& fake=fakeState();
+    if(fake.active) {
+        static const auto fakeEpoch=std::chrono::steady_clock::now();
+        const qint64 age=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-fakeEpoch).count();
+        if((fake.fromMs<0 || age>=fake.fromMs) && (fake.forMs<0 || age<std::max<qint64>(fake.fromMs,0)+fake.forMs))
+            out.push_back({QStringLiteral("fake"),fake.state});
+        return out;
+    }
+    if(scriptOnlyMode.load())return out;
+    const auto now=std::chrono::steady_clock::now();
+    for(const auto& [path,device]:deviceStates) {
+        if(device.at==std::chrono::steady_clock::time_point{} || now-device.at>newestFresh)continue;
+        State s=device.state;
+        s.buttons=quint16(s.buttons&~ps);
+        out.push_back({QString::fromStdWString(path),s});
+    }
+    return out;
+}
 void setScriptOnly(bool on) {
     if(scriptOnlyMode.exchange(on)==on)return;
     if(on)qInfo().noquote()<<QStringLiteral("input: scripted run; live pad events ignored (XMB_INPUT_SCRIPT_ONLY)");

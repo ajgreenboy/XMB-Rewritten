@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <cstdio>
+#include <vector>
 
 // Controller mode (audit/CONTROLLER-MODE.md): the DualSense -> Xbox 360 mapping (fed through pad.cpp's own report
 // parser, USB report 0x01 and Bluetooth 0x31), the state machine, the lifecycle ordering and the per-game override, all
@@ -288,6 +289,68 @@ static void backendAndStatusTests(const QString& scratch,const QString& pinJson,
     }
 }
 
+// One virtual pad per PlayStation controller (PadSet): two controllers are two pads fed separately, Xbox-only is none.
+static void padSetTests() {
+    std::vector<FakePad*> made;int factoryCalls=0;QString failNext;
+    auto factory=[&]{++factoryCalls;auto f=std::make_unique<FakePad>();f->createFailure=failNext;made.push_back(f.get());return std::unique_ptr<VirtualPad>(std::move(f));};
+    auto sample=[](const char* id,quint16 buttons){pad::DeviceSample d;d.id=QString::fromLatin1(id);d.state.buttons=buttons;return d;};
+    {
+        PadSet set(factory);set.setDriverPresent(true);
+        set.beginTitle(true);
+        set.tick({},false,1000);
+        check(set.padCount()==0&&factoryCalls==0&&set.mode()==Mode::Ready,"no PlayStation controller (Xbox pads only): no virtual pad at all");
+        set.tick({sample("ds-a",xbox::A),sample("ds-b",xbox::B)},false,1010);
+        check(set.padCount()==2&&made.size()==2&&set.mode()==Mode::Active,"two PlayStation controllers: two virtual pads");
+        check(made[0]->last.buttons==xbox::A&&made[1]->last.buttons==xbox::B,"each virtual pad carries only its own controller's buttons");
+        check(set.statusText()==QStringLiteral("Active: 2 pads"),"the status counts the pads");
+        set.tick({sample("ds-a",xbox::X|0x0400),sample("ds-b",0)},true,1020);
+        check(made[0]->last==Xbox360Report()&&made[1]->last==Xbox360Report(),"neutral (in-game XMB) holds every pad still");
+        set.tick({sample("ds-a",xbox::X|0x0400)},false,1030);
+        check(made[0]->last.buttons==xbox::X,"the PS bit is never forwarded");
+        check(set.padCount()==2&&made[1]->exists(),"a controller silent for a moment keeps its pad");
+        set.tick({sample("ds-a",xbox::X)},false,1030+PadSet::kGoneMs+1);
+        check(set.padCount()==1&&!made[1]->exists(),"a controller gone for kGoneMs loses its pad");
+        set.tick({sample("ds-a",0),sample("ds-c",xbox::Y)},false,3000);
+        check(set.padCount()==2&&made.size()==3&&made[2]->last.buttons==xbox::Y,"a controller plugged in mid-game gets a pad");
+        set.endTitle();
+        check(set.padCount()==0&&!made[0]->exists()&&!made[2]->exists()&&set.mode()==Mode::Ready,"the title ending removes every pad");
+        set.tick({sample("ds-a",xbox::A)},false,4000);
+        check(set.padCount()==0,"no pad between titles");
+        check(!set.takeEvents().isEmpty(),"changes are reported for the log");
+    }
+    {
+        made.clear();factoryCalls=0;
+        PadSet set(factory);set.setDriverPresent(true);
+        set.beginTitle(true);
+        QVector<pad::DeviceSample> five;
+        for(const char* id:{"p1","p2","p3","p4","p5"})five.push_back(sample(id,0));
+        set.tick(five,false,10);
+        check(set.padCount()==PadSet::kMaxPads,"at most four virtual pads (XInput's slots)");
+        set.endTitle();
+        set.beginTitle(false);set.tick(five,false,20);
+        check(set.padCount()==0&&set.mode()==Mode::Off&&!set.wantsTicks(),"controller mode off for the title: no pads");
+        set.endTitle();
+        set.setDriverPresent(false,QStringLiteral("not installed"));set.beginTitle(true);set.tick(five,false,30);
+        check(set.padCount()==0&&set.mode()==Mode::DriverMissing&&set.statusText().contains(QStringLiteral("not installed")),"no driver: no pads, DriverMissing with the reason");
+        set.endTitle();
+    }
+    {
+        made.clear();factoryCalls=0;failNext=QStringLiteral("No free virtual pad slot.");
+        PadSet set(factory);set.setDriverPresent(true);set.beginTitle(true);
+        set.tick({sample("ds-a",0)},false,10);
+        set.tick({sample("ds-a",0)},false,20);
+        check(set.padCount()==0&&set.mode()==Mode::Error&&factoryCalls==1,"a failed create reports Error and is not retried every tick");
+        failNext.clear();
+        set.tick({sample("ds-b",0)},false,30);
+        check(set.padCount()==1&&set.mode()==Mode::Active,"another controller still gets its pad");
+        set.endTitle();
+        check(set.mode()==Mode::Error,"the error stays visible after the title");
+        set.beginTitle(true);
+        check(set.mode()==Mode::Ready,"the next title clears it");
+        set.endTitle();
+    }
+}
+
 int main(int argc,char** argv) {
     QCoreApplication app(argc,argv);
     const QString scratch=argc>1?QString::fromLocal8Bit(argv[1]):QDir::current().filePath(QStringLiteral("controller-mode-scratch"));
@@ -295,6 +358,7 @@ int main(int argc,char** argv) {
     QDir().mkpath(scratch);
     mappingTests();
     stateMachineTests();
+    padSetTests();
     backendAndStatusTests(scratch,pinJson,argc>3?QString::fromLocal8Bit(argv[3]):QString());
     std::printf("\n%d checks, %d failure(s)\n",checks,failures);
     return failures?1:0;
