@@ -3864,6 +3864,19 @@ void Shell::activate() {
                         assets_.text("sysconf_plugin","msg_wait","Please wait..."),MessageKind::Page);
             break;
         }
+        // Internet Connection Settings opens on the firmware's own first page of the wizard: the row's title over
+        // sysconf_plugin msg_internetsetting_disconnect_ask ("Adjust settings for connection to the Internet." / "If
+        // making a wired connection, you must have an Ethernet cable connected."), parity
+        // page-network-connection-settings. The wizard behind it writes the console's own network configuration,
+        // which this build does not do, so the page ends there; the host's addressing report stays on the
+        // Settings and Connection Status List row.
+        if(entry.id==QLatin1String("net_internet_setting")) {
+            showMessage(assets_.text("sysconf_plugin","msg_internet_connect_setting",entry.title),
+                        assets_.text("sysconf_plugin","msg_internetsetting_disconnect_ask",
+                            "Adjust settings for connection to the Internet.\nIf making a wired connection, you must have an Ethernet cable connected."),
+                        MessageKind::Page);
+            break;
+        }
         if(entry.value=="host:network")body=host::networkStatus(label);
         else if(entry.value=="host:display")body=host::displayOutput();
         else if(entry.value=="host:audio")body=host::audioOutput();
