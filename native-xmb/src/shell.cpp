@@ -6996,7 +6996,8 @@ void Shell::back() {
     if(busy_ && message_.isEmpty()) {
         // A pad-only owner must never be stuck behind a wait that does not end: past kBusyEscapeMs Circle abandons it
         // (the late result is dropped by the generation / token checks) and leaves the page it started from.
-        if(padonly::busyEscapeDue(busy_,!message_.isEmpty(),busyClock_.isValid(),busyClock_.isValid()?busyClock_.elapsed():0)) {
+        // Only a wait with no progress bar: a copy that reports progress is working, not stalled.
+        if(busyProgress_<0. && padonly::busyEscapeDue(busy_,!message_.isEmpty(),busyClock_.isValid(),busyClock_.isValid()?busyClock_.elapsed():0)) {
             qInfo().noquote()<<"busy: Circle abandoned a wait that ran past"<<padonly::kBusyEscapeMs<<"ms";
             ++hydraPageGeneration_;
             if(settingsWrite_.stage==WriteStage::Proceed)cancelSettingWrite(QStringLiteral("Circle on a stalled busy page"));
