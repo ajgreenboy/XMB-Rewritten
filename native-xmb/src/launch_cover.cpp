@@ -178,7 +178,11 @@ bool LaunchCover::holdXmbAbove(bool on) {
         SetWindowPos(xmb,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
         if(isVisible())SetWindowPos(reinterpret_cast<HWND>(winId()),HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
     } else {
+        // Leaving the topmost band puts the XMB at the top of the normal band, still above the title: the cover would
+        // fade back to a frozen XMB (2026-12-06 re-recording). It goes straight behind the title's window instead.
         SetWindowPos(xmb,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+        const HWND title=reinterpret_cast<HWND>(quintptr(seenWindow_));
+        if(title && IsWindow(title))SetWindowPos(xmb,title,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
     }
     heldAbove_=on;
     qInfo().noquote()<<QStringLiteral("launch-cover: XMB held above the title=%1 (%2) at=%3").arg(on?1:0)
