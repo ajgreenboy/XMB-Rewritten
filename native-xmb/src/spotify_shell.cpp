@@ -415,6 +415,14 @@ bool Shell::activateSpotify(const Entry& entry) {
     switch(entry.action) {
     case Action::SpotifyApp:openSpotify();return true;
     case Action::SpotifySignIn:
+        if(kioskMode()) {
+            // The sign-in is a web page in a browser; with only a pad there is nobody to answer it (same rule as Discord).
+            showMessage(QObject::tr("Spotify"),
+                QObject::tr("Signing in to Spotify opens a web browser and needs a keyboard and mouse once.\n\nUse Power > Exit to Desktop, sign in from the XMB desktop window, then return to kiosk mode."),
+                MessageKind::Page);
+            emit changed();
+            return true;
+        }
         notify(QObject::tr("Spotify"),QObject::tr("Finish signing in in the browser."));
         spotify_.signIn();
         return true;
