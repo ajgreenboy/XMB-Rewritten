@@ -113,3 +113,38 @@ on both pages.
 | original / yoake, higure, day | unchanged within 0.01 SSIM on every icon row | |
 | original / day, full canonical run | 19 of 23 (B pass or informative) | same verdict on every state |
 | p3t-01 / day | 4 of 11 | 9 of 11 (section 4), 10 of 11 under the section 6 scope (left: PSN) |
+
+## 9. Follow-up, 2026-12-06 (branch wt/parity)
+
+Measured with `bun work/parity.ts --capture --score` on the dev PC (1080p, canonical pins), before and after each change.
+Ink positions are luma-threshold row/column runs of the reference and native frames.
+
+| cell / region | before | after | change |
+|---|---|---|---|
+| root night, info bar | 16.65 / 0.890 | **23.75 / 0.959** | clock string 26 px (was 27), box right edge 1763 |
+| root night, clock text | 12.45 / 0.732 | 19.55 / 0.926 | same |
+| root day, info bar | - | 22.39 / 0.942 | same |
+| theme-list day, Tier A | 3 items | **4 items** (Install, Original, Classic, Air Paint) | Classic = sysconf_plugin msg_theme_classic, theme "" + background 1 |
+| theme-list day, band rows | 20.69 / 0.782 | 22.90 / 0.832 | rows centre 510 (ink was 5 px high), inset 15 (2 px right), .p3t row icon 36x36 |
+| page-settings-theme night, page rows | 20.23 / 0.721 | 20.57 / 0.729 | value column 19 px, y-23 (was 21 px) |
+| page-settings-theme day, page rows | 24.63 / 0.865 | 25.24 / 0.874 | same |
+| page-network-connection-settings, frame | 18.20 / 0.845 | **22.94 / 0.932** | the row opens the firmware's msg_internetsetting_disconnect_ask page |
+| column-psn day, frame above / below ribbon | 8.09 / 0.719, 8.42 / 0.547 | **20.88 / 0.966, 22.38 / 0.965** | cinfo-bg-signup.jpg behind the Sign In row |
+| column-psn day, category icon row | 8.58 / 0.730 | 18.87 / 0.939 | same (budget 20 dB) |
+| user-create-page, name field | 24.12 / 0.825 | 24.24 / 0.834 | field 810 wide (right border 1364 in the reference) |
+
+The date digits: at 27 px each date glyph advanced about 0.5 px too far (night `25/10 0:00` inked 1606..1762 against
+1610..1761, both 22 px cap); at 26 px every glyph's ink matches the console's column for column.
+
+Still open, with the reason:
+
+- Theme page rows at night (0.729): the ribbon crosses the row block, and the console draws this page's unfocused
+  labels and values dimmer than other settings pages (Font label p99 luma 80 night / 113 day against the native 126 /
+  146; the Video page's unfocused rows match within 1). The source of that dimming is not traced, so it is not fitted.
+- theme-list band rows (0.832 against 0.88): text and icon now land within 1 px; the console ribbon sits at y 180-450
+  in the band, the native one at 450-650.
+- music-playlists-page (row text 15.31 / 0.598, icons 21.70 / 0.717) and user-create-page OK button (18.56 / 0.685):
+  geometry matches within a few px; the native ribbon runs through both crops where the console's page shows none.
+- page-network-connection-settings: the console page is left-aligned at x 528 with an OK button and Enter/Back hints;
+  the native D4 page centres the body and shows Back only (message body is an informative region).
+- column-psn: the console's content-info panel (Sign Up title, body text and plate) and its icon-only lower rows.
