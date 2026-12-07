@@ -261,9 +261,14 @@ bool GameFrameTap::start(quintptr handle, QString* error) {
         if (ApiInformation::IsPropertyPresent(L"Windows.Graphics.Capture.GraphicsCaptureSession", L"IsCursorCaptureEnabled")) {
             try { st->session.IsCursorCaptureEnabled(false); } catch (...) {}
         }
+        // A capture Windows cannot run borderless (Windows 10 has no IsBorderRequired) puts a yellow frame around the game
+        // for as long as the session is open, so the tap does not run there and the in-game XMB uses the one-shot capture
+        // (issue #11).
+        bool borderless = false;
         if (ApiInformation::IsPropertyPresent(L"Windows.Graphics.Capture.GraphicsCaptureSession", L"IsBorderRequired")) {
-            try { st->session.IsBorderRequired(false); } catch (...) {}
+            try { st->session.IsBorderRequired(false); borderless = true; } catch (...) {}
         }
+        if (!borderless) { st->session.Close(); st->pool.Close(); return fail(QStringLiteral("capture border cannot be turned off on this Windows")); }
         // 20 frames a second is plenty for a backdrop and for "frames keep arriving"; it keeps the capture cheap.
         if (ApiInformation::IsPropertyPresent(L"Windows.Graphics.Capture.GraphicsCaptureSession", L"MinUpdateInterval")) {
             try { st->session.MinUpdateInterval(std::chrono::milliseconds(50)); } catch (...) {}
