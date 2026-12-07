@@ -319,3 +319,11 @@ Not done, and why:
   the in-game XMB opens on that frame (opaque, dimmed 0.8) on every entry, whatever the title did on focus loss. TRACED: `page_xmb_bg` is empty (F15) and the game is
   the backdrop and keeps running. INFERRED: the dim, about 80 percent. NOT VERIFIED: real games, true exclusive fullscreen outside DWM, HDR, DRM or
   capture-excluded windows, Steam overlay windows. Proven only with the stand-in (`work/ingame-bg-test.ts`).
+
+- **Transitions (2026-12-06).** Entering the in-game XMB (PS tap) cross-fades from the game frame over 200 ms, and Circle or a PS tap
+  back fades out over 160 ms before the foreground is handed back; over the live overlay the overlay itself is scaled to clear. DESIGN
+  CHOICE: no traced curve. The PS hold menu keeps its cut to black (PARITY-SCORECARD 16.3 measured the console doing exactly that,
+  entries fading in 1.2-2.0 s after the press). The window stays clear until its first in-game frame (it had shown one stale dark
+  frame), and stays clear after a live return until the game is in front (a dark flash). When the title's window goes away under the
+  live overlay (Quit Game, a crash) the opaque frozen frame takes over at once, so the quit dialog no longer shows the desktop.
+  `XMB_INGAME_FADE=0` turns the fades off.

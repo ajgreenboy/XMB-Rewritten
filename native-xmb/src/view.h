@@ -287,6 +287,16 @@ private:
     bool inGameWindowActive_=false;  // includes the plain-dark overlay when capture found no window
     quint32 inGamePid_=0;
     GameWindowMode inGameMode_=GameWindowMode::Invalid;
+    // Cross-fade between the frozen game frame and the in-game XMB on entry and on the return to the game (2026-12-06
+    // recordings: both were one-frame cuts). -1: none running. DESIGN CHOICE: no traced curve for this transition.
+    qint64 inGameFadeAt_=-1;
+    bool inGameFadeOut_=false;
+    bool inGameRevealPending_=false;   // the window is clear until its first in-game frame is drawn
+    qreal inGameRevealOpacity_=1.;
+    static constexpr int kInGameFadeInMs=200,kInGameFadeOutMs=160;
+    void returnToGameNow(const QString& reason);
+    void drawInGameFade(int width,int height);
+    void dropLiveIfTitleGone();
     void reassertForeground(const QString& reason);
     void activatePsMenuSelection();
     quint64 frames_=0;

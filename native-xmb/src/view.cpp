@@ -1609,6 +1609,7 @@ void View::paintGL() {
     }
     // In-game XMB: no wave or particles (xmb_ingame's page_xmb_bg is empty, TRACED F15); the captured game frame,
     // darkened, is the backdrop instead (display-referred estimate: audit/INGAME-FIDELITY-SWEEP.md).
+    dropLiveIfTitleGone();
     if(glReady_ && shell_.inGame())drawInGameBackdrop(int(width()*devicePixelRatioF()),int(height()*devicePixelRatioF()));
     else {
         stopLiveOverlay();inGameBackdrop_=QImage();
@@ -1837,6 +1838,11 @@ void View::paintGL() {
     uiComposite_.setUniformValue("rgbScale",1.f);
     glBindVertexArray(0);
     glBindTexture(GL_TEXTURE_2D,0);uiComposite_.release();glDisable(GL_BLEND);
+    if(glReady_)drawInGameFade(device.width(),device.height());
+    if(inGameRevealPending_) {
+        inGameRevealPending_=false;
+        QTimer::singleShot(0,this,[this]{if(window()->windowOpacity()==0. && !liveOverlay_)window()->setWindowOpacity(inGameRevealOpacity_);});
+    }
     xmb::bootprof::markEarly("paint: composite");
     double overlayBridgeMs=0.;
     if(liveOverlay_) {
@@ -6176,7 +6182,8 @@ void View::psHeldEvent() {
     if(!running && !xmbOwnsForeground()) { psLog("event: hold ignored (XMB lost the foreground before the hold completed)"); return; }
     // The console only opens its menu over the game; the XMB is brought forward first so the user can
     // see and drive the menu. Quitting remains a separate, explicit selection.
-    if(running && !shell_.inGame())enterInGame("PS hold while a tracked title is running");
+    // The console cuts straight to black for the hold menu (PARITY-SCORECARD 16.3), so no cross-fade from the game here.
+    if(running && !shell_.inGame()){enterInGame("PS hold while a tracked title is running");inGameFadeAt_=-1;}
     else if(running)bringXmbForward("PS hold while a tracked title is running");
     if(shell_.psMenuOpen()){psLog("event: system menu already open");return;}
     shell_.psHeld();
@@ -6416,8 +6423,18 @@ void View::enterInGame(const QString& reason) {
     shell_.setInGame(true);
     if(!shell_.inGame())return;   // the title may have ended while its frame was being captured
     inGameWindowActive_=true;
+    inGameFadeOut_=false;
+    inGameFadeAt_=(liveCandidate || !inGameBackdrop_.isNull()) && qEnvironmentVariable("XMB_INGAME_FADE")!=QLatin1String("0")?clock_.elapsed():-1;
     psLog(QStringLiteral("ingame: enter reason=\"%1\" mode=%2 backdrop=%3").arg(reason,QLatin1String(gameWindowModeName(info.mode)))
         .arg(liveCandidate?QStringLiteral("live overlay"):inGameBackdrop_.isNull()?QStringLiteral("plain dark"):QStringLiteral("captured %1x%2").arg(inGameBackdrop_.width()).arg(inGameBackdrop_.height())));
+    // Raised with its previous contents, the window showed one stale dark frame before the first new one (2026-12-06
+    // recording). It is kept clear until that first frame is drawn; the live overlay keeps it clear anyway.
+    if(inGameFadeAt_>=0 && window()->windowOpacity()>0.) {
+        inGameRevealOpacity_=window()->windowOpacity();
+        if(liveCandidate)liveOverlayOwnerOpacity_=inGameRevealOpacity_;
+        window()->setWindowOpacity(0.);
+        if(!liveCandidate)inGameRevealPending_=true;
+    }
     bringXmbForward(reason);
 #ifdef Q_OS_WIN
     // Game Bar style: stay above the game while the in-game XMB is up (INGAME-XMB-DESIGN, "always there").
@@ -6436,15 +6453,31 @@ void View::enterInGame(const QString& reason) {
 }
 // The state both entry and a later promotion share: the overlay window, the bridge counters, and the Qt owner made see-through.
 void View::beginLiveOverlay(std::unique_ptr<LiveOverlay> overlay) {
-    liveOverlayOwnerOpacity_=window()->windowOpacity();
+    if(window()->windowOpacity()>0.)liveOverlayOwnerOpacity_=window()->windowOpacity();   // 0: still clear after a return
     liveOverlay_=std::move(overlay);
     liveIssued_=0;liveSkipped_=0;liveReadPending_=false;liveBridgeMsSum_=0;liveBridgeMsMax_=0;liveBridgeSamples_=0;
     window()->setWindowOpacity(0.);
+}
+// The live overlay shows whatever is behind the XMB. Once the title's window is gone (Quit Game, a crash) that is the
+// desktop, under the quit dialog (2026-12-06 recordings), so the opaque frozen frame takes over at once. Checked on every
+// frame and on the gate's tick, which a stopped frame tap would otherwise end before this ran.
+void View::dropLiveIfTitleGone() {
+#ifdef Q_OS_WIN
+    if(!liveOverlay_ || liveRevealPending_)return;
+    const HWND titleWindow=reinterpret_cast<HWND>(inGameHwnd_);
+    const bool gone=!titleWindow || !IsWindow(titleWindow) || !IsWindowVisible(titleWindow) || !titleRunning();
+    if(!gone)return;
+    psLog(QStringLiteral("ingame: overlay=frozen reason=the title's window is gone, the desktop must not show through"));
+    liveGateDone_=true;
+    stopLiveOverlay();
+    update();
+#endif
 }
 // 10 Hz while the in-game XMB is up over a tapped title: decides when the frozen frame may give way to the live overlay,
 // and when the live overlay must give way to the frozen frame again. All the rules are in ingame_backdrop.h.
 void View::liveGateTick() {
 #ifdef Q_OS_WIN
+    dropLiveIfTitleGone();
     if(!shell_.inGame() || !tap_ || !tap_->running() || !inGameHwnd_){liveGateTimer_.stop();return;}
     if(liveGateDone_ && !liveOverlay_){liveGateTimer_.stop();return;}
     const auto stats=tap_->stats();
@@ -6503,8 +6536,65 @@ bool View::inGameBack() {
     return true;
 }
 void View::returnToGame(const QString& reason) {
+    // The XMB fades back into the frozen game frame first, then hands the foreground over: the game appears where its
+    // frame already is, instead of a one-frame cut. Over the live overlay the overlay itself fades to clear. Plain dark: at once.
+    if(inGameFadeOut_)return;
+    if((liveOverlay_ || inGameTexture_) && qEnvironmentVariable("XMB_INGAME_FADE")!=QLatin1String("0")) {
+        inGameFadeOut_=true;inGameFadeAt_=clock_.elapsed();
+        psLog(QStringLiteral("ingame: fading out %1 ms before the return (%2)").arg(kInGameFadeOutMs).arg(reason));
+        QTimer::singleShot(kInGameFadeOutMs,this,[this,reason]{
+            if(!inGameFadeOut_)return;
+            inGameFadeOut_=false;inGameFadeAt_=-1;
+            if(shell_.inGame())returnToGameNow(reason);
+        });
+        update();return;
+    }
+    returnToGameNow(reason);
+}
+void View::drawInGameFade(int width,int height) {
+    if(inGameFadeAt_<0 || !shell_.inGame())return;
+    const qint64 elapsed=clock_.elapsed()-inGameFadeAt_;
+    const int length=inGameFadeOut_?kInGameFadeOutMs:kInGameFadeInMs;
+    if(!inGameFadeOut_ && elapsed>=length){inGameFadeAt_=-1;return;}
+    const double x=std::clamp(double(elapsed)/length,0.,1.),s=x*x*(3.-2.*x);
+    // Opacity of the undimmed game frame drawn over the finished XMB frame: 1 -> 0 on entry, 0 -> 1 on the way out.
+    const float alpha=float(inGameFadeOut_?s:1.-s);
+    if(liveOverlay_) {
+        // The live overlay is premultiplied over the running game: scaling the whole frame (colour and alpha) by 1-alpha
+        // shows that much more of the game. The source is ignored (GL_ZERO); any bound program and texture will do.
+        glBindFramebuffer(GL_FRAMEBUFFER,defaultFramebufferObject());glViewport(0,0,width,height);
+        glDisable(GL_DEPTH_TEST);glDisable(GL_SCISSOR_TEST);
+        glEnable(GL_BLEND);glBlendColor(0.f,0.f,0.f,1.f-alpha);glBlendFunc(GL_ZERO,GL_CONSTANT_ALPHA);
+        uiComposite_.bind();glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,uiResolved_?uiResolved_->texture():0);
+        glBindVertexArray(vao_);glDrawArrays(GL_TRIANGLES,0,3);glBindVertexArray(0);
+        glBindTexture(GL_TEXTURE_2D,0);uiComposite_.release();
+        glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_BLEND);
+        update();return;
+    }
+    if(!inGameTexture_ || !inGameProgram_.isLinked())return;
+    glBindFramebuffer(GL_FRAMEBUFFER,defaultFramebufferObject());glViewport(0,0,width,height);
+    glDisable(GL_DEPTH_TEST);glDisable(GL_SCISSOR_TEST);
+    glEnable(GL_BLEND);glBlendColor(0.f,0.f,0.f,alpha);glBlendFunc(GL_CONSTANT_ALPHA,GL_ONE_MINUS_CONSTANT_ALPHA);
+    glActiveTexture(GL_TEXTURE0);
+    inGameProgram_.bind();inGameProgram_.setUniformValue("frame",0);inGameProgram_.setUniformValue("brightness",1.f);
+    const float aspect=float(width)*inGameBackdrop_.height()/(float(height)*inGameBackdrop_.width());
+    inGameProgram_.setUniformValue("uvScale",QVector2D(std::min(1.f,aspect),std::min(1.f,1.f/aspect)));
+    inGameTexture_->bind();glBindVertexArray(vao_);glDrawArrays(GL_TRIANGLES,0,3);
+    glBindVertexArray(0);inGameTexture_->release();inGameProgram_.release();
+    glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_BLEND);
+    update();
+}
+void View::returnToGameNow(const QString& reason) {
     const quintptr recorded=inGameHwnd_;
+    const bool wasLive=liveOverlay_!=nullptr;
     stopLiveOverlay();
+    if(wasLive) {
+        // The Qt owner made opaque again here would show its stale frame for the moment before the game takes the
+        // foreground (a dark flash in the 2026-12-06 recording): it stays clear until the game is in front.
+        const qreal opacity=window()->windowOpacity();
+        window()->setWindowOpacity(0.);
+        QTimer::singleShot(350,this,[this,opacity]{if(!shell_.inGame() && window()->windowOpacity()==0.)window()->setWindowOpacity(opacity);});
+    }
     shell_.setInGame(false);
     inGameBackdrop_=QImage();
 #ifdef Q_OS_WIN
@@ -6565,7 +6655,7 @@ void View::deliverTitleText(const QString& text) {
         update();
         return;
     }
-    returnToGame("Enter Text");   // hands the foreground back; TextDelivery confirms it before the first key
+    returnToGameNow("Enter Text");   // hands the foreground back; TextDelivery confirms it before the first key
     titleText_.start(recorded,text,tracked);
 #else
     Q_UNUSED(text);

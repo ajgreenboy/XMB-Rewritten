@@ -106,3 +106,17 @@ or the stall watcher's 1 s poll, whichever sees it first) the shell activates it
 
 A repeated Open on the title that is already launching or running (a key held past the game boot) is now ignored with a log line
 instead of issuing a second `steam -applaunch`.
+
+## 2026-12-06: the animation is no longer cut off by an early window
+
+Screen recordings of stand-in launches showed the boot animation was never seen: the title window appeared 0.9-1.6 s in, the armed
+cover went opaque at once and the XMB stopped drawing because it lost the foreground, so the screen was black for 0.6-4 s instead.
+Now (`launch_plan.h earlyWindow`):
+- a non-exclusive title window that shows before the animation ends holds the XMB's own window topmost (never activated), and the
+  XMB keeps drawing while `GameBoot::active()` (`TitleSession` hook `keepRendering`). The cover goes opaque when the animation
+  ends, as without an early window; the XMB then drops straight behind the title's window, so the fade reveals the game.
+- an exclusive-fullscreen window still makes the cover opaque at once (nothing can sit above it).
+- a title that settles in a window smaller than its monitor keeps the cover as a black backdrop right behind its window until that
+  window goes away or grows to cover the monitor (vkcube had shown in a corner over a stale frame and the taskbar).
+- Open while a launch waits for the Steam client is ignored too (each repeated Cross had replayed the animation).
+Verified with gdigrab recordings of the stand-in (borderless, late fullscreen) and vkcube; NOT verified with real Steam games.
