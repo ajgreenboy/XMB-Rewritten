@@ -134,6 +134,9 @@ public:
     void closeGallery();
     bool galleryOpen() const;
     void setGalleryRoots(const QStringList& roots) { galleryRoots_=roots; }
+    // TV overscan percent (overscan.h): the View itself is already the shrunk rectangle (OverscanFrame); only the in-game live
+    // bridge needs it, to put the picture back inside a full-monitor frame with a black border.
+    void setOverscanPercent(int percent) { overscanPercent_=xmb::overscan::clampPercent(percent); }
     // Verification taps for the PS button (no physical controller in scripted runs). They drive the
     // same global watcher state machine a physical press does, including the 1 s hold.
     void replayPsTap();
@@ -392,6 +395,7 @@ private:
     void syncFocusedBackground();
     void drawBackdrops(QPainter& painter);
     void drawLegibilityAid(QPainter& painter,const QRectF& window);
+    int overscanPercent_=0;
     QImage legibilityScrim_;     // Backdrop Dimming scrim texture for legibilityScrimLevel_ (backdrop_legibility.h)
     int legibilityScrimLevel_=-1;
     double depthPosition_=0;

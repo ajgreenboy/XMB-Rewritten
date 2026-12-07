@@ -10,6 +10,7 @@
 #include "rco_objects.h"
 #include "gallery_floor.h"
 #include "backdrop_legibility.h"
+#include "overscan.h"
 #include "controller_mode.h"
 #include "gpu_vsync_host.h"
 #include <cmath>
@@ -197,6 +198,11 @@ QVector<Choice> choices(const QString& key,Assets& assets) {
         QVector<Choice> levels;
         for(int level=0;level<galleryfloor::levelCount;++level)levels.push_back({QString::fromLatin1(galleryfloor::levelLabel(level)),level});
         return levels;
+    }
+    if(key=="display/overscan") {
+        QVector<Choice> sizes;   // the share of the screen the picture fills, 100 % (no overscan) down to 90 %
+        for(int percent=0;percent<overscan::levelCount;++percent)sizes.push_back({QStringLiteral("%1%").arg(overscan::screenSizePercent(percent)),percent});
+        return sizes;
     }
     if(key=="appearance/backdropDimming") {
         QVector<Choice> levels;
@@ -547,6 +553,8 @@ const QVector<RowSpec>* nativeOnlyRows(const QString& id) {
             "Puts the TV in standby (HDMI-CEC) when you choose Turn Off the System. Needs a Pulse-Eight USB-CEC adapter and its software."},
         {"tv_column",nullptr,nullptr,Action::SettingChoices,"appearance/tvColumn",nullptr,"TV/Video Services Column",
             "Shows or hides the TV/Video Services column on the home bar. Turning it off leaves the console's nine categories."},
+        {"overscan",nullptr,nullptr,Action::SettingChoices,"display/overscan",nullptr,"Screen Size",
+            "Shrinks the whole XMB toward the centre of the screen so a TV that crops the edges of the picture no longer cuts off the clock and the icons. Pick the largest size where the corners are all visible; 100% is the full screen. The area outside is black."},
         {"backdrop_dim",nullptr,nullptr,Action::SettingChoices,"appearance/backdropDimming",nullptr,"Backdrop Dimming",
             "Darkens a game's full-screen background art and adds a soft shade behind the text, so white text stays readable over bright art. The console draws that art undimmed: choose Off to match it."}};
     if(id=="display")return &displayExtra;
@@ -2157,7 +2165,7 @@ QJsonObject settingsReport(Assets& assets,Preferences& preferences,const QString
 
     // ---- the app's own stored settings, resolved to the labels the pages show ------------------------
     static const QStringList appKeys{"appearance/theme","appearance/colour","appearance/background","appearance/font",
-        "appearance/wallpaper","appearance/tvColumn","appearance/backdropDimming","clock/dateFormat","clock/hourFormat","clock/timeZone","audio/volume","audio/keyTone",
+        "appearance/wallpaper","appearance/tvColumn","appearance/backdropDimming","display/overscan","clock/dateFormat","clock/hourFormat","clock/timeZone","audio/volume","audio/keyTone",
         "audio/muted","media/repeatMode","media/repeat","media/shuffle","power/idleMinutes",
         "display/screensaverMinutes","display/fullscreen","system/name","photo/interval","photo/fit","photo/floorBrightness"};
     QJsonObject app;
@@ -2762,7 +2770,7 @@ void Shell::setFullscreen(bool enabled){preferences_.setValue("display/fullscree
 void Shell::restoreDefaultSettings() {
     static const QVector<QPair<QString,QVariant>> defaults{
         {"appearance/colour",0},{"appearance/background",0},{"appearance/font",0},
-        {"appearance/theme",QString{}},{"appearance/wallpaper",QString{}},{"appearance/tvColumn",true},{"appearance/backdropDimming",1},
+        {"appearance/theme",QString{}},{"appearance/wallpaper",QString{}},{"appearance/tvColumn",true},{"appearance/backdropDimming",1},{"display/overscan",0},
         {"clock/dateFormat",1},{"clock/hourFormat",1},
         {"audio/volume",60},{"audio/keyTone",true},{"audio/muted",false},
         {"system/notificationMessages",true},{"system/notificationTrophy",true},

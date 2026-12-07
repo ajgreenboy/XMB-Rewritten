@@ -2,6 +2,7 @@
 #include <QObject>
 #include "async_identity.h"
 #include "preferences.h"
+#include "overscan.h"
 #include "media_library.h"
 #include "playback_queue.h"
 #include "interaction_audio.h"
@@ -448,6 +449,8 @@ public:
     int backgroundMode() const { return preferences_.value("appearance/background").toInt(); }
     // Backdrop Dimming level (backdrop_legibility.h): 0 Off, 1 Low, 2 Medium. Stored values are validated 0..2 (preferences.cpp); the view clamps again.
     int backdropDimming() const { return preferences_.value("appearance/backdropDimming").toInt(); }
+    // TV overscan, whole percent 0..10 (overscan.h, audit/OVERSCAN.md): how far the whole XMB shrinks toward the centre. 0 draws as before.
+    int overscanPercent() const { return xmb::overscan::clampPercent(preferences_.value("display/overscan").toInt()); }
     QString wallpaper() const { return preferences_.value("appearance/wallpaper").toString(); }
     // The tenth column (FIDELITY-ROOT-BAR C1/#5). The 4.93 console draws NINE categories and no TV / Video
     // Services column: category_tv.xml's root view lists only content providers (the welcome store query, the

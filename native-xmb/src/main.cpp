@@ -1,4 +1,5 @@
 #include "view.h"
+#include "overscan_frame.h"
 #include "firmware_text.h"
 #ifndef XMB_APP_VERSION
 #error "XMB_APP_VERSION must come from project(VERSION ...) in CMakeLists.txt"
@@ -1530,7 +1531,10 @@ int main(int argc,char** argv) {
     if(kiosk && !kioskScreen){qCritical()<<"kiosk: no screen is available";return 2;}
     QSettings windowSettings(QDir(data).filePath("settings.ini"),QSettings::IniFormat);
     xmb::boot::joinOpenGlWarmup();   // never two WGL contexts being created at once (boot_prefetch.h)
-    QMainWindow window;window.setWindowTitle("re-ps3 — Native XMB");auto* view=new xmb::View(shell,assets,&window);view->setGalleryRoots(parser.values("gallery-root"));window.setCentralWidget(view);window.resize(960,540);
+    QMainWindow window;window.setWindowTitle("re-ps3 — Native XMB");auto* view=new xmb::View(shell,assets,&window);view->setGalleryRoots(parser.values("gallery-root"));auto* overscanFrame=new xmb::OverscanFrame(&window);overscanFrame->setContent(view);window.setCentralWidget(overscanFrame);window.resize(960,540);
+    // TV overscan (audit/OVERSCAN.md): the frame keeps the View at the shrunk rectangle; a change in Display Settings applies at once.
+    {const auto applyOverscan=[&shell,overscanFrame,view]{view->setOverscanPercent(shell.overscanPercent());overscanFrame->setPercent(shell.overscanPercent());};
+     applyOverscan();QObject::connect(&shell,&xmb::Shell::changed,overscanFrame,applyOverscan);}
     shell.setLaunchCoverAnchor([&window]()->QWidget*{return &window;});   // the launch cover spans this window's monitor
     xmb::bootprof::mark("View ctor");
     auto* phoneRemote=new xmb::PhoneRemote(&app);
@@ -1797,7 +1801,7 @@ int main(int argc,char** argv) {
         auto tokens=std::make_shared<QStringList>(parser.value("script").split(','));
         const auto tap=[view](int key){view->replayKeyTap(key);};
         auto* timer=new QTimer(&app);timer->setInterval([]{bool ok=false;const int n=qEnvironmentVariable("XMB_SCRIPT_INTERVAL_MS").toInt(&ok);return ok && n>=10 && n<=5000?n:300;}());   // XMB_SCRIPT_INTERVAL_MS: a faster key cadence for pacing runs
-        QObject::connect(timer,&QTimer::timeout,&app,[&app,&window,&shell,view,tokens,timer,tap,desktop]{
+        QObject::connect(timer,&QTimer::timeout,&app,[&app,&window,&shell,view,overscanFrame,tokens,timer,tap,desktop]{
             if(tokens->isEmpty()){timer->stop();return;}
             const QString token=tokens->takeFirst().trimmed();
             // XMB_INPUT_TRACE=1: the script is one of the two input sources the shell can hear in a scripted
@@ -1905,7 +1909,8 @@ int main(int argc,char** argv) {
                 else {qInfo()<<"script: pause"<<milliseconds;timer->stop();QTimer::singleShot(int(milliseconds),timer,[timer]{timer->start();});}
             }
             else if(token.startsWith("grab=")) {
-                const auto image=view->grabFramebuffer();
+                // With overscan on the capture is the whole window (black border included); at 0 % it is the View, as it always was.
+                const auto image=overscanFrame->percent()>0?overscanFrame->grab().toImage():view->grabFramebuffer();
                 qInfo().noquote()<<"script: grab"<<token.mid(5)<<image.size()<<(image.save(token.mid(5))?"saved":"FAILED");
                 QJsonArray entryRows;
                 for(int i=0;i<shell.entries().size() && i<128;++i) {

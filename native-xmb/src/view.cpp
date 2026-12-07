@@ -2,6 +2,7 @@
 #include "assets.h"
 #include "artwork_backdrop.h"
 #include "backdrop_legibility.h"
+#include "overscan.h"
 #include <QPainterPath>
 #include "psn_pages.h"
 #include "notification_toast.h"
@@ -6591,9 +6592,14 @@ void View::liveBridgeRelease() {
 // to a target at most 1920 wide (the design space; the overlay's visual transform stretches it to the monitor), then an
 // asynchronous read-back into a pixel-pack buffer. No CPU flip and no full-size readback at 4K.
 bool View::liveBridgeIssue(const QSize& device,QString* error) {
-    const int targetWidth=std::min(device.width(),1920);
-    const int targetHeight=std::max(1,int(qint64(device.height())*targetWidth/device.width()));
+    // With TV overscan the View is a shrunk rectangle of the monitor: the bridge frame is the whole monitor (the shrunk size
+    // scaled back up by the percentage), black outside the picture, so the overlay's stretch to the monitor keeps the border.
+    const auto fullOf=[&](int w,int h){const double k=1.-overscanPercent_/100.;return QSize(std::max(1,int(std::lround(w/k))),std::max(1,int(std::lround(h/k))));};
+    const QSize full=overscanPercent_>0?fullOf(device.width(),device.height()):device;
+    const int targetWidth=std::min(full.width(),1920);
+    const int targetHeight=std::max(1,int(qint64(full.height())*targetWidth/full.width()));
     const QSize target(targetWidth,targetHeight);
+    const auto inset=overscan::insetRect(target.width(),target.height(),overscanPercent_);
     QOpenGLFramebufferObjectFormat f;f.setInternalTextureFormat(GL_RGBA8);
     if(!liveOverlayResolved_ || liveOverlayResolved_->size()!=device)liveOverlayResolved_=std::make_unique<QOpenGLFramebufferObject>(device,f);
     if(!liveOverlayTarget_ || liveOverlayTarget_->size()!=target)liveOverlayTarget_=std::make_unique<QOpenGLFramebufferObject>(target,f);
@@ -6613,8 +6619,9 @@ bool View::liveBridgeIssue(const QSize& device,QString* error) {
     // top-down for Direct3D.
     glBindFramebuffer(GL_READ_FRAMEBUFFER,liveOverlayResolved_->handle());
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER,liveOverlayTarget_->handle());
-    glBlitFramebuffer(0,0,device.width(),device.height(),0,target.height(),target.width(),0,GL_COLOR_BUFFER_BIT,
-        target==device?GL_NEAREST:GL_LINEAR);
+    if(overscanPercent_>0){glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);}
+    glBlitFramebuffer(0,0,device.width(),device.height(),inset.x,inset.y+inset.h,inset.x+inset.w,inset.y,GL_COLOR_BUFFER_BIT,
+        QSize(inset.w,inset.h)==device?GL_NEAREST:GL_LINEAR);
     glBindFramebuffer(GL_FRAMEBUFFER,liveOverlayTarget_->handle());
     glBindBuffer(GL_PIXEL_PACK_BUFFER,liveOverlayPbo_);
     glPixelStorei(GL_PACK_ALIGNMENT,4);

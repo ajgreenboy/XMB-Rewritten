@@ -43,6 +43,8 @@ QStringList Preferences::sharedKeys() {
             QStringLiteral("steam/background"),
             // Controller mode (audit/CONTROLLER-MODE.md): machine-wide, like the driver it depends on.
             QStringLiteral("steam/controllerMode"),
+            // TV overscan (audit/OVERSCAN.md) is a property of the TV the machine drives, not of a user profile.
+            QStringLiteral("display/overscan"),
             // SteamCMD (audit/STEAMCMD.md): where it is, which account name it was signed in with, and the Steam
             // library installs go to. Machine-wide, like the SteamCMD folder itself. Never a password or a code.
             QStringLiteral("steamcmd/path"),QStringLiteral("steamcmd/account"),QStringLiteral("steamcmd/library")};
@@ -99,6 +101,7 @@ bool Preferences::splitKey(const QString& key,QString& profile,QString& base) {
 QVariant Preferences::defaultValue(const QString& key) {
     // Backdrop Dimming (audit/BACKDROP-LEGIBILITY.md): 0 Off, 1 Low, 2 Medium; a file written before the setting has no key and reads Low.
     if(key=="appearance/backdropDimming")return 1;
+    if(key=="display/overscan")return 0;   // TV overscan percent (audit/OVERSCAN.md): 0 is the picture as it always was
     if(key=="appearance/colour" || key=="appearance/background" || key=="appearance/font" || key=="photo/fit" || key=="photo/floorBrightness")return 0;
     // A fresh data directory is a US console: MM/DD/YYYY (the console's own middle option) and the
     // 12-hour clock. Both are stored preferences, so Settings > Date and Time can still change them.
@@ -140,6 +143,7 @@ bool Preferences::validBare(const QString& key,const QVariant& value) {
     if(key=="photo/interval")return integer(1000,60000);
     if(key=="photo/floorBrightness")return integer(0,5);
     if(key=="appearance/backdropDimming")return integer(0,2);
+    if(key=="display/overscan")return integer(0,10);
     if(key=="media/repeatMode")return integer(0,2);
     if(key=="power/idleMinutes")return integer(0,120);
     if(key=="desktop/pointerSpeed")return integer(1,5);
