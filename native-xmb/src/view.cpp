@@ -2257,7 +2257,9 @@ void View::drawUserCreatePage(QPainter& p) {
     // Each texture is drawn out by its own transparent margin so the visible edge lands on the measured one:
     // tex_default_text_field(_focus) is 27x27 with ink 1..25, user_plugin tex_button 60x60 with ink 7..52.
     // tex_button_shadow (opaque, RGB 0..17) is a mask whose paf blend is not traced, so it is not drawn.
-    const QRectF field(555,479,814,40);
+    // 2026-12-06: the gating parity reference (user-create-page, 2026-11-30) puts the field's right border at x 1363..1364,
+    // 4 px inside the earlier frame's 1368 (left 555, top 479, bottom 518 agree), so the field is 810 wide.
+    const QRectF field(555,479,810,40);
     drawNineSlice(p,"system_plugin",userCreate_.focus==0?"tex_default_text_field_focus":"tex_default_text_field",
                   field.adjusted(-1,-1,1,1),8.,kUserFieldOpacity);
     label(field.adjusted(6,0,-8,0),userCreate_.name,22,Qt::AlignLeft|Qt::AlignVCenter);   // 2026-11-30 ref: text 4 px further left than the old inset 10
