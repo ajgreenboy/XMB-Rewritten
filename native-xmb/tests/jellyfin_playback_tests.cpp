@@ -191,6 +191,16 @@ Resp serve(const Req& r, FakeServer& fake, bool& transcodeRequested) {
             t.value("VideoCodec") != "h264" || t.value("AudioCodec") != "aac" || t.value("Context") != "Streaming")
             return error(400, "transcoding profile");
         if (body.value("UserId").toString() != QLatin1String(kUser)) return error(400, "UserId");
+        // HDR and Dolby Vision must be tone-mapped by the server: SDR is the only video range the player declares.
+        const QJsonArray codecProfiles = profile.value("CodecProfiles").toArray();
+        const QJsonObject codecProfile = codecProfiles.isEmpty() ? QJsonObject() : codecProfiles.first().toObject();
+        const QJsonObject range = codecProfile.value("Conditions").toArray().first().toObject();
+        if (codecProfile.value("Type") != "Video" || !codecProfile.value("Codec").toString().contains("hevc") ||
+            range.value("Property") != "VideoRangeType" || range.value("Condition") != "EqualsAny" || range.value("Value") != "SDR")
+            return error(400, "the video codec profile must limit the range to SDR");
+        const QJsonObject directVideo = profile.value("DirectPlayProfiles").toArray().first().toObject();
+        if (!directVideo.value("AudioCodec").toString().split(',').contains("eac3"))
+            return error(400, "E-AC3 must be direct-playable");
         const int burn = body.contains("SubtitleStreamIndex") ? body.value("SubtitleStreamIndex").toInt() : -1;
         if (burn >= 0) {
             const QJsonArray subs = profile.value("SubtitleProfiles").toArray();

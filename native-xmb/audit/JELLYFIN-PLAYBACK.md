@@ -142,3 +142,15 @@ build (MSVC /W4: 0 warnings): `states: 28/28 pass` (2026-11-14). `xmb-jellyfin-p
 
 - The reply to a request the stream refused is a plain 502/504 to ffmpeg; the reason travels in the log and on screen only.
 - Nothing was verified against a real Jellyfin 12 server (no credentials by instruction).
+
+## HDR and Dolby Vision
+
+The player draws SDR only. An HDR10, HDR10+, HLG or Dolby Vision stream shown as-is comes out washed out, and Dolby
+Vision profile 5 comes out purple. The device profile therefore declares a video `CodecProfiles` entry for `h264,hevc`
+with `VideoRangeType EqualsAny SDR`: the server refuses direct play and stream copy for anything else and transcodes it to
+H.264. That transcode only looks right when the server tone-maps (Dashboard > Playback > Transcoding > Enable tone mapping;
+`EnableTonemapping` in `encoding.xml`). Without tone mapping the server relabels the 10-bit PQ video as BT.709 and the
+colours are wrong. Dolby Vision profile 5 additionally needs a server build that can tone-map it; where it cannot, an HDR10
+release of the title plays correctly.
+
+E-AC3 (including Atmos E-AC3) is in the direct-play audio list: an SDR file carrying it no longer transcodes for its audio.

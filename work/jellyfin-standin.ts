@@ -467,6 +467,11 @@ createServer(async (req, res) => {
     const burn = typeof info.SubtitleStreamIndex === "number" ? info.SubtitleStreamIndex : -1;
     const deviceId = String(info.DeviceId ?? "");
     if (strict && !deviceId) return fail(400, "DeviceId missing");
+    // HDR/Dolby Vision is the server's to tone-map: the player declares SDR as its only video range.
+    const rangeOk = (profile.CodecProfiles ?? []).some((c: any) => c.Type === "Video" && String(c.Codec ?? "").includes("hevc") &&
+      (c.Conditions ?? []).some((k: any) => k.Property === "VideoRangeType" && k.Condition === "EqualsAny" && k.Value === "SDR"));
+    const videoProfile = (profile.DirectPlayProfiles ?? []).some((d: any) => d.Type === "Video");
+    if (strict && videoProfile && !rangeOk) return fail(400, "the video codec profile must limit VideoRangeType to SDR");
     const playSessionId = "ps" + Math.random().toString(16).slice(2, 18);
     // AudioStreamIndex in the request selects that stream and cannot be a static direct play (as on a real server).
     const wantAudio = typeof info.AudioStreamIndex === "number" ? info.AudioStreamIndex : -1;

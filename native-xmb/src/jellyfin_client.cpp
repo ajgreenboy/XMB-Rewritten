@@ -645,7 +645,7 @@ quint64 JellyfinClient::playback(QString itemId, bool audio, int maxBitrateKbps,
     const QJsonObject videoDirect{{QStringLiteral("Container"), QStringLiteral("mp4,mkv,webm")},
                                   {QStringLiteral("Type"), QStringLiteral("Video")},
                                   {QStringLiteral("VideoCodec"), QStringLiteral("h264,hevc")},
-                                  {QStringLiteral("AudioCodec"), QStringLiteral("aac,ac3,mp3,opus")}};
+                                  {QStringLiteral("AudioCodec"), QStringLiteral("aac,ac3,eac3,mp3,opus")}};
     const QJsonObject audioDirect{{QStringLiteral("Container"), QStringLiteral("mp3,aac,m4a,flac,ogg,oga,opus,wav,webm,mka")},
                                   {QStringLiteral("Type"), QStringLiteral("Audio")},
                                   {QStringLiteral("AudioCodec"), QStringLiteral("aac,mp3,opus,flac,vorbis,alac,pcm_s16le,pcm_s24le")}};
@@ -664,6 +664,15 @@ quint64 JellyfinClient::playback(QString itemId, bool audio, int maxBitrateKbps,
         {QStringLiteral("DeviceId"), deviceId_},
         {QStringLiteral("DirectPlayProfiles"), QJsonArray{audio ? audioDirect : videoDirect}},
         {QStringLiteral("TranscodingProfiles"), QJsonArray{audio ? audioTranscode : videoTranscode}}};
+    // The player shows SDR only: an HDR10, HDR10+, HLG or Dolby Vision stream drawn as-is comes out washed out or (Dolby
+    // Vision profile 5) purple. Declaring SDR as the only video range makes the server refuse direct play and stream
+    // copy for those and tone-map them in a transcode (the server's tone mapping must be on; audit/JELLYFIN-PLAYBACK.md).
+    if (!audio)
+        profile.insert(QStringLiteral("CodecProfiles"), QJsonArray{QJsonObject{
+            {QStringLiteral("Type"), QStringLiteral("Video")}, {QStringLiteral("Codec"), QStringLiteral("h264,hevc")},
+            {QStringLiteral("Conditions"), QJsonArray{QJsonObject{
+                {QStringLiteral("Condition"), QStringLiteral("EqualsAny")}, {QStringLiteral("Property"), QStringLiteral("VideoRangeType")},
+                {QStringLiteral("Value"), QStringLiteral("SDR")}, {QStringLiteral("IsRequired"), false}}}}}});
     // Burn-in of an image subtitle the client cannot draw (VobSub, DVB, or a PGS stream the server
     // would not deliver): the stream is selected and its only delivery method is Encode, which the
     // server can honour only in a transcode, so direct play and direct stream are switched off.
