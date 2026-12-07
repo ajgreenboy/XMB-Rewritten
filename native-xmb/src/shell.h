@@ -447,6 +447,12 @@ public:
     // Local capture override only; never changes or persists the host clock.
     void setClockOverride(const QDateTime& when) { clockOverride_=when;emit changed(); }
     int backgroundMode() const { return preferences_.value("appearance/background").toInt(); }
+    // The Theme list's current value: the stored theme file, or the Classic sentinel (kClassicThemeValue) for the
+    // system theme on the classic background (no theme file, appearance/background 1).
+    QVariant themeSettingValue() const {
+        const QString file=preferences_.value("appearance/theme").toString();
+        return file.isEmpty() && backgroundMode()==1?QVariant(QStringLiteral("classic-theme")):QVariant(file);
+    }
     // Backdrop Dimming level (backdrop_legibility.h): 0 Off, 1 Low, 2 Medium. Stored values are validated 0..2 (preferences.cpp); the view clamps again.
     int backdropDimming() const { return preferences_.value("appearance/backdropDimming").toInt(); }
     // TV overscan, whole percent 0..10 (overscan.h, audit/OVERSCAN.md): how far the whole XMB shrinks toward the centre. 0 draws as before.

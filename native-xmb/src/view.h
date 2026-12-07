@@ -440,6 +440,7 @@ private:
         QVector<bool> swatch,submenu;
         QVector<quint32> colours;
         QStringList notes;
+        QVector<QImage> icons;   // the Theme list's per-row theme icon (.p3t rows); empty or null = none
         int windowRows=0;
     };
     QHash<QString,ChoiceBand> choiceBands_;

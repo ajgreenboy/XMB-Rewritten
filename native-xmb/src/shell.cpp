@@ -7561,6 +7561,9 @@ void Shell::runSettingWrite() {
     } else {
         if(settingsWrite_.themeToSystem)
             ok=preferences_.setValues({{"appearance/theme",QString{}},{"appearance/background",0}});
+        // Classic is the system theme on the classic background: no theme file, background 1 (the sentinel is never stored).
+        else if(settingsWrite_.key==QLatin1String("appearance/theme") && settingsWrite_.value.toString()==QLatin1String(kClassicThemeValue))
+            ok=preferences_.setValues({{"appearance/theme",QString{}},{"appearance/background",1}});
         // A theme file picked from the list brings its own background, as the Install picker's choice does
         // (setValues theme + background 2): writing the theme alone left the wave behind it.
         else if(settingsWrite_.key==QLatin1String("appearance/theme") && !settingsWrite_.value.toString().isEmpty())

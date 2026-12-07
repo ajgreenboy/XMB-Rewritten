@@ -161,7 +161,7 @@ QVector<Choice> choices(const QString& key,Assets& assets) {
     // way to load a theme file since the page's own picker row was removed. Its sentinel value makes
     // openChoices() build an Action::Theme row; the current theme joins the list below in openChoices.
     if(key=="appearance/theme")return {{QString::fromLatin1("Install"),QString::fromLatin1(kThemePickerValue)},
-        {text("msg_theme_default","Original"),QString{}}};
+        {text("msg_theme_default","Original"),QString{}},{text("msg_theme_classic","Classic"),QString::fromLatin1(kClassicThemeValue)}};
     if(key=="appearance/background")return themeChoices(themeBackgroundSpec());
     if(key=="appearance/font")return themeChoices(themeFontSpec());
     if(key=="clock/dateFormat")return {{text("msg_datetime_fmt_dmy","DD/MM/YYYY"),0},{text("msg_datetime_fmt_mdy","MM/DD/YYYY"),1},{text("msg_datetime_fmt_ymd","YYYY/MM/DD"),2}};
@@ -1044,8 +1044,8 @@ RcoChoicePage readChoicePage(Assets& assets,const QString& containerName,const Q
 }
 // The captured Theme list: page_theme_config_theme is an empty Page in the RCO (9.3f), so the labels are
 // the 2026-10-28 capture's (settings/theme-choice.png). `Install` is the .p3t picker - the console's own first
-// item - and Original is the system theme; Classic and Air Paint are firmware themes this build has no asset
-// for, so they are listed and cannot be committed.
+// item - Original is the system theme and Classic the system theme on the classic background (appearance/background 1,
+// kClassicThemeValue); Air Paint is listed and cannot be committed from here (the run-time list carries the .p3t).
 ChoiceList themeCaptureChoices(const QVariant& current) {
     ChoiceList list;
     list.pageId=QStringLiteral("theme");list.rowId=QStringLiteral("theme");list.rowTitle=QStringLiteral("Theme");
@@ -1054,10 +1054,10 @@ ChoiceList themeCaptureChoices(const QVariant& current) {
     list.note=QStringLiteral("page_theme_config_theme is an empty Page in sysconf_plugin.rco (0 children), so the "
         "plugin builds this list at run time; these four labels are the capture batch's "
         "(out/rpcs3-ref-2026-10-28/settings/theme-choice.png). Install is the .p3t picker; Original is the only "
-        "installed theme this build ships; Classic and Air Paint ship no asset here.");
-    struct Spec {const char* label;bool writes;const char* picker;};
+        "installed theme this build ships, Classic is it on the classic background; Air Paint ships no asset here.");
+    struct Spec {const char* label;bool writes;const char* picker;const char* value=nullptr;};
     static const Spec specs[]{{"Install",false,kThemePickerValue},{"Original",true,nullptr},
-        {"Classic",false,nullptr},{"Air Paint",false,nullptr}};
+        {"Classic",true,nullptr,kClassicThemeValue},{"Air Paint",false,nullptr}};
     int index=0;
     for(const auto& spec:specs) {
         ChoiceItem item;
@@ -1071,7 +1071,7 @@ ChoiceList themeCaptureChoices(const QVariant& current) {
             item.writes=true;
         } else if(spec.writes) {
             item.writes=true;
-            item.value=QString{};
+            item.value=spec.value?QString::fromLatin1(spec.value):QString{};
             item.isCurrent=choiceValueMatches(current,item.value);
         }
         list.items.push_back(item);
@@ -2542,7 +2542,8 @@ void Shell::openChoices(const QString& key,const QString& title) {
     const QVariant current=key=="host/volume"?QVariant(int(std::lround(host::masterVolume()/10.)*10)):
         key=="host/muted"?QVariant(host::masterMuted()):
         key.startsWith(QLatin1String("host/"))?QVariant(host::hostChoiceIndex(key)):
-        key=="media/repeatMode"?QVariant(mediaRepeatMode()):preferences_.value(key);
+        key=="media/repeatMode"?QVariant(mediaRepeatMode()):
+        key=="appearance/theme"?themeSettingValue():preferences_.value(key);
     for(const auto& choice:choices(key,assets_)) {
         auto entry=option(key+"/"+QString::number(page.entries.size()),choice.title,{},key,Action::SetSetting);
         entry.option=choice.value;
@@ -2655,7 +2656,7 @@ QString Shell::valueText(const Entry& entry) const {
             return assets_.text(QStringLiteral("sysconf_plugin"),QStringLiteral("msg_off"));
     }
     if(entry.setting.isEmpty())return {};
-    const auto value=preferences_.value(entry.setting);
+    const auto value=entry.setting=="appearance/theme"?themeSettingValue():preferences_.value(entry.setting);
     if(entry.action==Action::SetSetting)return value==entry.option?QString(QChar(0x25cf)):QString{};
     if(entry.setting=="system/name") {
         const auto stored=value.toString().trimmed();

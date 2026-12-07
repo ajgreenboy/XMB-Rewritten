@@ -2835,8 +2835,12 @@ const PanelBand kChoiceBand{.firmware=true,.x0=1260.,.fadeEnd=1690.,.pitch=40.,.
 // The utility row sits 239 px above the first theme row - the item menu's group-gap language (E1) -
 // and the rows are anchored (they do not travel with focus). SETTINGS 12.4(e) forbids hardcoding
 // `505-(n-1)*20`; this anchors the measured origin and keeps the measured 40 px pitch.
+// 2026-12-06 re-measure against the four-item reference: the native ink tops were 256/495/536/576 on a 505 row centre,
+// 5 px above the console's 261/500/541/581 (luma>215, x 1338-1500), so the Theme list's rows centre on 510. Colour and
+// Font keep 505 (their offset is 2-3 px and those lists are scored informative). The same read puts the ink's left edge
+// at 1340 (Original, Classic) and 1342 (Install) where the 17 px inset drew 1342/1344, so this list's inset is 15.
 const PanelBand kThemeBand{.firmware=true,.x0=1324.,.fadeEnd=1744.,.pitch=40.,.fixedRows=true,
-    .rowCentre=505.,.labelInset=17.,.groupGap=240.,.groupBreakRow=1,.contentDim=.40,
+    .rowCentre=510.,.labelInset=15.,.groupGap=240.,.groupBreakRow=1,.contentDim=.40,
     .stops=kThemeBandStops,.stopCount=int(std::size(kThemeBandStops))};
 // Colour and Font anchor their first row on the same 505 focus row (Font's ink tops 497/539/579,
 // Colour's value line 494), so they are the Theme band without a utility group.
@@ -3014,10 +3018,11 @@ const View::ChoiceBand* View::choiceBandFor(const QString& setting) {
         if(it!=choiceBands_.end() && !model.isEmpty() && model.first().setting==setting) {
             ChoiceBand& band=*it;
             band.labels.clear();band.values.clear();band.writable.clear();
-            band.swatch.clear();band.submenu.clear();band.colours.clear();band.notes.clear();
+            band.swatch.clear();band.submenu.clear();band.colours.clear();band.notes.clear();band.icons.clear();
             for(const auto& entry:model) {
                 band.labels<<entry.title;band.values<<entry.option;band.writable<<!entry.disabled;
                 band.swatch<<false;band.submenu<<false;band.colours<<0u;band.notes<<QString{};
+                band.icons<<entry.artwork;   // a .p3t row's own theme icon (the console draws it before the name)
             }
         }
     }
@@ -3107,7 +3112,7 @@ void View::drawScene(QPainter& p) {
                                     const QVector<MenuOption>* rows=nullptr,const PanelBand* band=nullptr,
                                     const QVector<bool>* writable=nullptr,const QVector<bool>* swatches=nullptr,
                                     const QVector<quint32>* chipColours=nullptr,const QVector<bool>* submenus=nullptr,
-                                    const QStringList* notes=nullptr,int windowRows=0) {
+                                    const QStringList* notes=nullptr,int windowRows=0,const QVector<QImage>* icons=nullptr) {
         // Phase 11.3: `band` selects the firmware's own form - a settings choice list (SETTINGS 9.1/U2,
         // 11.6, 11.8) or the item options menu (ITEM-MENU-INFO-FIRMWARE E1/F6). Without it this is the
         // panel the surfaces shared before, unchanged.
@@ -3222,7 +3227,16 @@ void View::drawScene(QPainter& p) {
                     :focusRow+distance*pitch;
             if(y<-40 || y>1120)continue;
             const double focus=std::max(0.,1.-std::abs(distance));
-            const QRectF rect(labelX,y-20,labelWidth,40);
+            // A Theme-list row for a .p3t carries the theme's own icon before its name: the console reference draws
+            // Air Paint's at 36 x 36 with its left edge at x 1339 (the label x) and top 17 px above the row centre
+            // (573..609 on the 590 row), and the name's ink starts at x 1390 (label x + 50, glyph bearing included).
+            const QImage rowIcon=firmwareBand&&icons?icons->value(i):QImage{};
+            const double iconShift=rowIcon.isNull()?0.:50.;
+            if(!rowIcon.isNull()) {
+                p.save();p.setRenderHint(QPainter::SmoothPixmapTransform);
+                p.drawImage(QRectF(labelX,y-17.,36.,36.),rowIcon);p.restore();
+            }
+            const QRectF rect(labelX+iconShift,y-20,labelWidth-iconShift,40);
             const bool enabled=rows?(*rows)[i].enabled:(writable?writable->value(i,true):true);
             const QString title=rows?(*rows)[i].title:items.value(i);
             // A row this build cannot honour still takes the focus halo (weaker), so it is visibly the
@@ -3659,7 +3673,7 @@ void View::drawScene(QPainter& p) {
                         drawOptionsPanel(titles,drawn,columnAlpha,ahead,QString(),nullptr,
                                          bandForSetting(setting),&bandColumn->writable,
                                          &bandColumn->swatch,&bandColumn->colours,&bandColumn->submenu,
-                                         &bandColumn->notes,bandColumn->windowRows);
+                                         &bandColumn->notes,bandColumn->windowRows,&bandColumn->icons);
                     } else {
                         if(!choiceBandsLogged_.contains(setting)) {
                             choiceBandsLogged_.insert(setting);

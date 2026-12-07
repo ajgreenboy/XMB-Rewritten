@@ -12,6 +12,10 @@ namespace xmb {
 // the .p3t / image file dialog before the write chain runs, so nothing is ever stored.
 inline constexpr const char* kThemePickerValue = "install-theme-file";
 inline constexpr const char* kWallpaperPickerValue = "select-wallpaper-file";
+// The Theme list's `Classic` (sysconf_plugin msg_theme_classic): the system theme on the firmware's classic background,
+// which is this build's appearance/background 1. Like the pickers it is never stored as appearance/theme: the write
+// chain turns it into theme "" + background 1, and Shell::themeSettingValue() reads that pair back as this value.
+inline constexpr const char* kClassicThemeValue = "classic-theme";
 // The Settings column's rows, resolved from the firmware's own definition (Phase 11.1,
 // audit/SETTINGS-FIRMWARE.md 1.1-1.2). `category_sysconf.xml`'s root view names `#seg_fixed_items`,
 // whose 18 tables list the column's 18 rows in document order. The 16 rows a retail console shows are

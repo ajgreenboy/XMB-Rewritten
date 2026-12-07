@@ -374,18 +374,18 @@
       "class": "composite",
       "pageModel": "native",
       "xmbml": null,
-      "xmbmlNote": "No XMBML view: the choice page is sysconf_plugin's page_theme_config_theme, an empty Page in the RCO (0 children), so the list is built at run time from the theme files on disk (Shell::openChoices + View::choiceBandFor): Install, Original, and any .p3t files under dev_flash/theme (Air Paint here, 3 items total).",
+      "xmbmlNote": "No XMBML view: the choice page is sysconf_plugin's page_theme_config_theme, an empty Page in the RCO (0 children), so the list is built at run time from the theme files on disk (Shell::openChoices + View::choiceBandFor): Install, Original, Classic (sysconf_plugin msg_theme_classic: the system theme on the classic background, appearance/background 1), and any .p3t files under dev_flash/theme (Air Paint here, 4 items total, the console reference's four).",
       "native": { "reachable": "yes", "how": "Theme Settings page, Theme row, ENTER: the choice band opens over the dimmed page" },
       "route": { "column": "settings", "stages": [{ "catalogueId": "theme" }, { "rowIndex": 0 }] },
       "expect": {
         "category": "settings",
         "depth": 2,
         "entryId": "appearance/theme/1",
-        "entryCount": 3,
+        "entryCount": 4,
         "pageKind": "page",
-        "log": [{ "pattern": "view: settings choice band appearance/theme -> 3 items from capture" }]
+        "log": [{ "pattern": "view: settings choice band appearance/theme -> 4 items from capture" }]
       },
-      "tierANote": "Install, Original, and the firmware .p3t themes discovered under dev_flash/theme (Air Paint -> 3 rows total in both the shell model and View::choiceBandFor). The focus lands on Original (index 1) because Original is the current theme and openChoices starts on the stored value, so the assertion names appearance/theme/1. The band's own extent is measured (left border x 1324, geometric zero about x 1744, item text left 1341, rows 261/494/532/576), which is what the regions frame.",
+      "tierANote": "Install, Original, Classic, and the firmware .p3t themes discovered under dev_flash/theme (Air Paint -> 4 rows total, as the console reference lists them, in both the shell model and View::choiceBandFor). The focus lands on Original (index 1) because Original is the current theme and openChoices starts on the stored value, so the assertion names appearance/theme/1. The band's own extent is measured (left border x 1324, geometric zero about x 1744, item text left 1341, rows 261/494/532/576), which is what the regions frame.",
       "regions": [
         { "name": "frame", "crop": [0, 0, 1920, 1080] },
         { "name": "band column", "crop": [1324, 0, 420, 1080], "required": true },
