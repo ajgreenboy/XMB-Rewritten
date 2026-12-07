@@ -289,6 +289,8 @@ void LaunchCover::placeBackdrop() {
     // Below the topmost band the taskbar showed over the backdrop (2026-12-06 re-recording), so the backdrop is topmost and the
     // title window is lifted into the topmost band just above it; leaveBackdrop() puts the title back.
     SetWindowPos(title,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    // While the cover is still fading it must stay above the title, or the fade becomes a cut.
+    if(isVisible())SetWindowPos(title,reinterpret_cast<HWND>(winId()),0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
     SetWindowPos(b,title,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
 #endif
 }
