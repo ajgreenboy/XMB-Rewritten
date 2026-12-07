@@ -168,6 +168,8 @@ enum class Action { Unavailable, SettingsPage, SettingChoices, SetSetting, EditN
     // Network > Wi-Fi Networks (wifi_shell.cpp, D10): lists the host's wireless networks. Native-only; connecting
     // (with a passphrase prompt) is the next step.
     WifiApp,
+    // A WPA2-PSK network row on the Wi-Fi page: Cross asks for the passphrase on the XMB keyboard and joins it.
+    WifiConnect,
     // Accessory Settings > Bluetooth Devices (bluetooth_shell.cpp, D10): lists and pairs Bluetooth controllers and
     // headsets. Native-only.
     BluetoothApp, BluetoothPair,
@@ -1124,6 +1126,8 @@ private:
     controller::Override controllerOverride(const QString& appId) const;
     void initWifi();
     void activateWifi(const Entry& entry);
+    void setWifiPassphrase(const QString& passphrase);
+    QString wifiPendingSsid_;   // the network whose passphrase the keyboard is collecting
     void activateBluetooth(const Entry& entry);
     // ---- First-run setup (setup_shell.cpp) ----
     struct SetupState {

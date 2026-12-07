@@ -1,5 +1,6 @@
 #include "shell.h"
 #include "game_badge.h"
+#include "busy_escape.h"
 #include "desktop_entry.h"
 #include "psn_pages.h"
 #include "friends_ui.h"
@@ -4122,7 +4123,7 @@ void Shell::activate() {
     case Action::SystemUpdate:activateSystemUpdate(entry);break;
     case Action::ControllerDriver:activateControllerDriver(entry);break;
     case Action::GpuVsync:activateGpuVsync(entry);break;
-    case Action::WifiApp:activateWifi(entry);break;
+    case Action::WifiApp:case Action::WifiConnect:activateWifi(entry);break;
     case Action::BluetoothApp:case Action::BluetoothPair:activateBluetooth(entry);break;
     case Action::Setup:activateSetup(entry);break;
     case Action::SystemCheck:openSystemCheck();break;
@@ -6993,6 +6994,17 @@ void Shell::back() {
     // action: the console has no way out of page_busy and neither does this. The one exception is kept below -
     // a message page is dismissed first, so a result page is never trapped behind a busy flag.
     if(busy_ && message_.isEmpty()) {
+        // A pad-only owner must never be stuck behind a wait that does not end: past kBusyEscapeMs Circle abandons it
+        // (the late result is dropped by the generation / token checks) and leaves the page it started from.
+        if(padonly::busyEscapeDue(busy_,!message_.isEmpty(),busyClock_.isValid(),busyClock_.isValid()?busyClock_.elapsed():0)) {
+            qInfo().noquote()<<"busy: Circle abandoned a wait that ran past"<<padonly::kBusyEscapeMs<<"ms";
+            ++hydraPageGeneration_;
+            if(settingsWrite_.stage==WriteStage::Proceed)cancelSettingWrite(QStringLiteral("Circle on a stalled busy page"));
+            busy_=false;status_.clear();busyProgress_=-1.;busySpinnerPhase_=-1.;
+            interactionAudio_.play(InteractionAudio::Cue::Back);
+            emit changed();
+            return;
+        }
         qInfo().noquote()<<"busy: navigation refused (Circle) while the busy page is up";
         return;
     }
@@ -9018,6 +9030,7 @@ void Shell::refreshJellyfinSignInPage() {
 void Shell::setJellyfinSignInField(const QString& field,const QString& value) {
     if(field.startsWith(QStringLiteral("seerr:"))){seerrField(field,value);return;}
     if(field.startsWith(QStringLiteral("steamcmd:"))){steamCmdField(field,value);return;}   // the password and the Steam Guard code go straight to a zeroed Secret
+    if(field==QStringLiteral("wifi:passphrase")){setWifiPassphrase(value);return;}   // masked: never logged
     if(field==QStringLiteral("jfsetup:address")){setJellyfinSetupAddress(value);return;}
     if(field.startsWith(QStringLiteral("apikey:"))){setApiKeyFromField(field.mid(7),value);return;}   // masked: handled without logging or echoing the value
     if(field==QStringLiteral("debrid:token")){saveDebridToken(value);return;}
