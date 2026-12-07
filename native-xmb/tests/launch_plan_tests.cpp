@@ -72,6 +72,13 @@ int main() {
     {   // An early window reveals an armed cover; a window without an armed cover, or an armed cover without a window, does not.
         CHECK(revealEarly(true, true)); CHECK(!revealEarly(true, false)); CHECK(!revealEarly(false, true));
     }
+    {   // An early non-exclusive window holds the XMB above it so the animation plays out; exclusive or no hold: black at once.
+        CHECK(earlyWindow(true, true, false, true) == EarlyWindow::HoldXmbAbove);
+        CHECK(earlyWindow(true, true, true, true) == EarlyWindow::Reveal);
+        CHECK(earlyWindow(true, true, false, false) == EarlyWindow::Reveal);
+        CHECK(earlyWindow(false, true, false, true) == EarlyWindow::None);
+        CHECK(earlyWindow(true, false, false, true) == EarlyWindow::None);
+    }
     {   // The timing log: offsets from the press, first mark wins, lead = animation end - command.
         Timeline t; t.reset(Mode::Overlap);
         CHECK(t.mark(Timeline::Event::Press, 0)); CHECK(t.mark(Timeline::Event::LaunchCommand, 35));

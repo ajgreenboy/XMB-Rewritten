@@ -93,9 +93,16 @@ private:
     int launches_ = 0, refused_ = 0;
 };
 
-// An armed (invisible) cover goes opaque at once when a title window shows up before the animation ends: the cover is
-// opaque before any window of the title can be seen.
-inline bool revealEarly(bool armed, bool titleWindowUsable) { return armed && titleWindowUsable; }
+// A title window that shows up before the animation ends. Going black there cut the animation off mid-play (2026-12-06
+// launch recordings: 0.6-4 s of black instead of the logo), so the XMB's own window is held above the title instead and
+// the animation plays out; the cover goes opaque when it ends, as it does without an early window. An exclusive-fullscreen
+// title owns the display, so nothing can sit above it: the cover goes opaque at once, as before (DESIGN CHOICE).
+enum class EarlyWindow { None, HoldXmbAbove, Reveal };
+inline EarlyWindow earlyWindow(bool armed, bool titleWindowUsable, bool exclusive, bool canHoldAbove) {
+    if (!armed || !titleWindowUsable) return EarlyWindow::None;
+    return exclusive || !canHoldAbove ? EarlyWindow::Reveal : EarlyWindow::HoldXmbAbove;
+}
+inline bool revealEarly(bool armed, bool titleWindowUsable) { return earlyWindow(armed, titleWindowUsable, true, false) == EarlyWindow::Reveal; }
 
 // The `launch-timing:` log: ms offsets from the press that committed the title. The first mark of an event wins.
 class Timeline {

@@ -1734,7 +1734,8 @@ int main(int argc,char** argv) {
             const auto entries=shell.entries();const int selection=shell.selection();
             return QString("%1/%2/%3/%4").arg(shell.categories()[shell.category()].id).arg(shell.depth()).arg(selection)
                 .arg(selection>=0 && selection<entries.size()?entries[selection].id:QString{});
-        }},&app);
+        },
+        []{return xmb::GameBoot::active();}},&app);
     QObject::connect(&shell,&xmb::Shell::changed,titleSession,&xmb::TitleSession::evaluate);
     // ---- Desktop Mode (PHASES-HTPC D1, audit/DESKTOP-MODE.md) ----
     auto* desktop=new xmb::DesktopMode(&window,view,&shell,kiosk,kioskScreen,&app);

@@ -118,6 +118,7 @@ void LaunchCover::begin(const QString& title,bool steam,bool alreadyBlack,std::f
     machine_=launchfade::Machine(launchfade::Timing::forLaunch(steam,numeric && override>=500 && override<=600000?override:0));
     title_=title;steam_=steam;start_=std::move(start);watch_=std::move(watch);
     armed_=armed;
+    if(heldAbove_)holdXmbAbove(false);
     lastSample_=-1000;lastTopmost_=-1000;seenWindow_=0;opacity_=-1;loggedPhase_=launchfade::Phase::Idle;
     clock_.start();
     machine_.begin(0,alreadyBlack || armed);   // armed: Hold at once (the launch is due now); apply() keeps it invisible
@@ -161,7 +162,32 @@ void LaunchCover::reveal(const QString& why) {
 #endif
     }
     qInfo().noquote()<<QStringLiteral("launch-cover: opaque=1 (%1) at=%2").arg(why).arg(epochMs());
+    if(heldAbove_)holdXmbAbove(false);   // the black cover is on the glass now, so the XMB can drop behind the title
     emit opaque();
+}
+
+bool LaunchCover::holdXmbAbove(bool on) {
+#ifdef Q_OS_WIN
+    QWidget* anchor=anchor_?anchor_():nullptr;
+    if(!anchor)return false;
+    const HWND xmb=reinterpret_cast<HWND>(anchor->window()->winId());
+    if(!xmb)return false;
+    if(on) {
+        // Topmost but below the cover (re-asserted topmost in fitToMonitor), never activated: the title keeps the
+        // foreground it took, the XMB keeps drawing the animation on top of it.
+        SetWindowPos(xmb,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+        if(isVisible())SetWindowPos(reinterpret_cast<HWND>(winId()),HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    } else {
+        SetWindowPos(xmb,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    }
+    heldAbove_=on;
+    qInfo().noquote()<<QStringLiteral("launch-cover: XMB held above the title=%1 (%2) at=%3").arg(on?1:0)
+        .arg(on?QStringLiteral("a title window showed before the animation ended"):QStringLiteral("released")).arg(epochMs());
+    return true;
+#else
+    Q_UNUSED(on);
+    return false;
+#endif
 }
 
 void LaunchCover::press(const QString& why) {
@@ -261,7 +287,16 @@ void LaunchCover::tick() {
                     .arg(s.id,0,16).arg(pid).arg(QLatin1String(modeName(s.mode))).arg(s.x).arg(s.y).arg(s.w).arg(s.h).arg(s.coversMonitor?1:0).arg(epochMs());
                 emit windowSeen(quint32(pid));
             }
-            if(armed_ && launchplan::revealEarly(true,s.usable()))reveal(QStringLiteral("a title window showed before the animation ended"));
+            switch(launchplan::earlyWindow(armed_,s.usable(),s.mode==launchfade::WindowMode::Exclusive,heldAbove_ || anchor_!=nullptr)) {
+            case launchplan::EarlyWindow::HoldXmbAbove:
+                if(heldAbove_ || holdXmbAbove(true))break;
+                [[fallthrough]];
+            case launchplan::EarlyWindow::Reveal:
+                reveal(QStringLiteral("a title window showed before the animation ended"));
+                break;
+            case launchplan::EarlyWindow::None:
+                break;
+            }
             if(!armed_)machine_.sample(now(),s);
         }
     }
@@ -331,6 +366,7 @@ void LaunchCover::finish() {
     watchdog_.stop();
     watch_=nullptr;
     armed_=false;
+    if(heldAbove_)holdXmbAbove(false);
     opacity_=-1;
     hide();
 }

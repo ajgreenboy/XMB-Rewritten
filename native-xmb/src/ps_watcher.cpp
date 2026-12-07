@@ -204,7 +204,7 @@ void TitleSession::begin() {
 
 void TitleSession::updatePause() {
     static const bool disabled=qEnvironmentVariable("XMB_TITLE_NO_PAUSE")==QStringLiteral("1");
-    const bool want=active_ && !disabled && !xmbForeground();
+    const bool want=active_ && !disabled && !xmbForeground() && !(hooks_.keepRendering && hooks_.keepRendering());
     const qint64 now=clock_.elapsed();
     if(want==paused_) {
         // While a title runs, a frame count every ~2 s is the idle evidence (should stay 0 while paused).

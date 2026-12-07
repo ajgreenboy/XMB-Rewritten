@@ -75,6 +75,7 @@ public:
     struct Hooks {
         std::function<bool()> titleRunning;
         std::function<QString()> selection;   // e.g. "game/1/custom:id"; compared at launch and return
+        std::function<bool()> keepRendering;  // true: never pause (the game-boot animation still plays over the title)
     };
     // `window` is the XMB's top-level window, `view` the widget that should own keyboard focus and whose
     // frameSwapped signal is counted (a QOpenGLWidget).

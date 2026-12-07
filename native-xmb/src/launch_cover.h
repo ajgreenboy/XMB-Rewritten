@@ -65,6 +65,9 @@ private:
     void apply();
     void fitToMonitor();
     void finish();
+    // Keeps the XMB's own window topmost (never activated) while the game-boot animation plays over a title window that
+    // showed early (launch_plan.h earlyWindow). Returns false when there is no window to hold.
+    bool holdXmbAbove(bool on);
     qint64 now() const { return clock_.elapsed(); }
     launchfade::WindowSample sampleWindow(quint64* pidOut);
 
@@ -75,7 +78,7 @@ private:
     std::function<bool()> start_;
     std::function<Watch()> watch_;
     QString title_;
-    bool steam_ = false, armed_ = false;
+    bool steam_ = false, armed_ = false, heldAbove_ = false;
     qint64 lastSample_ = -1000, lastTopmost_ = -1000;
     launchfade::Phase loggedPhase_ = launchfade::Phase::Idle;
     quint64 seenWindow_ = 0;

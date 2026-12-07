@@ -3952,7 +3952,8 @@ void Shell::activate() {
         break;
     case Action::LaunchSteam:
         // Open again on the title that is already launching or running (a held or repeated key after the game boot): not a second launch.
-        if(!steamGameId_.isEmpty() && steamGameId_==entry.value){qInfo().noquote()<<"launch: ignored Open on"<<entry.title<<"- it is already launching or running";break;}
+        // A launch still waiting for the Steam client counts too: each repeated Cross replayed the game-boot animation.
+        if((!steamGameId_.isEmpty() && steamGameId_==entry.value) || steamLaunchPending_){qInfo().noquote()<<"launch: ignored Open on"<<entry.title<<"- it is already launching or running";break;}
         if(gameRunning())startSteamTracked(entry.value,entry.title);
         else commitSteamLaunch(entry);
         break;
