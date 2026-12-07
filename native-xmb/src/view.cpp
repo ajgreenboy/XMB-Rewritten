@@ -4016,13 +4016,17 @@ void View::drawScene(QPainter& p) {
                         // Samoa time zone - ends near 1735).
                         const qreal valueWidth=entry.action==Action::JellyfinSignInField?440.:560.;
                         {
-                            QFont valueFont(shell_.fontFamily());valueFont.setPixelSize(21);
+                            QFont valueFont(shell_.fontFamily());valueFont.setPixelSize(19);
                             if(textRenderer_.ready()) {
                                 const auto clipped=textRenderer_.elideToWidth(valueFont,value,valueWidth);
                                 shown=clipped.elided?clipped.prefix+QString(QChar(0x2026)):value;
                             } else shown=QFontMetrics(valueFont).elidedText(value,Qt::ElideRight,int(valueWidth));
                         }
-                        text({1300+ahead*210+offset,y-25,440,50},shown,21,QColor(255,255,255,int(230*alpha*(1.-2*panelAmount))));
+                        // 19 px, box top y-23 (2026-12-06, settings page references): the console's values ink 9% narrower than
+                        // the 21 px this drew ("English (United States)" 1302..1516 against 1303..1539, "Original" 1301..1370
+                        // against 1301..1378) on a 19 px ink height against 22, i.e. a 19 px string; at 19 px the ink sat 1 px
+                        // high (753..771 against 754..772).
+                        text({1300+ahead*210+offset,y-23,440,50},shown,19,QColor(255,255,255,int(230*alpha*(1.-2*panelAmount))));
                     }
                     // The wait page puts its status where the focused row's second line and help line sit (y 529), so a
                     // note under the focus would print under the status text; it is not drawn while the page is up.
