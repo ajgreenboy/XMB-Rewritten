@@ -4258,7 +4258,11 @@ void View::drawScene(QPainter& p) {
                 p.setOpacity(.12);p.drawImage(infoBar,assets_.image("system_plugin","tex_infobar"));
                 p.setOpacity(1);p.setBrush(Qt::NoBrush);p.setPen(QPen(QColor(255,255,255,90),1));p.drawRoundedRect(infoBar.adjusted(.5,.5,-.5,-.5),4,4);p.restore();
             }
-            if(barFade>.002)text({1240,82,525,45},shell_.clockText(),27,QColor(255,255,255,int(std::lround(255*barFade))),Qt::AlignRight|Qt::AlignVCenter);
+            // The clock string is 26 px, right edge 1763 (2026-12-06, ink columns against the day and night root references):
+            // at 27 px every date glyph advanced ~0.5 px too far (25/10 0:00 inked 1606..1762 against the console's
+            // 1610..1761, same 22 px cap); at 26 px each glyph's ink and advance match the console column for column and
+            // the string sat 2 px right, so its box ends at 1763 instead of 1765.
+            if(barFade>.002)text({1238,82,525,45},shell_.clockText(),26,QColor(255,255,255,int(std::lround(255*barFade))),Qt::AlignRight|Qt::AlignVCenter);
             // The analog clock face: one geometry for every page. FIDELITY-ROOT-BAR F6/F7 measure the console's
             // root face at 1774,88 -> 1805,119 (32x32, 3 px ring ink, centre 1789.5/103.5) with a filled interior,
             // and the message page's own frames measure the same face (ring ink 1774..1776 and 1803..1805, rows
@@ -4329,8 +4333,8 @@ void View::drawScene(QPainter& p) {
             // keeps the same 55 px gap to the text's own left edge instead of the fixed 1760 anchor.
             double iconAnchorX=1760.; // measured clock ink right edge (B3/E4)
             {
-                QFont clockFont(shell_.fontFamily());clockFont.setPixelSize(27);
-                const double clockInkLeft=1765.-QFontMetricsF(clockFont).horizontalAdvance(shell_.clockText());
+                QFont clockFont(shell_.fontFamily());clockFont.setPixelSize(26);
+                const double clockInkLeft=1763.-QFontMetricsF(clockFont).horizontalAdvance(shell_.clockText());
                 iconAnchorX+=std::min(0.,clockInkLeft-55.-(1760.-244.+32.));
             }
             // One drawing rule for all five slots: the RCO offset from the clock ink's right edge, the 32x32
