@@ -68,6 +68,11 @@ private:
     // Keeps the XMB's own window topmost (never activated) while the game-boot animation plays over a title window that
     // showed early (launch_plan.h earlyWindow). Returns false when there is no window to hold.
     bool holdXmbAbove(bool on);
+    void enterBackdrop(quint64 hwnd);
+    void placeBackdrop();
+    void tickBackdrop();
+    void leaveBackdrop(const QString& why);
+    quint64 backdrop_ = 0;   // a windowed title's window the cover sits behind as a black backdrop
     qint64 now() const { return clock_.elapsed(); }
     launchfade::WindowSample sampleWindow(quint64* pidOut);
 

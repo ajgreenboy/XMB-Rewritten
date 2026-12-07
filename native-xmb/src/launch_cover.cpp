@@ -144,6 +144,7 @@ void LaunchCover::begin(const QString& title,bool steam,bool alreadyBlack,std::f
 }
 
 void LaunchCover::titleEnded(const QString& why) {
+    if(backdrop_){leaveBackdrop(QStringLiteral("title ended: %1").arg(why));return;}
     if(!machine_.active())return;
     qInfo().noquote()<<QStringLiteral("launch-cover: title ended (%1) at=%2").arg(why).arg(epochMs());
     machine_.processExited(now());
@@ -251,8 +252,58 @@ launchfade::WindowSample LaunchCover::sampleWindow(quint64* pidOut) {
     return best;
 }
 
+// A title that settles in a window smaller than its monitor (2026-12-06 recording: vkcube at 516x539 in a corner, with a
+// stale game-boot frame and the taskbar around it). The console never shows a game in a window, so the cover stays as
+// a black backdrop directly behind the title's window until that window goes away or grows to cover the monitor
+// (DESIGN CHOICE).
+void LaunchCover::enterBackdrop(quint64 hwnd) {
+    backdrop_=hwnd;
+    machine_=launchfade::Machine(machine_.timing());
+    watchdog_.stop();
+    opacity_=-1;
+    setWindowOpacity(1.);
+    placeBackdrop();
+    qInfo().noquote()<<QStringLiteral("launch-cover: the title settled in a window; black backdrop kept behind hwnd=0x%1 at=%2").arg(hwnd,0,16).arg(epochMs());
+}
+
+void LaunchCover::placeBackdrop() {
+#ifdef Q_OS_WIN
+    const HWND cover=reinterpret_cast<HWND>(winId());
+    const HWND title=reinterpret_cast<HWND>(quintptr(backdrop_));
+    SetWindowPos(cover,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    if(IsWindow(title))SetWindowPos(cover,title,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+#endif
+}
+
+// While the backdrop is up: leave once the title's window is gone, hidden, minimised or covers its monitor; keep it
+// right behind that window whenever the title holds the foreground (the in-game XMB comes and goes above both).
+void LaunchCover::tickBackdrop() {
+    const qint64 t=now();
+    if(t-lastSample_<500)return;
+    lastSample_=t;
+#ifdef Q_OS_WIN
+    const HWND title=reinterpret_cast<HWND>(quintptr(backdrop_));
+    QString why;
+    if(!IsWindow(title) || !IsWindowVisible(title))why=QStringLiteral("the title's window is gone");
+    else if(IsIconic(title))why=QStringLiteral("the title's window was minimised");
+    else if(classifyGameWindow(quintptr(title)).coversMonitor)why=QStringLiteral("the title's window now covers its monitor");
+    if(!why.isEmpty()){leaveBackdrop(why);return;}
+    if(GetForegroundWindow()==title)placeBackdrop();
+#else
+    leaveBackdrop(QStringLiteral("no backdrop on this platform"));
+#endif
+}
+
+void LaunchCover::leaveBackdrop(const QString& why) {
+    if(!backdrop_)return;
+    qInfo().noquote()<<QStringLiteral("launch-cover: backdrop removed (%1) at=%2").arg(why).arg(epochMs());
+    backdrop_=0;
+    finish();
+}
+
 void LaunchCover::tick() {
     using launchfade::Phase;
+    if(backdrop_){tickBackdrop();return;}
     machine_.tick(now());
     if(machine_.takeLaunchDue()) {
         apply();
@@ -311,6 +362,10 @@ void LaunchCover::tick() {
         given=giveForeground(reinterpret_cast<HWND>(quintptr(w.id)));
 #endif
         qInfo().noquote()<<QStringLiteral("launch-cover: foreground handed to hwnd=0x%1 ok=%2 at=%3").arg(w.id,0,16).arg(given?1:0).arg(epochMs());
+        if(machine_.reason()==launchfade::Reason::WindowStable && !w.coversMonitor && w.mode!=launchfade::WindowMode::Exclusive) {
+            enterBackdrop(w.id);
+            return;
+        }
     }
     if(machine_.phase()!=loggedPhase_) {
         const Phase phase=machine_.phase();
@@ -370,6 +425,7 @@ void LaunchCover::finish() {
     watchdog_.stop();
     watch_=nullptr;
     armed_=false;
+    backdrop_=0;
     if(heldAbove_)holdXmbAbove(false);
     opacity_=-1;
     hide();
