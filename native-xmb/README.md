@@ -213,7 +213,10 @@ endpoint needs an OAuth access token (a Web API key is rejected with 401). The X
 The Friends column lists Discord friends (see below), not Steam friends; Steam friends were replaced on 2026-11-10 (corrected 2026-11-27). The optional signed-in-client helper (build it with `-SteamworksHeaders <sdk/public/steam>`) and `--steam-friends-report` remain for diagnostics only, see [client connection](audit/STEAM-CLIENT-FRIENDS.md). The Web API key serves the owned-games provider.
 
 Artwork overrides go in `<native-data>/artwork/`: `<appid>.png` for the wide row,
-`<appid>_icon.png` for the square icon and `<appid>_bg.png` for the background (`.jpg/.jpeg/.webp` also work). An
+`<appid>_icon.png` for the square icon and `<appid>_bg.png` for the background (`.jpg/.jpeg/.webp` also work). The
+tile and the background are separate: `<appid>.png` is never stretched behind the screen, so without a `_bg` file the
+game keeps its usual hero art. Imported games take `<native-data>/artwork/<id>_bg.png` too, with the `id` from
+`apps.json`. An
 override wins over the cached Steam header and the manifest icon; `XMB_STEAM_ARTWORK_LOG=1` logs which files are used.
 Installed games can also use the artwork Steam already downloaded, including headers and heroes stored in
 `appcache/librarycache/<appid>/` or one level deeper in a hashed subfolder.

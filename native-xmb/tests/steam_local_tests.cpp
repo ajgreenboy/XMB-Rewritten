@@ -135,7 +135,7 @@ void overrideTests() {
     writeFile(art + "/123.jpg", pixel);       // png wins over jpg
     writeFile(art + "/123_icon.jpg", pixel);
     writeFile(art + "/123_bg.webp", pixel);
-    writeFile(art + "/200.jpeg", pixel);      // row only: icon and background fall back to it
+    writeFile(art + "/200.jpeg", pixel);      // row only: the icon falls back to it, the background does not
     writeFile(art + "/300_icon.png", pixel);  // icon only: no row, no background
     writeFile(art + "/400_bg.png", pixel);
     writeFile(art + "/500.png", "");          // zero bytes: ignored
@@ -149,7 +149,7 @@ void overrideTests() {
     check(QFileInfo(o.row).fileName() == "123.png" && QFileInfo(o.icon).fileName() == "123_icon.jpg" && QFileInfo(o.background).fileName() == "123_bg.webp", "override: row, icon and background come from their own stems; png beats jpg");
     check(QFileInfo(o.row).isAbsolute(), "override: paths are absolute");
     o = steamArtworkOverride(data, "200");
-    check(QFileInfo(o.row).fileName() == "200.jpeg" && o.icon == o.row && o.background == o.row, "override: a bare row image also stands in as icon and background");
+    check(QFileInfo(o.row).fileName() == "200.jpeg" && o.icon == o.row && o.background.isEmpty(), "override: a bare row image stands in as icon but never as background");
     o = steamArtworkOverride(data, "300");
     check(o.row.isEmpty() && QFileInfo(o.icon).fileName() == "300_icon.png" && o.background.isEmpty(), "override: an icon alone leaves row and background empty");
     o = steamArtworkOverride(data, "400");
@@ -166,6 +166,12 @@ void overrideTests() {
     }
     check(steamArtworkOverride("", "123").row.isEmpty(), "override: an empty data directory yields nothing");
     check(steamArtworkOverride(scratchRoot + "/no-such-data", "123").row.isEmpty(), "override: a missing artwork folder yields nothing");
+
+    writeFile(art + "/pkg-snes-1_bg.jpg", pixel);
+    check(QFileInfo(importedBackgroundOverride(data, "pkg-snes-1")).fileName() == "pkg-snes-1_bg.jpg", "override: an imported game's _bg is found by its app id");
+    check(importedBackgroundOverride(data, "pkg-snes-2").isEmpty() && importedBackgroundOverride(data, "").isEmpty() &&
+              importedBackgroundOverride(data, "../artwork/pkg-snes-1").isEmpty(),
+          "override: a missing, empty or path-like imported id yields no background");
 
     const auto entries = scanSteamArtworkOverrides(data);
     QHash<QString, SteamArtworkEntry> byId;

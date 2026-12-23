@@ -9,7 +9,7 @@ namespace xmb {
 // same PKG-style pictures as an installed PS3 game. Nothing is ever written into the
 // Steam library; these are plain files under the native data directory:
 //
-//   <data>/artwork/<appid>.png          wide row art (also used as the background)
+//   <data>/artwork/<appid>.png          wide row art (the tile only)
 //   <data>/artwork/<appid>_icon.png     square ICON0-style icon
 //   <data>/artwork/<appid>_bg.png       PIC1-style background
 //
@@ -21,6 +21,10 @@ struct SteamArtworkOverride {
 };
 
 SteamArtworkOverride steamArtworkOverride(const QString& dataDirectory, const QString& appId);
+
+// The same _bg slot for an imported (non-Steam) game: <data>/artwork/<app id in apps.json>_bg.png.
+// Returns empty when there is none, or when the id is not usable as a file name.
+QString importedBackgroundOverride(const QString& dataDirectory, const QString& appId);
 
 // One entry per app id that has any override on disk, for the headless report.
 struct SteamArtworkEntry {

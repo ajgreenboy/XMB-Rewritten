@@ -47,11 +47,17 @@ SteamArtworkOverride steamArtworkOverride(const QString& dataDirectory, const QS
     result.row = existing(dir, id);
     result.icon = existing(dir, id + QStringLiteral("_icon"));
     result.background = existing(dir, id + QStringLiteral("_bg"));
-    // A bare <appid>.png is the wide row art; it also stands in as the background when
-    // no dedicated _bg image exists, which is what the installed-PKG layout expects.
-    if (result.background.isEmpty()) result.background = result.row;
+    // The tile never stands in as the background: blown up to full screen it hid the
+    // title's own hero art, and it is too small for that. Only _bg overrides the backdrop.
     if (result.icon.isEmpty()) result.icon = result.row;
     return result;
+}
+
+QString importedBackgroundOverride(const QString& dataDirectory, const QString& appId) {
+    // The id comes from apps.json and becomes a file name, so it must not be able to leave the folder.
+    if (appId.isEmpty() || dataDirectory.isEmpty() || appId.contains(QLatin1Char('/')) || appId.contains(QLatin1Char('\\'))
+        || appId.contains(QLatin1Char(':'))) return {};
+    return existing(QDir(QDir(dataDirectory).filePath(QStringLiteral("artwork"))), appId + QStringLiteral("_bg"));
 }
 
 QVector<SteamArtworkEntry> scanSteamArtworkOverrides(const QString& dataDirectory) {

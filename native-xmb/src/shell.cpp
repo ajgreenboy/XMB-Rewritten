@@ -8952,16 +8952,15 @@ QString Shell::focusedBackgroundPath() {
     const auto& rows=entries();
     if(rows.isEmpty())return {};
     const auto& entry=rows.value(std::clamp(selection(),0,int(rows.size())-1));
+    // The user's own <id>_bg picture beats a PIC1.PNG beside the executable (which ROMs sharing an emulator share).
+    if(entry.id.startsWith(QStringLiteral("custom:")))
+        if(const QString own=importedBackgroundOverride(dataDirectory_,entry.id.mid(7));!own.isEmpty())return own;
     if(!entry.backgroundPath.isEmpty())return entry.backgroundPath;
     if(entry.id.startsWith(QStringLiteral("custom:"))) {
-        const QString appId=entry.id.mid(7);
-        // Real manifest art > RAWG > the Steam store match's hero (else its header) > the manager's generated card.
-        for(const auto& app:contentApps_)if(app.id==appId && !app.artwork.isEmpty() && !fetchableApps_.contains(appId))return app.artwork;
+        // RAWG > the Steam store match's hero. The manifest's art and the store header are tiles and are never
+        // blown up into a background.
         if(const auto rawg=rawgArtworkPaths_.value(entry.id);!rawg.isEmpty())return rawg;
-        if(const auto hero=importedHeroPaths_.value(entry.id);!hero.isEmpty())return hero;
-        if(const auto header=importedArtPaths_.value(entry.id);!header.isEmpty())return header;
-        for(const auto& app:contentApps_)if(app.id==appId)return app.artwork;
-        return {};
+        return importedHeroPaths_.value(entry.id);
     }
     if(!entry.id.startsWith(QStringLiteral("steam:")))return {};
     const QString appId=entry.id.mid(6);
