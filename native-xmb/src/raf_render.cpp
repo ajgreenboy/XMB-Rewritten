@@ -112,6 +112,19 @@ void main(){ vec4 tex=texture(diffuseMap,texCoord);
     for(const auto& model:scene_.models) {
         QVector<EdgeVertex> vertices;QVector<quint32> indices;
         if(!decodeEdge(model.geometryData,vertices,indices,&why))return fail(QStringLiteral("model %1: %2").arg(model.id,why));
+        // A theme's index list is untrusted: one index past the vertex buffer is an out-of-bounds vertex fetch, which AMD drivers
+        // answer with a GPU hang (driver timeout, frozen app). Keep only whole triangles whose three indices are inside the buffer.
+        {
+            QVector<quint32> safe;safe.reserve(indices.size());
+            const quint32 vertexCount=quint32(vertices.size());
+            for(qsizetype i=0;i+2<indices.size();i+=3) {
+                if(indices[i]<vertexCount && indices[i+1]<vertexCount && indices[i+2]<vertexCount)
+                    {safe.append(indices[i]);safe.append(indices[i+1]);safe.append(indices[i+2]);}
+            }
+            if(safe.size()!=indices.size())qWarning().noquote()<<QStringLiteral("theme: model %1 dropped %2 out-of-range index entries").arg(model.id).arg(indices.size()-safe.size());
+            indices=safe;
+        }
+        if(vertices.isEmpty() || indices.isEmpty())continue;
         Mesh m;m.count=int(indices.size());triangles+=m.count/3;
         gl.glGenVertexArrays(1,&m.vao);gl.glGenBuffers(1,&m.vbo);gl.glGenBuffers(1,&m.ibo);gl.glBindVertexArray(m.vao);
         gl.glBindBuffer(GL_ARRAY_BUFFER,m.vbo);gl.glBufferData(GL_ARRAY_BUFFER,vertices.size()*sizeof(EdgeVertex),vertices.constData(),GL_STATIC_DRAW);
@@ -301,7 +314,8 @@ void RafScenePlayer::render(QOpenGLFunctions_3_3_Core& gl,int width,int height,d
         gl.glActiveTexture(GL_TEXTURE2);gl.glBindTexture(GL_TEXTURE_2D,specTex);
         gl.glActiveTexture(GL_TEXTURE3);gl.glBindTexture(GL_TEXTURE_2D,reflTex);
         gl.glActiveTexture(GL_TEXTURE0);gl.glBindTexture(GL_TEXTURE_2D,textures_.value(material.colorMap));
-        const Mesh m=meshes_.value(actor.model);gl.glBindVertexArray(m.vao);gl.glDrawElements(GL_TRIANGLES,m.count,GL_UNSIGNED_INT,nullptr);
+        const Mesh m=meshes_.value(actor.model);
+        if(m.vao && m.count>0){gl.glBindVertexArray(m.vao);gl.glDrawElements(GL_TRIANGLES,m.count,GL_UNSIGNED_INT,nullptr);}
         gl.glDepthMask(prevDepthMask);
         gl.glEnable(GL_BLEND);gl.glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         program.release();

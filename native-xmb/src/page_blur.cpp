@@ -50,12 +50,26 @@ bool PageBlur::ensure(QOpenGLFunctions_3_3_Core& gl, int width, int height) {
     const int qw = std::max(1, width / 4), qh = std::max(1, height / 4);
     make(fbo_[0], tex_[0], qw, qh); make(fbo_[1], tex_[1], qw, qh);
     gl.glBindTexture(GL_TEXTURE_2D, 0);
+    // Never blit or draw through an incomplete target: on AMD drivers that is a driver error instead of a skipped effect.
+    bool complete = true;
+    for (const GLuint fbo : {resolveFbo_, fbo_[0], fbo_[1]}) {
+        gl.glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) complete = false;
+    }
+    if (!complete) {
+        qWarning().noquote() << "page blur: framebuffers incomplete; page blur disabled";
+        release(gl); failed_ = true; return false;
+    }
     return true;
 }
 
 void PageBlur::apply(QOpenGLFunctions_3_3_Core& gl, GLuint framebuffer, int width, int height, double amount) {
-    if (amount <= 0.001 || width <= 0 || height <= 0 || !ensure(gl, width, height)) return;
+    if (amount <= 0.001 || width <= 0 || height <= 0) return;
+    if (!ensure(gl, width, height)) { gl.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer); return; }   // ensure() leaves its own target bound
     const int qw = std::max(1, width / 4), qh = std::max(1, height / 4);
+    // State the blits and fullscreen passes must not inherit from the UI painter.
+    gl.glDisable(GL_SCISSOR_TEST); gl.glDisable(GL_DEPTH_TEST); gl.glDisable(GL_STENCIL_TEST); gl.glDisable(GL_CULL_FACE); gl.glDisable(GL_FRAMEBUFFER_SRGB);
+    gl.glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     // 1. Resolve the (possibly multisampled) framebuffer 1:1, then downscale it to a quarter.
     gl.glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer); gl.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolveFbo_);
     gl.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
